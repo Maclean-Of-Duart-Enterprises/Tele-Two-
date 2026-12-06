@@ -644,7 +644,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
     synchronized (clientLock) {
       if (client == null)
-        client = newClient();
+        newClient();
     }
     if (needMeasure) {
       Log.i("INITIALIZATION: Tdlib.newClient() -> %dms", SystemClock.uptimeMillis() - ms);
@@ -1337,7 +1337,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
             } else {
               if (stressTest > 0)
                 stressTest--;
-              client = newClient();
+              newClient();
               schedulePause();
             }
             prevLatch.countDown();
@@ -1857,7 +1857,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   private ClientHolder clientHolderUnsafe () {
     if (client == null) {
-      client = newClient();
+      newClient();
       ui().postDelayed(this::checkPauseTimeout, 350);
     }
     if (!instancePaused)
@@ -6673,10 +6673,12 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     // return pingId;
   }
 
-  private ClientHolder newClient () {
+  private void newClient () {
     Log.i("Creating TDLib client, hasInstance:%b, accountId:%d, debug:%b, wasPaused:%b", client != null, accountId, isDebugInstance(), instancePaused);
     instancePaused = false;
-    return new ClientHolder(this);
+    client = new ClientHolder(this);
+    // Holds a reference until updateActiveNotifications is handled
+    awaitNotificationInitialization(() -> { });
   }
 
   public boolean isPaused () {
