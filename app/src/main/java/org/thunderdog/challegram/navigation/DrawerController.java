@@ -1275,6 +1275,10 @@ public class DrawerController extends ViewController<Void> implements
         boolean value = Settings.instance().toggleProxySetting(Settings.PROXY_FLAG_ENABLED);
         com.fahadali.xgram.XgramHaptics.toggle(v, value); // XGram: the switch's haptic
         setProxyEnabled(value);
+        ViewController<?> c = context.navigation().getCurrentStackItem();
+        if (value && c != null) {
+          context.currentTdlib().ui().requestLocalNetworkAccess(c);
+        }
       } else {
         context.currentTdlib().ui().openProxySettings(context.navigation().getCurrentStackItem(), false);
       }

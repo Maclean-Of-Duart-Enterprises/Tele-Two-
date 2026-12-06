@@ -42,6 +42,7 @@ import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.Strings;
 import org.thunderdog.challegram.tool.UI;
 import org.thunderdog.challegram.unsorted.Settings;
+import org.thunderdog.challegram.util.LocalNetwork;
 import org.thunderdog.challegram.util.StringList;
 import org.thunderdog.challegram.v.CustomRecyclerView;
 import org.thunderdog.challegram.widget.RadioView;
@@ -270,6 +271,11 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
 
   private void getState (@NonNull Settings.Proxy info, DisplayInfo out) {
     out.reset();
+    if (info.isLocalNetworkBlocked) {
+      out.value = Lang.lowercase(Lang.getString(R.string.ProxyNoLocalNetworkAccess));
+      out.colorId = ColorId.textNegative;
+      return;
+    }
     int proxyId = info.id;
     if (info.pingMs == Settings.PROXY_TIME_UNSET) {
       pingProxy(info, false);
@@ -408,7 +414,40 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
     view.invalidate();
   }
 
+  private void checkLocalNetworkAccess () {
+    LocalNetwork.Check check = new LocalNetwork.Check();
+    for (Settings.Proxy proxy : proxies) {
+      checkLocalNetworkAccess(proxy, check);
+    }
+  }
+
+  private void checkLocalNetworkAccess (@NonNull Settings.Proxy proxy, LocalNetwork.Check check) {
+    if (setLocalNetworkBlocked(proxy, check)) {
+      int index = indexOfProxy(proxy.id);
+      if (index != -1) {
+        adapter.updateValuedSettingByPosition(index);
+      }
+    }
+  }
+
+  private boolean setLocalNetworkBlocked (@NonNull Settings.Proxy proxy, LocalNetwork.Check check) {
+    boolean isBlocked = proxy.proxy != null && check.isBlocked(proxy.proxy.server);
+    if (proxy.isLocalNetworkBlocked == isBlocked) {
+      return false;
+    }
+    proxy.isLocalNetworkBlocked = isBlocked;
+    if (isBlocked) {
+      proxy.pingMs = Settings.PROXY_TIME_EMPTY;
+    } else {
+      pingProxy(proxy, true);
+    }
+    return true;
+  }
+
   private void pingProxy (@NonNull Settings.Proxy info, boolean allowNotify) {
+    if (info.isLocalNetworkBlocked) {
+      return;
+    }
     int nextPingId = info.pingCount + 1;
     tdlib.pingProxy(info, pingMs -> runOnUiThreadOptional(() -> {
       if (info.pingCount == nextPingId) {
@@ -501,6 +540,11 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
     this.proxies = Settings.instance().getAvailableProxies();
     this.effectiveProxyId = Settings.instance().getEffectiveProxyId();
+
+    LocalNetwork.Check check = new LocalNetwork.Check();
+    for (Settings.Proxy proxy : proxies) {
+      setLocalNetworkBlocked(proxy, check);
+    }
 
     if (effectiveProxyId != Settings.PROXY_ID_NONE) {
       for (Settings.Proxy proxy : proxies) {
@@ -707,10 +751,16 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
       tdlib.ui().addNewProxy(this, false);
     } else if (viewId == R.id.btn_proxy) {
       Settings.Proxy proxy = (Settings.Proxy) item.getData();
-      if (proxy.id == effectiveProxyId) {
+      boolean isEffective = proxy.id == effectiveProxyId;
+      if (!isEffective && proxy.proxy != null) {
+        Settings.instance().addOrUpdateProxy(proxy.proxy, null, true);
+      }
+      if (proxy.isLocalNetworkBlocked && proxy.proxy != null) {
+        tdlib.ui().showLocalNetworkAlert(this, proxy.proxy.server);
+      } else if (isEffective) {
         showProxyOptions(proxy);
       } else if (proxy.proxy != null) {
-        Settings.instance().addOrUpdateProxy(proxy.proxy, null, true);
+        tdlib.ui().requestLocalNetworkAccess(this);
       }
     } else if (viewId == R.id.btn_useProxyForCalls) {
       Settings.instance().setProxySetting(Settings.PROXY_FLAG_USE_FOR_CALLS, adapter.toggleView(v));
@@ -844,6 +894,9 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
   @Override
   public void onConnectionStateChanged (int newState, int oldState) {
     tdlib.ui().post(() -> {
+      if (!isDestroyed()) {
+        checkLocalNetworkAccess();
+      }
       if (newState == ConnectionState.CONNECTED && proxyLocked) {
         setProxyLocked(false);
       } else if (oldState == ConnectionState.WAITING_FOR_NETWORK || newState == ConnectionState.WAITING_FOR_NETWORK) {
@@ -856,7 +909,18 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
 
   @Override
   public void onConnectionTypeChanged (TdApi.NetworkType type) {
-    tdlib.ui().post(this::pingProxies);
+    tdlib.ui().post(() -> {
+      if (!isDestroyed()) {
+        checkLocalNetworkAccess();
+      }
+      pingProxies();
+    });
+  }
+
+  @Override
+  public void onActivityResume () {
+    super.onActivityResume();
+    checkLocalNetworkAccess();
   }
 
   @Override
@@ -925,6 +989,7 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
     if (localProxy != null) {
       localProxy.proxy = proxy;
       localProxy.description = description;
+      checkLocalNetworkAccess(localProxy, new LocalNetwork.Check());
     }
 
     adapter.updateValuedSettingByPosition(oldIndex);
@@ -977,6 +1042,7 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
       }
 
       checkAutoSwitchItems();
+      checkLocalNetworkAccess(proxy, new LocalNetwork.Check());
     }
   }
 }
