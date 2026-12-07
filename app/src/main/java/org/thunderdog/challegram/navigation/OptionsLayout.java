@@ -63,6 +63,7 @@ import me.vkryl.core.StringUtils;
 
 public class OptionsLayout extends LinearLayout implements Animated, RootFrameLayout.MarginModifier {
   private final CustomTextView textView;
+  private final ScrollView textWrap;
   private final CustomTextView headerView;
   private final ViewController<?> parent;
   private final @Nullable ThemeDelegate forcedTheme;
@@ -93,8 +94,12 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     textView = new CustomTextView(context, parent.tdlib());
     textView.setPadding(Screen.dp(16f), Screen.dp(xgramExpressive ? 4f : 14f), Screen.dp(16f), Screen.dp(6f));
     textView.setTextColorId(ColorId.textLight);
-    textView.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    addView(textView);
+    textWrap = new ScrollView(context);
+    textWrap.addView(textView, new FrameLayout.LayoutParams(
+      ViewGroup.LayoutParams.MATCH_PARENT,
+      ViewGroup.LayoutParams.WRAP_CONTENT
+    ));
+    addView(textWrap, ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
 
     if (xgramExpressive) {
       ViewUtils.setBackground(this, new XgramSheetBackground());
@@ -208,7 +213,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
 
   @Override
   public void onApplyMarginInsets (View child, FrameLayout.LayoutParams params, Rect legacyInsets, Rect insets, Rect insetsWithoutIme) {
-    Views.setMargins(params, insets.left, 0, insets.right, 0);
+    Views.setMargins(params, insets.left, insets.top, insets.right, 0);
     Views.setPaddingBottom(this, insetsWithoutIme.bottom);
   }
 
@@ -228,16 +233,22 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
         heightMeasureSpec = MeasureSpec.makeMeasureSpec(Math.max(0, MeasureSpec.getSize(heightMeasureSpec) - topOffset), heightMode);
       }
     }
+    // A text taller than the window scrolls, so that the title and the options stay on it
+    ViewGroup.LayoutParams textParams = textWrap.getLayoutParams();
+    textParams.height = ViewGroup.LayoutParams.WRAP_CONTENT;
     super.onMeasure(widthMeasureSpec, heightMeasureSpec);
-
-    int currentHeight = getMeasuredHeight();
-    int actualHeight = 0;
-    for (int i = 0; i < getChildCount(); i++) {
-      View view = getChildAt(i);
-      if (view != null) {
-        actualHeight += view.getMeasuredHeight();
+    if (textWrap.getVisibility() != View.GONE &&
+      MeasureSpec.getMode(heightMeasureSpec) != MeasureSpec.UNSPECIFIED) {
+      int height = getPaddingTop() + getChildrenHeight() + getPaddingBottom();
+      int overflow = height - MeasureSpec.getSize(heightMeasureSpec);
+      if (overflow > 0) {
+        textParams.height = Math.max(0, textWrap.getMeasuredHeight() - overflow);
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec);
       }
     }
+
+    int currentHeight = getMeasuredHeight();
+    int actualHeight = getChildrenHeight();
     int diff = Math.min(0, currentHeight - actualHeight);
     for (int i = 0; i < getChildCount(); i++) {
       View view = getChildAt(i);
@@ -245,6 +256,17 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
         view.setTranslationY(diff);
       }
     }
+  }
+
+  private int getChildrenHeight () {
+    int height = 0;
+    for (int i = 0; i < getChildCount(); i++) {
+      View view = getChildAt(i);
+      if (view != null && view.getVisibility() != View.GONE) {
+        height += view.getMeasuredHeight();
+      }
+    }
+    return height;
   }
 
   public static @ColorId int getOptionColorId (@ViewController.OptionColor int color) {
@@ -371,7 +393,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     if (ts == XgramExpressive.TS_HEADLINE_S) {
       // A confirm sheet's headline: 16dp down to its supporting text (12 here, the text's own 4dp top), as the M3
       // dialog and the settings confirm sheets (XgramConfirmSheets.bindSheetHeadline); a headline alone keeps 6dp
-      headerView.setPadding(Screen.dp(16f), 0, Screen.dp(16f), Screen.dp(textView.getVisibility() == View.VISIBLE ? 12f : 6f));
+      headerView.setPadding(Screen.dp(16f), 0, Screen.dp(16f), Screen.dp(textWrap.getVisibility() == View.VISIBLE ? 12f : 6f));
     }
     if (headerView.getVisibility() == View.VISIBLE) {
       headerView.setText(headerView.getText(), null, false);
@@ -502,7 +524,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
       TextEntity[] parsed = TD.collectAllEntities(context, tdlib, info, false, null);
       setInfo(str, parsed, isTitle, maxLineCount);
     } else {
-      textView.setVisibility(View.GONE);
+      textWrap.setVisibility(View.GONE);
     }
   }
 
@@ -510,7 +532,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
     if (!StringUtils.isEmpty(text) && XgramExpressive.isEnabled()) {
       // XGram: a title in titleLarge (onSurface), info in bodyMedium (onSurfaceVariant); shared styles, whose size is
       // never changed here
-      textView.setVisibility(View.VISIBLE);
+      textWrap.setVisibility(View.VISIBLE);
       textView.setMaxLineCount(maxLineCount);
       if (isTitle) {
         textView.setTextStyleProvider(com.fahadali.xgram.appearance.XgramM3Profile.flexTextProvider(xgramTitleTs, XgramExpressive.textSizeSp(xgramTitleTs)));
@@ -526,7 +548,7 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
       return;
     }
     if (!StringUtils.isEmpty(text)) {
-      textView.setVisibility(View.VISIBLE);
+      textWrap.setVisibility(View.VISIBLE);
       textView.setMaxLineCount(maxLineCount);
       if (isTitle) {
         textView.setBoldText(text, entities, false);
@@ -538,12 +560,12 @@ public class OptionsLayout extends LinearLayout implements Animated, RootFrameLa
         textView.setTextColorId(ColorId.textLight);
       }
     } else {
-      textView.setVisibility(View.GONE);
+      textWrap.setVisibility(View.GONE);
     }
   }
 
   public int getTextHeight () {
-    if (textView.getVisibility() == View.VISIBLE) {
+    if (textWrap.getVisibility() == View.VISIBLE) {
       int width = UI.getContext(getContext()).getControllerWidth(textView);
       if (XgramExpressive.isEnabled()) {
         width = com.fahadali.xgram.appearance.XgramM3Sheets.sheetWidth(width); // XGram: the sheet is at most 640dp wide
