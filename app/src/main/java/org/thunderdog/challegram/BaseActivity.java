@@ -1785,6 +1785,16 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
   }
 
+  private boolean isCodeLanguagesWaiting;
+
+  public boolean isCodeLanguagesWaiting () {
+    return isCodeLanguagesWaiting;
+  }
+
+  public void setCodeLanguagesWaiting (boolean isWaiting) {
+    this.isCodeLanguagesWaiting = isWaiting;
+  }
+
   @Override
   public void closeAdditionalKeyboards () {
     // TODO?

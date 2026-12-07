@@ -1418,6 +1418,16 @@ public class MediaLayout extends FrameLayoutFix implements
       invalidateOutline();
     }
     setBottomBarFactor(0f);
+    if (currentController.opensExpanded()) {
+      prepareHeader();
+      setHeaderFactor(0f);
+    }
+  }
+
+  private boolean isRevealed;
+
+  public boolean isRevealed () {
+    return isRevealed;
   }
 
   private void setRevealFactor (float factor) {
@@ -1425,6 +1435,9 @@ public class MediaLayout extends FrameLayoutFix implements
       popupLayout.setRevealFactor(factor);
     }
     setBottomBarFactor(factor);
+    if (currentController.opensExpanded()) {
+      setHeaderFactor(factor);
+    }
     currentController.getValue().setTranslationY(currentStartHeight - (int) ((float) currentStartHeight * factor));
   }
 
@@ -1541,7 +1554,12 @@ public class MediaLayout extends FrameLayoutFix implements
         if (openingPopup != null) {
           openingPopup.onCustomShowComplete();
         }
-        getCurrentController().onCompleteShow(true);
+        isRevealed = true;
+        final MediaBottomBaseController<?> controller = getCurrentController();
+        if (controller.opensExpanded()) {
+          setContentVisible(controller.getCurrentHeight() < controller.getMaxHeight());
+        }
+        controller.onCompleteShow(true);
         /*if (Views.HARDWARE_LAYER_ENABLED) {
           NavigationController c = UI.getNavigation();
           if (c != null) {
