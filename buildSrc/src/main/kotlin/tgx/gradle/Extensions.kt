@@ -116,6 +116,18 @@ fun findExtraFolders(variant: SdkVariant): Set<String> =
     if (variant.minSdk >= 23) {
       this += "sinceMarshmallow"
     }
+    if (variant.minSdk in 23 until 29) {
+      this += "sinceMarshmallowPreQ"
+    }
+    if (variant.minSdk >= 29) {
+      this += "sinceQ"
+    }
+    // androidx.webkit 1.16.0+ starts WebView off the main thread
+    if (variant.minSdk >= 24) {
+      this += "sinceNougat"
+    } else {
+      this += "preNougat"
+    }
     if (variant.minSdk >= 26) {
       this += "sinceOreo"
     }
