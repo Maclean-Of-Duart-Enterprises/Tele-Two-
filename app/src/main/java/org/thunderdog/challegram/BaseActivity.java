@@ -3443,7 +3443,6 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     }
     for (PopupLayout popupLayout : windows) {
       boolean shouldDisallowScreenshots = popupLayout.shouldDisallowScreenshots();
-      popupLayout.checkWindowFlags();
       if (shouldDisallowScreenshots) {
         disallowScreenshots = true;
       }
@@ -3453,12 +3452,20 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
       if (popupLayout == null)
         continue;
       boolean shouldDisallowScreenshots = popupLayout.shouldDisallowScreenshots();
-      popupLayout.checkWindowFlags();
       if (shouldDisallowScreenshots) {
         disallowScreenshots = true;
       }
     }
     setDisallowScreenshots(disallowScreenshots);
+    for (PopupLayout popupLayout : windows) {
+      popupLayout.checkWindowFlags();
+    }
+    for (int i = 0; i < forgottenWindows.size(); i++) {
+      PopupLayout popupLayout = forgottenWindows.valueAt(i);
+      if (popupLayout != null) {
+        popupLayout.checkWindowFlags();
+      }
+    }
   }
 
   private void setDisallowScreenshots (boolean disallow) {
