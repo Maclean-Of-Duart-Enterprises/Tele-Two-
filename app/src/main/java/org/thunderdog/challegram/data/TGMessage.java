@@ -8817,6 +8817,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       return clickCallback;
     return clickCallback = new Text.ClickCallback() {
       @Override
+      public boolean canCopyContent () {
+        return canBeSaved();
+      }
+
+      @Override
       public boolean onCommandClick (View view, Text text, TextPart part, String command, boolean isLongPress) {
         if (isLongPress) {
           messagesController().onCommandLongPressed(TGMessage.this, command);
