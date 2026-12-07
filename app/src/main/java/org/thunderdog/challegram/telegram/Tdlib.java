@@ -146,6 +146,7 @@ import tgx.td.TdConstants;
 import tgx.td.client.RtcServer;
 import tgx.td.client.TdlibOptions;
 import tgx.td.data.MessageWithProperties;
+import tgx.webproxy.WebProxyCarriers;
 
 public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, DateChangeListener {
   @Override
@@ -392,13 +393,30 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
         if (Log.needMeasureLaunchSpeed()) {
           ms = SystemClock.uptimeMillis() - ms;
           if (ms > 100) {
-            Log.e("%s took %dms", object.toString(), ms);
+            Log.e("%s took %dms", toLogString(object), ms);
           }
           timeWasted += ms;
         }
       } else {
-        Log.w("Ignored update: %s", object);
+        Log.w("Ignored update: %s", toLogString(object));
       }
+    }
+
+    private static String toLogString (TdApi.Object object) {
+      // The URL of a carrier of a web proxy holds the capability of the proxy, its data is traffic
+      switch (object.getConstructor()) {
+        case TdApi.UpdateWebProxyCarrierOpened.CONSTRUCTOR: {
+          TdApi.WebProxyCarrier carrier = ((TdApi.UpdateWebProxyCarrierOpened) object).carrier;
+          return "updateWebProxyCarrierOpened " + carrier.id +
+            (carrier.isTemporary ? ", temporary" : "");
+        }
+        case TdApi.UpdateWebProxyCarrierData.CONSTRUCTOR: {
+          TdApi.UpdateWebProxyCarrierData update = (TdApi.UpdateWebProxyCarrierData) object;
+          return "updateWebProxyCarrierData " + update.carrierId + ", " +
+            update.data.length + " bytes";
+        }
+      }
+      return object.toString();
     }
 
     public void sendClose () {
@@ -1916,7 +1934,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     return false;
   }
 
-  boolean sendOptional (TdApi.Function<?> function, Client.ResultHandler handler) {
+  public boolean sendOptional (TdApi.Function<?> function, Client.ResultHandler handler) {
     return performOptional(client -> client.send(function, handler), null);
   }
 
@@ -11122,16 +11140,26 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       case TdApi.UpdateTonWalletState.CONSTRUCTOR:
       case TdApi.UpdateTonWalletTonConnectSession.CONSTRUCTOR:
       case TdApi.UpdateTonWalletTonConnectSessionDisconnectRequired.CONSTRUCTOR:
-      case TdApi.UpdateWebProxyCarrierOpened.CONSTRUCTOR:
-      case TdApi.UpdateWebProxyCarrierData.CONSTRUCTOR:
-      case TdApi.UpdateWebProxyCarrierClosed.CONSTRUCTOR:
-        break;
       case TdApi.UpdateSpeechRecognitionInFile.CONSTRUCTOR: // XGram: voice typing's partial text
         com.fahadali.xgram.chats.XgramDictation.onPartialText((TdApi.UpdateSpeechRecognitionInFile) update);
         break;
       case TdApi.UpdateTextCompositionStyles.CONSTRUCTOR: // XGram: styles for the AI editor
         com.fahadali.xgram.chats.XgramAiTools.onStylesUpdated(this, (TdApi.UpdateTextCompositionStyles) update);
         break;
+
+      case TdApi.UpdateWebProxyCarrierOpened.CONSTRUCTOR: {
+        WebProxyCarriers.open(this, ((TdApi.UpdateWebProxyCarrierOpened) update).carrier);
+        break;
+      }
+      case TdApi.UpdateWebProxyCarrierData.CONSTRUCTOR: {
+        TdApi.UpdateWebProxyCarrierData data = (TdApi.UpdateWebProxyCarrierData) update;
+        WebProxyCarriers.deliver(this, data.carrierId, data.data);
+        break;
+      }
+      case TdApi.UpdateWebProxyCarrierClosed.CONSTRUCTOR: {
+        WebProxyCarriers.close(this, ((TdApi.UpdateWebProxyCarrierClosed) update).carrierId);
+        break;
+      }
 
       // for bots only.
       case TdApi.UpdateManagedBot.CONSTRUCTOR:
