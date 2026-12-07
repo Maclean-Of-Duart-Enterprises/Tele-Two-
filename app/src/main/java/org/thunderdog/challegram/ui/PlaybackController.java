@@ -2843,16 +2843,19 @@ public class PlaybackController extends ViewController<Void> implements Menu, Mo
       StringList strings = new StringList(3);
 
       TdApi.Message message = currentItem.getMessage();
+      boolean canBeSaved = canSaveContent(message);
 
       TdApi.File file = TD.getFile(message);
-      if (TD.isFileLoaded(file)) {
+      if (canBeSaved && TD.isFileLoaded(file)) {
         ids.append(R.id.btn_saveFile);
         strings.append(R.string.SaveToMusic);
       }
 
       if (message.chatId != 0) {
-        ids.append(R.id.btn_share);
-        strings.append(R.string.Share);
+        if (canBeSaved) {
+          ids.append(R.id.btn_share);
+          strings.append(R.string.Share);
+        }
 
         ids.append(R.id.btn_showInChat);
         strings.append(R.string.ShowInChat);
@@ -2872,12 +2875,19 @@ public class PlaybackController extends ViewController<Void> implements Menu, Mo
     }
   }
 
+  private static boolean canSaveContent (TdApi.Message message) {
+    return message.chatId == 0 || message.canBeSaved;
+  }
+
   @Override
   public void onMoreItemPressed (int id) {
     if (id == R.id.btn_share) {
-      ShareController c = new ShareController(context, tdlib);
-      c.setArguments(new ShareController.Args(currentItem.getMessage()).setAllowCopyLink(true));
-      c.show();
+      TdApi.Message message = currentItem.getMessage();
+      if (canSaveContent(message)) {
+        ShareController c = new ShareController(context, tdlib);
+        c.setArguments(new ShareController.Args(message).setAllowCopyLink(true));
+        c.show();
+      }
     } else if (id == R.id.btn_showInPlaylist) {
       highlightCurrentItem();
     } else if (id == R.id.btn_reverseOrder) {
@@ -2891,12 +2901,15 @@ public class PlaybackController extends ViewController<Void> implements Menu, Mo
       }
     } else if (id == R.id.btn_saveFile) {
       TdApi.Message message = currentItem.getMessage();
+      if (!canSaveContent(message)) {
+        return;
+      }
       if (message != null && message.content.getConstructor() == TdApi.MessageAudio.CONSTRUCTOR) {
         // XGram: named "Artist - Song", with the name and artist in the file, so music apps show them
         com.fahadali.xgram.chats.XgramSaveMusic.save(context, currentItem.tdlib(), ((TdApi.MessageAudio) message.content).audio);
         return;
       }
-      TD.DownloadedFile downloadedFile = TD.getDownloadedFile(currentItem.tdlib(), currentItem.getMessage());
+      TD.DownloadedFile downloadedFile = TD.getDownloadedFile(currentItem.tdlib(), message);
       ;
       if (downloadedFile != null) {
         TD.saveFile(context, downloadedFile);
