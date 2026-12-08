@@ -1346,6 +1346,9 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     if (screenTdlib != null && activityState == UI.State.RESUMED) {
       screenTdlib.setOnline(true);
     }
+    if (statusBar != null) {
+      statusBar.setScreenTdlib(screenTdlib);
+    }
   }
 
   protected boolean needPasscode () {
