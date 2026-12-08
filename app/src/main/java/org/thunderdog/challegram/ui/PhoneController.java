@@ -18,6 +18,7 @@ import android.app.AlertDialog;
 import android.content.Context;
 import android.net.Uri;
 import android.os.Build;
+import android.os.CancellationSignal;
 import android.text.InputFilter;
 import android.text.InputType;
 import android.text.Spannable;
@@ -88,6 +89,8 @@ import me.vkryl.core.MathUtils;
 import me.vkryl.core.StringUtils;
 import me.vkryl.core.collection.IntList;
 import me.vkryl.core.lambda.RunnableBool;
+import tgx.app.PasskeyCallback;
+import tgx.flavor.Passkeys;
 import tgx.td.Td;
 
 public class PhoneController extends EditBaseController<Void> implements SettingsAdapter.TextChangeListener, MaterialEditTextGroup.FocusListener, MaterialEditTextGroup.TextChangeListener, View.OnClickListener, Menu {
@@ -398,7 +401,8 @@ public class PhoneController extends EditBaseController<Void> implements Setting
       this.baseItems.add(firstNameItem = new ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING_REUSABLE, R.id.edit_first_name, 0, R.string.login_FirstName).setStringValue(initialFirstName));
       this.baseItems.add(lastNameItem = new ListItem(ListItem.TYPE_EDITTEXT_NO_PADDING_REUSABLE, R.id.edit_last_name, 0, R.string.login_LastName).setStringValue(initialLastName));
     }
-    hintItem = new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, mode == MODE_ADD_CONTACT ? 0 : mode == MODE_CHANGE_NUMBER ? R.string.ChangePhoneHelp : R.string.login_SmsHint).setTextColorId(ColorId.textLight);
+    hintItem = new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, defaultHint(), false)
+      .setTextColorId(ColorId.textLight);
     if (mode != MODE_ADD_CONTACT && !xgram) { // XGram M3E r6: the hint is the header's supporting text
       this.baseItems.add(hintItem);
     }
@@ -643,7 +647,7 @@ public class PhoneController extends EditBaseController<Void> implements Setting
   private boolean xgramErrorShown;
 
   private @Nullable CharSequence xgramHintText () {
-    return mode == MODE_ADD_CONTACT ? null : Lang.getString(mode == MODE_CHANGE_NUMBER ? R.string.ChangePhoneHelp : R.string.login_SmsHint);
+    return defaultHint(); // with "Log in with a passkey" under it where passkeys work
   }
 
   private void xgramLayout (Context context, FrameLayoutFix contentView, RecyclerView recyclerView, FrameLayoutFix countryWrap) {
@@ -681,6 +685,9 @@ public class PhoneController extends EditBaseController<Void> implements Setting
     if (hint != null) {
       xgramHint = com.fahadali.xgram.appearance.XgramR6B8Login.newSupporting(context);
       xgramHint.setText(hint);
+      if (hint instanceof Spanned) {
+        xgramHint.setMovementMethod(android.text.method.LinkMovementMethod.getInstance()); // the passkey link
+      }
       addThemeInvalidateListener(xgramHint);
       android.widget.LinearLayout.LayoutParams hintParams = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
       hintParams.topMargin = Screen.dp(8f);
@@ -1329,7 +1336,30 @@ public class PhoneController extends EditBaseController<Void> implements Setting
       }
       return;
     }
-    updateHint(res != null, res != null ? res : mode == MODE_ADD_CONTACT ? null : Lang.getString(mode == MODE_CHANGE_NUMBER ? R.string.ChangePhoneHelp : R.string.login_SmsHint), res != null);
+    updateHint(res != null, res != null ? res : defaultHint(), res != null);
+  }
+
+  private @Nullable CharSequence defaultHint () {
+    switch (mode) {
+      case MODE_ADD_CONTACT:
+        return null;
+      case MODE_CHANGE_NUMBER:
+        return Lang.getString(R.string.ChangePhoneHelp);
+    }
+    String smsHint = Lang.getString(R.string.login_SmsHint);
+    if (!Passkeys.isSupported()) {
+      return smsHint;
+    }
+    SpannableStringBuilder hint = new SpannableStringBuilder(smsHint).append("\n\n");
+    int start = hint.length();
+    hint.append(Lang.getString(R.string.PasskeyLogin));
+    hint.setSpan(new NoUnderlineClickableSpan() {
+      @Override
+      public void onClick (@NonNull View widget) {
+        requestPasskey(true);
+      }
+    }, start, hint.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    return hint;
   }
 
   // Logic stuff
@@ -1540,6 +1570,120 @@ public class PhoneController extends EditBaseController<Void> implements Setting
     return true;
   }
 
+  private @Nullable CancellationSignal passkeyRequest;
+  private int passkeyRequestCount, passkeyRequestId;
+  private boolean isPasskeyRequestByUser;
+
+  private void requestPasskey (boolean byUser) {
+    // A tap replaces the request made at the opening, which looks only at this phone
+    if (isInProgress() || (passkeyRequestId != 0 && (!byUser || isPasskeyRequestByUser))) {
+      return;
+    }
+    cancelPasskeyRequest();
+    final int requestId = ++passkeyRequestCount;
+    passkeyRequestId = requestId;
+    isPasskeyRequestByUser = byUser;
+    TdApi.Function<TdApi.Text> function = new TdApi.GetAuthenticationPasskeyParameters();
+    tdlib.send(function, (parameters, error) -> runOnUiThreadOptional(() -> {
+      if (passkeyRequestId != requestId) {
+        return;
+      }
+      if (error != null) {
+        finishPasskeyRequest(requestId);
+        if (byUser) {
+          showError(TD.toErrorString(error));
+        }
+        return;
+      }
+      PasskeyCallback<TdApi.CheckAuthenticationPasskey> callback =
+        newPasskeyCallback(requestId, byUser);
+      passkeyRequest = Passkeys.getPasskey(context, parameters.text, !byUser, callback);
+    }));
+  }
+
+  private boolean finishPasskeyRequest (int requestId) {
+    if (passkeyRequestId != requestId) {
+      return false;
+    }
+    passkeyRequestId = 0;
+    passkeyRequest = null;
+    return true;
+  }
+
+  private void cancelPasskeyRequest () {
+    passkeyRequestId = 0;
+    if (passkeyRequest != null) {
+      passkeyRequest.cancel();
+      passkeyRequest = null;
+    }
+  }
+
+  private PasskeyCallback<TdApi.CheckAuthenticationPasskey> newPasskeyCallback (
+    int requestId,
+    boolean byUser
+  ) {
+    return new PasskeyCallback<TdApi.CheckAuthenticationPasskey>() {
+      @Override
+      public void onPasskey (TdApi.CheckAuthenticationPasskey request) {
+        if (finishPasskeyRequest(requestId)) {
+          checkPasskey(request);
+        }
+      }
+
+      @Override
+      public void onPasskeyCancelled () {
+        finishPasskeyRequest(requestId);
+      }
+
+      @Override
+      public void onPasskeyUnavailable () {
+        if (finishPasskeyRequest(requestId) && byUser) {
+          showError(R.string.PasskeyNotFound);
+        }
+      }
+
+      @Override
+      public void onPasskeyError (@NonNull String message) {
+        if (finishPasskeyRequest(requestId)) {
+          Log.w("Passkey login failed: %s", message);
+          if (byUser) {
+            showError(R.string.PasskeyLoginError);
+          }
+        }
+      }
+    };
+  }
+
+  private void checkPasskey (TdApi.CheckAuthenticationPasskey request) {
+    if (isAccountAdd) {
+      long userId = Passkeys.userIdOfPasskey(request);
+      boolean isDebug = tdlib.account().isDebug();
+      int existingAccountId = tdlib.context().hasAccountWithUserId(userId, isDebug);
+      if (existingAccountId != TdlibAccount.NO_ID) {
+        int reason = TdlibManager.SWITCH_REASON_EXISTING_NUMBER;
+        tdlib.context().changePreferredAccountId(existingAccountId, reason, success -> {
+          if (!success) {
+            onSaveCompleted();
+          }
+        });
+        return;
+      }
+    }
+    showError(null);
+    setInProgress(true);
+    tdlib.context().checkDeviceToken(0, tokenVerified -> {
+      tdlib.checkConnectionParams();
+      tdlib.awaitReadyOrWaitingForData(() ->
+        tdlib.client().send(request, result -> runOnUiThreadOptional(() -> {
+          setInProgress(false);
+          if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+            showError(TD.toErrorString(result));
+          }
+        }))
+      );
+    });
+  }
+
   private static class HelpInfo {
     @StringRes
     public final int info;
@@ -1729,6 +1873,7 @@ public class PhoneController extends EditBaseController<Void> implements Setting
       xgramConnection.destroy();
       xgramConnection = null;
     }
+    cancelPasskeyRequest();
   }
 
   @Override
@@ -1750,6 +1895,8 @@ public class PhoneController extends EditBaseController<Void> implements Setting
         }
         if (UI.inTestMode()) {
           makeTestRequest();
+        } else if (!isAccountAdd && Passkeys.isSupported()) {
+          requestPasskey(false);
         }
         if (Config.ENABLE_BASELINE_PROFILE_HOOKS) {
           tdlib.awaitConnection(() -> runOnUiThreadOptional(this::addStartupMarker));

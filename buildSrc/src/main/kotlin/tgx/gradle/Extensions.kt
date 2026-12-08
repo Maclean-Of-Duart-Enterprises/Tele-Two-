@@ -131,6 +131,11 @@ fun findExtraFolders(variant: SdkVariant): Set<String> =
     if (variant.minSdk >= 26) {
       this += "sinceOreo"
     }
+    if (variant.supportsSdk(28)) {
+      this += "sincePie"
+    } else {
+      this += "prePie"
+    }
     this += "only${variant.flavor.uppercaseFirstChar()}"
   }.toSet()
 

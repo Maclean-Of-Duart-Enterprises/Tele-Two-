@@ -311,7 +311,8 @@ public class MainActivity extends BaseActivity implements GlobalAccountListener,
     BackHeaderButton backButton = navigation.getHeaderView().getBackButton();
     @ColorId int colorId;
     if (problemType != Tdlib.ResolvableProblem.NONE) {
-      if (problemType == Tdlib.ResolvableProblem.SET_BIRTHDATE) {
+      if (problemType == Tdlib.ResolvableProblem.SET_BIRTHDATE ||
+        problemType == Tdlib.ResolvableProblem.ADD_LOGIN_PASSKEY) {
         colorId = ColorId.headerBadge;
       } else {
         colorId = ColorId.headerBadgeFailed;
