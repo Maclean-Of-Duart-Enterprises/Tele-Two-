@@ -4223,6 +4223,16 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     notifyFocusChanged(true);
     context.addKeyEventListener(this);
     com.fahadali.xgram.search.XgramSearchHighlight.onFocus(this); // XGram: a settings search result opened this page
+    if (tdlib != null && tdlib.isUnauthorized() &&
+      (!context.hasTdlib() || context.currentTdlib() != tdlib)) {
+      context.setScreenTdlib(tdlib);
+    }
+  }
+
+  private void releaseScreenTdlib () {
+    if (tdlib != null && context.screenTdlib() == tdlib) {
+      context.setScreenTdlib(null);
+    }
   }
 
   protected final void trackUserActivity () {
@@ -4245,6 +4255,7 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     onFocusStateChanged();
     notifyFocusChanged(false);
     context.removeKeyEventListener(this);
+    releaseScreenTdlib();
   }
 
   @CallSuper
@@ -4387,6 +4398,10 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
       }
       if (contentView != null && tdlib != null) {
         tdlib.decrementUiReferenceCount();
+      }
+      if (isFocused()) {
+        // The next screen of a login, e.g. the password's, destroys the code's in its onFocus
+        releaseScreenTdlib();
       }
       unsubscribeFromControllerUpdates();
       View view = getCustomHeaderCell();
