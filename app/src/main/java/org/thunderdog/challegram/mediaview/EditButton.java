@@ -326,7 +326,24 @@ public class EditButton extends View implements FactorAnimator.Target {
       return com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_PRIMARY_CONTAINER);
     }
     float activeFactor = iconRes != R.drawable.baseline_volume_up_24 ? this.activeFactor : 0f;
+    if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
+      // XGram M3E: a selected toolbar button is a tonal toggle (onSecondaryContainer on its container, dark scheme over
+      // media), not Telegram X's cyan
+      return ColorUtils.fromToArgb(0xffffffff, com.fahadali.xgram.appearance.XgramM3MediaChrome.onMedia(com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER), activeFactor);
+    }
     return changer.getColor(activeFactor);
+  }
+
+  /** XGram M3E: the selected state's container, a 40dp full-corner pill behind the icon. */
+  private void xgramDrawSelectedContainer (Canvas c) {
+    float activeFactor = iconRes != R.drawable.baseline_volume_up_24 ? this.activeFactor : 0f;
+    if (activeFactor <= 0f || xgramIsFab() || !com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
+      return;
+    }
+    final float half = Math.min(Screen.dp(20f), Math.min(getMeasuredWidth(), getMeasuredHeight()) / 2f);
+    xgramFabRect.set(getMeasuredWidth() / 2f - half, getMeasuredHeight() / 2f - half, getMeasuredWidth() / 2f + half, getMeasuredHeight() / 2f + half);
+    final int container = com.fahadali.xgram.appearance.XgramM3MediaChrome.onMedia(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER);
+    c.drawRoundRect(xgramFabRect, half, half, Paints.fillingPaint(com.fahadali.xgram.appearance.XgramExpressive.withAlpha(container, MathUtils.clamp(activeFactor))));
   }
 
   @Override
@@ -337,6 +354,7 @@ public class EditButton extends View implements FactorAnimator.Target {
       float r = Screen.dp(com.fahadali.xgram.appearance.XgramExpressive.CORNER_M);
       c.drawRoundRect(xgramFabRect, r, r, Paints.fillingPaint(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY_CONTAINER)));
     }
+    xgramDrawSelectedContainer(c);
     Paint paint = Paints.getPorterDuffPaint(getCurrentIconColor());
 
     int centerX = getMeasuredWidth() / 2;
@@ -411,7 +429,8 @@ public class EditButton extends View implements FactorAnimator.Target {
     // float editFactor = Anim.OVERSHOOT_INTERPOLATOR.getInterpolation(editedFactor);
     if (editedFactor > 0f) {
       float editAlpha = MathUtils.clamp(editedFactor);
-      int color = ColorUtils.color((int) (255f * editAlpha), EDITED_COLOR);
+      int color = ColorUtils.color((int) (255f * editAlpha), com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ?
+        com.fahadali.xgram.appearance.XgramM3MediaChrome.onMedia(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : EDITED_COLOR); // XGram M3E: the dark scheme's primary
 
       c.drawCircle(centerX, getMeasuredHeight() - Screen.dp(9.5f), Screen.dp(2f), Paints.fillingPaint(color));
     }

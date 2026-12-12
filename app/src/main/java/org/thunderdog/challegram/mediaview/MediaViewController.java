@@ -1585,7 +1585,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     }
     final MediaItem item = stack.getCurrent();
     final org.thunderdog.challegram.loader.ImageGalleryFile file = item != null ? item.getSourceGalleryFile() : null;
-    final boolean photo = file != null && !item.isVideo();
+    final boolean photo = file != null && !item.isVideo() && currentSection == SECTION_CAPTION;
     xgramHdButton.setVisibility(photo ? View.VISIBLE : View.GONE);
     if (photo) {
       xgramHdButton.setActive(com.fahadali.xgram.chats.XgramPhotoHd.isHd(file), animated);
@@ -9149,6 +9149,7 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     fillIcons(section);
 
     currentSection = section;
+    xgramUpdateHdButton(false); // XGram: HD belongs to the photo, not to the crop, draw or adjust tools
     toTopOffset = getSectionTopOffset(currentSection);
     toBottomOffset = getSectionBottomOffset(currentSection);
     toHorOffset = getHorizontalOffsets(currentSection);
