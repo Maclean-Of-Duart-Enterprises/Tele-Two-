@@ -233,8 +233,14 @@ public final class XgramR5Chat {
         item.setForeground(new TopDividerDrawable());
       }
     }
-    // M3 menus stay narrow: at most 320dp and never wider than the row they belong to (a pane on the unfolded Fold)
-    moreWrap.xgramSetMaxItemsWidth(Math.min(Screen.dp(320f), Math.max(Screen.dp(200f), anchor.getMeasuredWidth())));
+    // M3 menus stay narrow: at most 320dp and never wider than the row they belong to (a pane on the unfolded Fold).
+    // A small anchor (an icon button, like the link preview's) is no row: its menu may grow to fit its titles
+    // (large fonts cut "Show above text" at 200dp), up to 320dp and 16dp short of the screen's sides.
+    final int anchorWidth = anchor.getMeasuredWidth();
+    final int maxMenuWidth = anchorWidth < Screen.dp(200f)
+      ? Math.min(Screen.dp(320f), Screen.currentWidth() - Screen.dp(32f))
+      : Math.min(Screen.dp(320f), anchorWidth);
+    moreWrap.xgramSetMaxItemsWidth(maxMenuWidth);
     // Placed by the menu itself (MenuMoreWrap#xgramSetPopupAnchor), from its laid out place (the opening scale doesn't
     // move it): centred on the anchor and inside the anchor's own span when it fits there (its pane with two panes
     // open); its card 8dp above the anchor when the whole menu fits there, else below it (a row near the top: the
