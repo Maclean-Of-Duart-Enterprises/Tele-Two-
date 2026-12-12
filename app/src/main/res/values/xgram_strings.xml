@@ -160,6 +160,9 @@
   <string name="XgramHistory">Saved history</string>
   <string name="XgramHistorySaveDeleted">Save deleted messages</string>
   <string name="XgramHistorySaveEdits">Save edit history</string>
+  <string name="XgramKeepViewOnce">Keep view-once media</string>
+  <string name="XgramKeepViewOnceSub">A copy of view-once and timed photos and videos goes to your gallery when you open them</string>
+  <string name="XgramKeptViewOnce">Saved a copy to your gallery</string>
   <string name="XgramHistorySaveMedia">Save media</string>
   <string name="XgramTwoPane">Two-pane layout</string>
   <string name="XgramTwoPaneInfo">On a tablet or unfolded phone, the chat list stays on the left and chats open on the right.</string>

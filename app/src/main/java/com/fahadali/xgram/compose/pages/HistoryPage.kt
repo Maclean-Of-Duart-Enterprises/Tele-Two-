@@ -57,6 +57,9 @@ fun HistoryPage() {
       switch(R.id.btn_xgramHistorySaveEdits, s(R.string.XgramHistorySaveEdits), checked = settings.historySaveEdits()) {
         settings.setHistorySaveEdits(it)
       }
+      switch(R.id.btn_xgramKeepViewOnce, s(R.string.XgramKeepViewOnce), s(R.string.XgramKeepViewOnceSub), checked = settings.keepViewOnce()) {
+        settings.setKeepViewOnce(it)
+      }
       val days = settings.historyRetentionDays()
       value(R.id.btn_xgramHistoryRetention, s(R.string.XgramHistoryRetention), retentionName(days)) {
         host.choose(

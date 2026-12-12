@@ -461,6 +461,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.setEnabled(settings.historySaveDeleted());
         } else if (id == R.id.btn_xgramHistorySaveEdits) {
           view.getToggler().setRadioEnabled(settings.historySaveEdits(), isUpdate);
+        } else if (id == R.id.btn_xgramKeepViewOnce) {
+          view.getToggler().setRadioEnabled(settings.keepViewOnce(), isUpdate);
         } else if (id == R.id.btn_xgramHistoryRedDeleted) {
           view.getToggler().setRadioEnabled(settings.historyRedDeleted(), isUpdate);
           setReason(view, XgramSettingDeps.historyRedDeletedReason());
@@ -1242,6 +1244,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       toggle(R.id.btn_xgramHistorySaveDeleted, R.string.XgramHistorySaveDeleted),
       toggle(R.id.btn_xgramHistorySaveMedia, R.string.XgramHistorySaveMedia, R.string.XgramHistorySaveMediaSub),
       toggle(R.id.btn_xgramHistorySaveEdits, R.string.XgramHistorySaveEdits),
+      toggle(R.id.btn_xgramKeepViewOnce, R.string.XgramKeepViewOnce, R.string.XgramKeepViewOnceSub),
       link(R.id.btn_xgramHistoryRetention, R.string.XgramHistoryRetention)
     );
     items.add(description(R.string.XgramHistorySettingsInfo));
@@ -1904,6 +1907,9 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramHistorySaveEdits) {
       settings.setHistorySaveEdits(adapter.toggleView(v));
+      return;
+    } else if (id == R.id.btn_xgramKeepViewOnce) {
+      settings.setKeepViewOnce(adapter.toggleView(v));
       return;
     } else if (id == R.id.btn_xgramHistoryRedDeleted) {
       if (XgramSettingDeps.historyRedDeletedEnabled()) {

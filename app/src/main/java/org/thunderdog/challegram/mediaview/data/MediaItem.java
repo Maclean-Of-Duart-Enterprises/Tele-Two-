@@ -1599,6 +1599,7 @@ public class MediaItem implements MessageSourceProvider, InvalidateContentProvid
         tdlib.send(new TdApi.OpenMessageContent(msg.chatId, msg.id), tdlib.typedOkHandler());
       }
     } else {
+      com.fahadali.xgram.history.XgramKeepViewOnce.onOpened(context, tdlib, msg); // XGram: Keep view-once media
       if (secretPhoto != null) {
         secretPhoto.readContent();
       }

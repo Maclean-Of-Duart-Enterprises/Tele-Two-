@@ -39,6 +39,7 @@ public final class XgramSettings {
   public static final String KEY_GHOST_DONT_READ_STORIES = "xgram_ghost_dont_read_stories";
   public static final String KEY_HISTORY_SAVE_DELETED = "xgram_history_save_deleted";
   public static final String KEY_HISTORY_SAVE_EDITS = "xgram_history_save_edits";
+  public static final String KEY_KEEP_VIEW_ONCE = "xgram_keep_view_once";
   public static final String KEY_HISTORY_SAVE_MEDIA = "xgram_history_save_media";
   public static final String KEY_HISTORY_RED_DELETED = "xgram_history_red_deleted";
   public static final String KEY_HIDE_SPONSORED = "xgram_hide_sponsored";
@@ -2039,6 +2040,15 @@ public final class XgramSettings {
   public void setHistorySaveEdits (boolean value) {
     historySaveEdits = value;
     put(KEY_HISTORY_SAVE_EDITS, value);
+  }
+
+  /** Save a copy of view-once and timed photos and videos you receive to the gallery when you open them. */
+  public boolean keepViewOnce () {
+    return pmc().getBoolean(KEY_KEEP_VIEW_ONCE, false);
+  }
+
+  public void setKeepViewOnce (boolean value) {
+    put(KEY_KEEP_VIEW_ONCE, value);
   }
 
   /** Draw the text of messages kept after the sender deleted them in red, besides the trash icon. */
