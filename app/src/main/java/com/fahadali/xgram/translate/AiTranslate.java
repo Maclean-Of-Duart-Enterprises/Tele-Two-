@@ -37,7 +37,7 @@ import okhttp3.ResponseBody;
 /**
  * The AI and keyed translation services (as in NagramX and exteraGram): Gemini with the app's Gemini key, any
  * OpenAI-compatible service (OpenAI, DeepSeek, Groq, OpenRouter, xAI or a local server), DeepL with the user's key, and
- * Microsoft Translator (keyless, the token Edge uses). All plain text, like Google and Yandex: XgramTranslator finds
+ * Microsoft Translator (keyless, Edge's own translator endpoint). All plain text, like Google and Yandex: XgramTranslator finds
  * links, mentions and hashtags again afterwards.
  */
 final class AiTranslate {
@@ -220,45 +220,21 @@ final class AiTranslate {
     }
   }
 
-  // Microsoft Translator, keyless: the short-lived token Microsoft Edge's translator gets
-
-  private static volatile String msToken;
-  private static volatile long msTokenTime;
-
-  private static String msToken (boolean renew) throws XgramTranslator.TranslateException {
-    if (!renew && msToken != null && System.currentTimeMillis() - msTokenTime < TimeUnit.MINUTES.toMillis(8)) {
-      return msToken;
-    }
-    String token = XgramTranslator.execute(new Request.Builder().url("https://edge.microsoft.com/translate/auth").get().build()).trim();
-    if (token.isEmpty()) {
-      throw XgramTranslator.badAnswer();
-    }
-    msToken = token;
-    msTokenTime = System.currentTimeMillis();
-    return token;
-  }
+  // Microsoft Translator, keyless: the endpoint Microsoft Edge's built-in translator calls (it needs no token;
+  // the old edge.microsoft.com/translate/auth token address is gone and answers 404)
 
   static String microsoft (String text, String target) throws XgramTranslator.TranslateException {
-    for (int attempt = 0; ; attempt++) {
-      String token = msToken(attempt > 0);
-      try {
-        JSONArray body = new JSONArray().put(new JSONObject().put("Text", text));
-        Request request = new Request.Builder()
-          .url("https://api-edge.cognitive.microsofttranslator.com/translate?api-version=3.0&to=" + target)
-          .header("Authorization", "Bearer " + token)
-          .post(RequestBody.create(body.toString(), JSON))
-          .build();
-        JSONArray answer = new JSONArray(XgramTranslator.execute(request));
-        JSONArray translations = answer.getJSONObject(0).getJSONArray("translations");
-        return nonEmpty(translations.getJSONObject(0).optString("text"));
-      } catch (XgramTranslator.TranslateException e) {
-        if (e.code == 401 && attempt == 0) {
-          continue; // the token ran out: one more with a new one
-        }
-        throw e;
-      } catch (JSONException e) {
-        throw XgramTranslator.badAnswer();
-      }
+    try {
+      JSONArray body = new JSONArray().put(text);
+      Request request = new Request.Builder()
+        .url("https://edge.microsoft.com/translate/translatetext?from=&to=" + target + "&isEnterpriseClient=false")
+        .post(RequestBody.create(body.toString(), JSON))
+        .build();
+      JSONArray answer = new JSONArray(XgramTranslator.execute(request));
+      JSONArray translations = answer.getJSONObject(0).getJSONArray("translations");
+      return nonEmpty(translations.getJSONObject(0).optString("text"));
+    } catch (JSONException e) {
+      throw XgramTranslator.badAnswer();
     }
   }
 
