@@ -4526,6 +4526,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
           strings.append(R.string.TextFormatMonospace);
           icons.append(R.drawable.baseline_code_24);
 
+          ids.append(R.id.btn_xgramCodeBlock); // XGram: code block with a language
+          strings.append(R.string.XgramTextFormatCodeBlock);
+          icons.append(R.drawable.baseline_code_24);
+
           ids.append(R.id.btn_spoiler);
           strings.append(R.string.TextFormatSpoiler);
           icons.append(R.drawable.baseline_eye_off_24);

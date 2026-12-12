@@ -160,6 +160,11 @@
   <string name="XgramHistory">Saved history</string>
   <string name="XgramHistorySaveDeleted">Save deleted messages</string>
   <string name="XgramHistorySaveEdits">Save edit history</string>
+  <string name="XgramTextFormatCodeBlock">Code block</string>
+  <string name="XgramCodeBlockLanguage">Code language</string>
+  <string name="XgramCodeBlockOther">Other language…</string>
+  <string name="XgramCodeBlockOtherHint">For example lua, dart or haskell</string>
+  <string name="XgramCodeBlockNone">No language</string>
   <string name="XgramNoLinkPreviews">Send links without a preview</string>
   <string name="XgramNoLinkPreviewsSub">To add one, hold the send button and pick Show link preview</string>
   <string name="XgramShowLinkPreview">Show link preview</string>

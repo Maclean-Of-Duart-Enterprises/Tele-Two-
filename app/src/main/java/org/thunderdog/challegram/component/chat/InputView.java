@@ -307,6 +307,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
             } else if (itemId == R.id.btn_monospace) {
               overrideResId = R.string.TextFormatMonospace;
               type = new TdApi.TextEntityTypeCode();
+            } else if (itemId == R.id.btn_xgramCodeBlock) { // XGram: code block with a language
+              overrideResId = R.string.XgramTextFormatCodeBlock;
+              type = new TdApi.TextEntityTypePre();
             } else if (itemId == R.id.btn_link) {
               overrideResId = R.string.TextFormatLink;
               type = null;
@@ -348,6 +351,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
             controller.xgramOpenTextFormatting(); // the bar stays: finishing it would drop the selection
           }
           return true;
+        }
+        if (item.getItemId() == R.id.btn_xgramCodeBlock) {
+          return xgramPickCodeBlock();
         }
         return setSpan(item.getItemId());
       }
@@ -419,7 +425,25 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     mediaHolder.performDestroy();
   }
 
+  /** XGram: the selection becomes a code block, in the language picked (none: a plain code block). */
+  public boolean xgramPickCodeBlock () {
+    final TextSelection selection = getTextSelection();
+    if (selection == null || selection.isEmpty() || controller == null) {
+      return false;
+    }
+    final int start = selection.start, end = selection.end;
+    com.fahadali.xgram.chats.XgramCodeBlock.pick(controller, language -> {
+      if (end <= getLength()) {
+        setSpan(start, end, StringUtils.isEmpty(language) ? new TdApi.TextEntityTypePre() : new TdApi.TextEntityTypePreCode(language));
+      }
+    });
+    return true;
+  }
+
   public boolean setSpan (@IdRes int id) {
+    if (id == R.id.btn_xgramCodeBlock) {
+      return xgramPickCodeBlock(); // XGram: code block with a language
+    }
     TextSelection selection = getTextSelection();
     if (selection == null || selection.isEmpty()) {
       return false;
