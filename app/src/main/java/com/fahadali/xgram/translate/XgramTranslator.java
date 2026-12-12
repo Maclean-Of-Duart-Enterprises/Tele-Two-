@@ -50,7 +50,9 @@ public final class XgramTranslator {
   private XgramTranslator () { }
 
   public static final int PROVIDER_TELEGRAM = 0, PROVIDER_GOOGLE = 1, PROVIDER_YANDEX = 2;
-  public static final int[] PROVIDERS = {PROVIDER_TELEGRAM, PROVIDER_GOOGLE, PROVIDER_YANDEX};
+  /** XGram: Microsoft Translator (keyless), DeepL, Gemini and any OpenAI-compatible AI with the user's own key (AiTranslate). */
+  public static final int PROVIDER_MICROSOFT = 3, PROVIDER_DEEPL = 4, PROVIDER_GEMINI = 5, PROVIDER_AI = 6;
+  public static final int[] PROVIDERS = {PROVIDER_TELEGRAM, PROVIDER_GOOGLE, PROVIDER_MICROSOFT, PROVIDER_YANDEX, PROVIDER_DEEPL, PROVIDER_GEMINI, PROVIDER_AI};
 
   public interface Callback {
     /**
@@ -88,7 +90,7 @@ public final class XgramTranslator {
   private static volatile OkHttpClient client;
 
   public static boolean isValidProvider (int provider) {
-    return provider == PROVIDER_TELEGRAM || provider == PROVIDER_GOOGLE || provider == PROVIDER_YANDEX;
+    return provider >= PROVIDER_TELEGRAM && provider <= PROVIDER_AI;
   }
 
   public static boolean isThirdParty (int provider) {
@@ -111,6 +113,10 @@ public final class XgramTranslator {
     switch (provider) {
       case PROVIDER_GOOGLE: return Lang.getString(R.string.XgramTrGoogle);
       case PROVIDER_YANDEX: return Lang.getString(R.string.XgramTrYandex);
+      case PROVIDER_MICROSOFT: return Lang.getString(R.string.XgramTrMicrosoft);
+      case PROVIDER_DEEPL: return Lang.getString(R.string.XgramTrDeepl);
+      case PROVIDER_GEMINI: return Lang.getString(R.string.XgramTrGemini);
+      case PROVIDER_AI: return Lang.getString(R.string.XgramTrAi);
       default: return Lang.getString(R.string.XgramTrTelegram);
     }
   }
@@ -120,7 +126,32 @@ public final class XgramTranslator {
     switch (provider) {
       case PROVIDER_GOOGLE: return Lang.getString(R.string.XgramTrThirdPartyInfo, "Google");
       case PROVIDER_YANDEX: return Lang.getString(R.string.XgramTrThirdPartyInfo, "Yandex");
+      case PROVIDER_MICROSOFT: return Lang.getString(R.string.XgramTrThirdPartyInfo, "Microsoft");
+      case PROVIDER_DEEPL: return Lang.getString(R.string.XgramTrDeeplInfo);
+      case PROVIDER_GEMINI: return Lang.getString(R.string.XgramTrGeminiInfo);
+      case PROVIDER_AI: return Lang.getString(R.string.XgramTrAiInfo);
       default: return Lang.getString(R.string.XgramTrTelegramInfo);
+    }
+  }
+
+  /** XGram: a service that needs the user's key, model or address (rows under the service in Translation settings). */
+  public static boolean needsSetup (int provider) {
+    return provider == PROVIDER_DEEPL || provider == PROVIDER_GEMINI || provider == PROVIDER_AI;
+  }
+
+  /** XGram: an AI answers more slowly and costs the user's quota: no automatic retries. */
+  private static boolean isAi (int provider) {
+    return provider == PROVIDER_GEMINI || provider == PROVIDER_AI;
+  }
+
+  /** The service's code for a Telegram X language code; null when it has none. */
+  private static @Nullable String languageCode (int provider, String toLanguage) {
+    switch (provider) {
+      case PROVIDER_GOOGLE: return GoogleTranslate.languageCode(toLanguage);
+      case PROVIDER_YANDEX: return YandexTranslate.languageCode(toLanguage);
+      case PROVIDER_MICROSOFT: return AiTranslate.microsoftCode(toLanguage);
+      case PROVIDER_DEEPL: return AiTranslate.deeplCode(toLanguage);
+      default: return normalize(toLanguage);
     }
   }
 
@@ -166,7 +197,7 @@ public final class XgramTranslator {
   }
 
   private static String translateText (int provider, String text, String toLanguage) throws TranslateException {
-    String target = provider == PROVIDER_GOOGLE ? GoogleTranslate.languageCode(toLanguage) : YandexTranslate.languageCode(toLanguage);
+    String target = languageCode(provider, toLanguage);
     if (target == null) {
       throw new TranslateException(400, Lang.getString(R.string.XgramTrErrorLanguage));
     }
@@ -230,10 +261,18 @@ public final class XgramTranslator {
         }
       }
       try {
-        return provider == PROVIDER_GOOGLE ? GoogleTranslate.translate(text, target) : YandexTranslate.translate(text, target);
+        switch (provider) {
+          case PROVIDER_GOOGLE: return GoogleTranslate.translate(text, target);
+          case PROVIDER_YANDEX: return YandexTranslate.translate(text, target);
+          case PROVIDER_MICROSOFT: return AiTranslate.microsoft(text, target);
+          case PROVIDER_DEEPL: return AiTranslate.deepl(text, target);
+          case PROVIDER_GEMINI: return AiTranslate.gemini(text, target);
+          case PROVIDER_AI: return AiTranslate.openAi(text, target);
+        }
+        throw badAnswer();
       } catch (TranslateException e) {
         last = e;
-        if (e.unreachable || (e.code != 0 && e.code < 500)) {
+        if (e.unreachable || (e.code != 0 && e.code < 500) || isAi(provider)) {
           break; // timed out, too many requests or a refused request: trying again right away won't help
         }
       }

@@ -133,6 +133,9 @@
   <item type="id" name="btn_xgramTapToRecord" />
   <item type="id" name="btn_xgramSilentVideoGif" />
   <item type="id" name="btn_xgramPhotosHd" />
+  <item type="id" name="btn_xgramTrKey" />
+  <item type="id" name="btn_xgramTrModel" />
+  <item type="id" name="btn_xgramTrAiUrl" />
   <item type="id" name="btn_xgramSendHdToggle" />
   <item type="id" name="btn_xgramKeepScreenOn" />
   <item type="id" name="btn_xgramChatHistory" />

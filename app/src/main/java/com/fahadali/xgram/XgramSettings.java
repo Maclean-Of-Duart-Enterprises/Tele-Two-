@@ -628,6 +628,80 @@ public final class XgramSettings {
     putInt(KEY_TR_PROVIDER, provider);
   }
 
+  // AI and keyed translation services (XgramTranslator): Gemini with the app's Gemini key, any OpenAI-compatible service
+  // (OpenAI, DeepSeek, Groq, OpenRouter, a local server) and DeepL. Keys stay on this device: backups leave them out.
+
+  public static final String KEY_TR_GEMINI_MODEL = "xgram_tr_gemini_model";
+  public static final String KEY_TR_AI_URL = "xgram_tr_ai_url", KEY_TR_AI_KEY = "xgram_tr_ai_key", KEY_TR_AI_MODEL = "xgram_tr_ai_model";
+  public static final String KEY_TR_DEEPL_KEY = "xgram_tr_deepl_key";
+  public static final String TR_AI_DEFAULT_URL = "https://api.openai.com/v1", TR_AI_DEFAULT_MODEL = "gpt-4o-mini";
+
+  private String prefString (String key) {
+    String value = pmc().getString(key, "");
+    return value != null ? value.trim() : "";
+  }
+
+  private void putPrefString (String key, @androidx.annotation.Nullable String value) {
+    String v = value != null ? value.trim() : "";
+    if (v.isEmpty()) {
+      pmc().remove(key);
+    } else {
+      pmc().putString(key, v);
+    }
+  }
+
+  public String translateGeminiModel () {
+    String value = prefString(KEY_TR_GEMINI_MODEL);
+    return !value.isEmpty() ? value : GEMINI_FLASH_LITE;
+  }
+
+  public void setTranslateGeminiModel (String model) {
+    putPrefString(KEY_TR_GEMINI_MODEL, model);
+  }
+
+  /** The OpenAI-compatible service's address; empty means OpenAI (or XDrive's address when Organize uses one). */
+  public String translateAiUrl () {
+    String value = prefString(KEY_TR_AI_URL);
+    if (value.isEmpty() && "openai".equals(xdriveAiProvider())) {
+      value = xdriveAiBaseUrl().trim();
+    }
+    return !value.isEmpty() ? value : TR_AI_DEFAULT_URL;
+  }
+
+  public void setTranslateAiUrl (String url) {
+    putPrefString(KEY_TR_AI_URL, url);
+  }
+
+  /** Its key; when none is set here, XDrive Organize's OpenAI-compatible key. */
+  public String translateAiKey () {
+    String value = prefString(KEY_TR_AI_KEY);
+    return !value.isEmpty() ? value : xdriveAiKey("openai").trim();
+  }
+
+  public void setTranslateAiKey (String key) {
+    putPrefString(KEY_TR_AI_KEY, key);
+  }
+
+  public String translateAiModel () {
+    String value = prefString(KEY_TR_AI_MODEL);
+    if (value.isEmpty()) {
+      value = xdriveAiModel("openai").trim();
+    }
+    return !value.isEmpty() ? value : TR_AI_DEFAULT_MODEL;
+  }
+
+  public void setTranslateAiModel (String model) {
+    putPrefString(KEY_TR_AI_MODEL, model);
+  }
+
+  public String translateDeeplKey () {
+    return prefString(KEY_TR_DEEPL_KEY);
+  }
+
+  public void setTranslateDeeplKey (String key) {
+    putPrefString(KEY_TR_DEEPL_KEY, key);
+  }
+
   /** When the chosen service fails, Telegram translates instead. */
   public boolean translateFallback () {
     if (trFallback < 0) {

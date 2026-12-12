@@ -33,7 +33,7 @@
   <string name="XgramSpeechModelPro">Pro</string>
   <string name="XgramSpeechModelLiteInfo">Fastest</string>
   <string name="XgramSpeechModelFlashInfo">Fast and accurate</string>
-  <string name="XgramSpeechModelProInfo">Most accurate, slower, smaller free limits</string>
+  <string name="XgramSpeechModelProInfo">Most accurate and slower. Needs billing on your key\'s Google project: Pro has no free quota</string>
   <string name="XgramSpeechGeminiGetKey">Get a free key</string>
   <string name="XgramSpeechGeminiRemove">Remove key</string>
   <string name="XgramSpeechGeminiRemoveInfo">Remove your Gemini API key from XGram? XDrive\'s Organize uses the same key.</string>

@@ -606,6 +606,14 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           setReason(view, XgramSettingDeps.translateFallbackReason());
         } else if (id == R.id.btn_xgramTrProvider) {
           view.setData(com.fahadali.xgram.translate.XgramTranslator.name(settings.translateProvider()));
+        } else if (id == R.id.btn_xgramTrKey) {
+          String key = translateKey();
+          view.setData(key.isEmpty() ? Lang.getString(R.string.XgramTrKeyNone) : com.fahadali.xgram.compose.pages.VoiceToTextPageKt.speechKeyMasked(key));
+        } else if (id == R.id.btn_xgramTrModel) {
+          view.setData(settings.translateProvider() == com.fahadali.xgram.translate.XgramTranslator.PROVIDER_GEMINI ?
+            com.fahadali.xgram.compose.pages.VoiceToTextPageKt.speechModelName(settings.translateGeminiModel()) : settings.translateAiModel());
+        } else if (id == R.id.btn_xgramTrAiUrl) {
+          view.setData(settings.translateAiUrl());
         } else if (id == R.id.btn_xgramTrTarget) {
           view.setData(com.fahadali.xgram.chats.XgramTranslateTargetController.currentName());
         } else if (id == R.id.btn_xgramTrAutoAll) {
@@ -1144,6 +1152,18 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       link(R.id.btn_xgramTrProvider, R.string.XgramTrProvider),
       toggle(R.id.btn_xgramTrFallback, R.string.XgramTrFallback, R.string.XgramTrFallbackSub)
     );
+    // The chosen AI or keyed service's address, key and model (the same rows as the Expressive page)
+    switch (XgramSettings.instance().translateProvider()) {
+      case com.fahadali.xgram.translate.XgramTranslator.PROVIDER_GEMINI:
+        addRows(items, link(R.id.btn_xgramTrKey, R.string.XgramTrKey), link(R.id.btn_xgramTrModel, R.string.XgramTrModel));
+        break;
+      case com.fahadali.xgram.translate.XgramTranslator.PROVIDER_AI:
+        addRows(items, link(R.id.btn_xgramTrAiUrl, R.string.XgramTrAiUrl), link(R.id.btn_xgramTrKey, R.string.XgramTrKey), link(R.id.btn_xgramTrModel, R.string.XgramTrModel));
+        break;
+      case com.fahadali.xgram.translate.XgramTranslator.PROVIDER_DEEPL:
+        addRows(items, link(R.id.btn_xgramTrKey, R.string.XgramTrKey));
+        break;
+    }
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, R.id.btn_xgramTrProviderInfo, 0, com.fahadali.xgram.translate.XgramTranslator.info(XgramSettings.instance().translateProvider()), false));
     // Telegram X's translation page: the style (popup, inline, off) and Do not translate
     addRows(items, link(R.id.btn_xgramTrStyle, R.string.XgramTrStyle));
@@ -1266,10 +1286,25 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
   }
 
   private void setTranslateProvider (int provider) {
+    final int before = XgramSettings.instance().translateProvider();
     XgramSettings.instance().setTranslateProvider(provider);
+    if (adapter.indexOfViewById(R.id.btn_xgramTrProvider) != -1 && (com.fahadali.xgram.translate.XgramTranslator.needsSetup(before) || com.fahadali.xgram.translate.XgramTranslator.needsSetup(provider))) {
+      adapter.setItems(buildSectionItems(section()), false); // the service's key, model and address rows come and go
+      return;
+    }
     adapter.updateValuedSettingById(R.id.btn_xgramTrProvider);
     adapter.updateValuedSettingById(R.id.btn_xgramTrFallback);
     updateTranslateProviderInfo();
+  }
+
+  /** The key the chosen translation service uses. */
+  private String translateKey () {
+    final XgramSettings settings = XgramSettings.instance();
+    switch (settings.translateProvider()) {
+      case com.fahadali.xgram.translate.XgramTranslator.PROVIDER_GEMINI: return settings.geminiKey();
+      case com.fahadali.xgram.translate.XgramTranslator.PROVIDER_DEEPL: return settings.translateDeeplKey();
+      default: return settings.translateAiKey();
+    }
   }
 
   /** The note under Translation service says who translates. */
@@ -2006,6 +2041,52 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramTrProvider) {
       showTranslateProviderOptions();
+      return;
+    } else if (id == R.id.btn_xgramTrKey) {
+      final int provider = settings.translateProvider();
+      final boolean gemini = provider == com.fahadali.xgram.translate.XgramTranslator.PROVIDER_GEMINI;
+      final int hint = gemini ? R.string.XgramSpeechGeminiKeyHint : provider == com.fahadali.xgram.translate.XgramTranslator.PROVIDER_DEEPL ? R.string.XgramTrDeeplKeyHint : R.string.XgramTrAiKeyHint;
+      openInputAlert(Lang.getString(R.string.XgramTrKey), Lang.getString(hint), R.string.Save, R.string.Cancel, translateKey(), (inputView, result) -> {
+        if (gemini) {
+          settings.setGeminiKey(result.trim()); // the app's one Gemini key (Voice to text, XDrive)
+        } else if (provider == com.fahadali.xgram.translate.XgramTranslator.PROVIDER_DEEPL) {
+          settings.setTranslateDeeplKey(result);
+        } else {
+          settings.setTranslateAiKey(result);
+        }
+        adapter.updateValuedSettingById(R.id.btn_xgramTrKey);
+        return true;
+      }, true);
+      return;
+    } else if (id == R.id.btn_xgramTrAiUrl) {
+      openInputAlert(Lang.getString(R.string.XgramTrAiUrl), Lang.getString(R.string.XgramTrAiUrlHint), R.string.Save, R.string.Cancel, settings.translateAiUrl(), (inputView, result) -> {
+        settings.setTranslateAiUrl(result);
+        adapter.updateValuedSettingById(R.id.btn_xgramTrAiUrl);
+        return true;
+      }, true);
+      return;
+    } else if (id == R.id.btn_xgramTrModel) {
+      if (settings.translateProvider() == com.fahadali.xgram.translate.XgramTranslator.PROVIDER_GEMINI) {
+        final java.util.List<String> models = com.fahadali.xgram.compose.pages.TranslationPageKt.getTRANSLATE_GEMINI_MODELS();
+        final int[] ids = new int[models.size()];
+        final String[] titles = new String[models.size()];
+        for (int i = 0; i < models.size(); i++) {
+          ids[i] = i + 1;
+          titles[i] = com.fahadali.xgram.compose.pages.VoiceToTextPageKt.speechModelName(models.get(i)) + ": " +
+            Lang.getString(com.fahadali.xgram.compose.pages.TranslationPageKt.translateGeminiModelInfo(models.get(i)));
+        }
+        showOptions(Lang.getString(R.string.XgramTrModel), ids, titles, null, null, (itemView, optionId) -> {
+          settings.setTranslateGeminiModel(models.get(optionId - 1));
+          adapter.updateValuedSettingById(R.id.btn_xgramTrModel);
+          return true;
+        });
+      } else {
+        openInputAlert(Lang.getString(R.string.XgramTrModel), Lang.getString(R.string.XgramTrAiModelHint), R.string.Save, R.string.Cancel, settings.translateAiModel(), (inputView, result) -> {
+          settings.setTranslateAiModel(result);
+          adapter.updateValuedSettingById(R.id.btn_xgramTrModel);
+          return true;
+        }, true);
+      }
       return;
     } else if (id == R.id.btn_xgramTrTarget) {
       navigateTo(new com.fahadali.xgram.chats.XgramTranslateTargetController(context, tdlib));

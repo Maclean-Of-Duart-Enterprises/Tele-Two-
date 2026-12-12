@@ -19,6 +19,7 @@ import com.fahadali.xgram.chats.XgramTranslateTargetController
 import com.fahadali.xgram.compose.ChoiceSpec
 import com.fahadali.xgram.compose.ConfirmSpec
 import com.fahadali.xgram.compose.LocalXgramHost
+import com.fahadali.xgram.compose.PromptSpec
 import com.fahadali.xgram.compose.XgramComposeHost
 import com.fahadali.xgram.compose.XgramPage
 import com.fahadali.xgram.compose.ui.SettingsPage
@@ -62,6 +63,55 @@ fun TranslationPage() {
         checked = settings.translateFallback(), enabled = fallbackReason == 0
       ) {
         settings.setTranslateFallback(it)
+      }
+      // The chosen AI or keyed service's key, model and address (the same rows as the classic page)
+      when (provider) {
+        XgramTranslator.PROVIDER_GEMINI -> {
+          val key = settings.geminiKey()
+          value(R.id.btn_xgramTrKey, s(R.string.XgramTrKey), if (key.isEmpty()) s(R.string.XgramTrKeyNone) else speechKeyMasked(key)) {
+            host.prompt(PromptSpec(title = s(R.string.XgramSpeechGeminiKey), hint = s(R.string.XgramSpeechGeminiKeyHint), initial = key) { text ->
+              settings.setGeminiKey(text)
+            })
+          }
+          value(R.id.btn_xgramTrModel, s(R.string.XgramTrModel), speechModelName(settings.translateGeminiModel())) {
+            host.choose(
+              ChoiceSpec(
+                title = s(R.string.XgramTrModel),
+                options = TRANSLATE_GEMINI_MODELS.map { speechModelName(it) to it },
+                subtitles = TRANSLATE_GEMINI_MODELS.map { s(translateGeminiModelInfo(it)) },
+                selected = settings.translateGeminiModel()
+              ) { settings.setTranslateGeminiModel(it) }
+            )
+          }
+        }
+        XgramTranslator.PROVIDER_AI -> {
+          val url = settings.translateAiUrl()
+          val key = settings.translateAiKey()
+          val model = settings.translateAiModel()
+          value(R.id.btn_xgramTrAiUrl, s(R.string.XgramTrAiUrl), url) {
+            host.prompt(PromptSpec(title = s(R.string.XgramTrAiUrl), hint = s(R.string.XgramTrAiUrlHint), initial = url) { text ->
+              settings.setTranslateAiUrl(text)
+            })
+          }
+          value(R.id.btn_xgramTrKey, s(R.string.XgramTrKey), if (key.isEmpty()) s(R.string.XgramTrKeyNone) else speechKeyMasked(key)) {
+            host.prompt(PromptSpec(title = s(R.string.XgramTrKey), hint = s(R.string.XgramTrAiKeyHint), initial = key) { text ->
+              settings.setTranslateAiKey(text)
+            })
+          }
+          value(R.id.btn_xgramTrModel, s(R.string.XgramTrModel), model) {
+            host.prompt(PromptSpec(title = s(R.string.XgramTrModel), hint = s(R.string.XgramTrAiModelHint), initial = model) { text ->
+              settings.setTranslateAiModel(text)
+            })
+          }
+        }
+        XgramTranslator.PROVIDER_DEEPL -> {
+          val key = settings.translateDeeplKey()
+          value(R.id.btn_xgramTrKey, s(R.string.XgramTrKey), if (key.isEmpty()) s(R.string.XgramTrKeyNone) else speechKeyMasked(key)) {
+            host.prompt(PromptSpec(title = s(R.string.XgramTrKey), hint = s(R.string.XgramTrDeeplKeyHint), initial = key) { text ->
+              settings.setTranslateDeeplKey(text)
+            })
+          }
+        }
       }
     }
     // Who translates: changes with the service.
@@ -115,4 +165,13 @@ private fun pickProvider(host: XgramComposeHost, settings: XgramSettings, provid
   } else {
     settings.setTranslateProvider(provider)
   }
+}
+
+/** The Gemini models a translation can use: Flash Lite is quick and has the most free requests. */
+val TRANSLATE_GEMINI_MODELS = listOf(XgramSettings.GEMINI_FLASH_LITE, XgramSettings.GEMINI_FLASH, XgramSettings.GEMINI_PRO)
+
+fun translateGeminiModelInfo(model: String): Int = when (model) {
+  XgramSettings.GEMINI_FLASH_LITE -> R.string.XgramSpeechModelLiteInfo
+  XgramSettings.GEMINI_PRO -> R.string.XgramSpeechModelProInfo
+  else -> R.string.XgramSpeechModelFlashInfo
 }
