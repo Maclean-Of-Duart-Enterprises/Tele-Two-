@@ -3932,7 +3932,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
       final TdApi.InputMessageReplyTo xgramQuoteReplyTo = xgramQuoteSend && hasComment ? xgramQuoteSource.replyTo(chatId, xgramTopicId) : null;
       if (xgramQuoteReplyTo != null) {
         // XGram: With sender, the comment goes as a reply quoting the words in their message, instead of the words
-        functions.addAll(TD.sendMessageText(chatId, xgramTopicId, xgramQuoteReplyTo, sendOptions, new TdApi.InputMessageText(comment, null, false), tdlib.maxMessageTextLength()));
+        functions.addAll(TD.sendMessageText(chatId, xgramTopicId, xgramQuoteReplyTo, sendOptions, new TdApi.InputMessageText(comment, com.fahadali.xgram.XgramSettings.defaultLinkPreviewOptions(), false), tdlib.maxMessageTextLength()));
         continue;
       }
       boolean messageReplyIncluded = false;
@@ -3969,11 +3969,11 @@ public class ShareController extends TelegramViewController<ShareController.Args
             replyTo = new TdApi.InputMessageReplyToMessage(contentfulMediaMessageId != 0 ? contentfulMediaMessageId : args.messages[0].id, null, 0, "");
           }
         }
-        functions.addAll(TD.sendMessageText(chatId, xgramTopicId, replyTo, sendOptions, new TdApi.InputMessageText(comment, null, false), tdlib.maxMessageTextLength()));
+        functions.addAll(TD.sendMessageText(chatId, xgramTopicId, replyTo, sendOptions, new TdApi.InputMessageText(comment, com.fahadali.xgram.XgramSettings.defaultLinkPreviewOptions(), false), tdlib.maxMessageTextLength()));
       }
       switch (mode) {
         case MODE_TEXT: {
-          functions.addAll(TD.sendMessageText(chatId, xgramTopicId, null, sendOptions, new TdApi.InputMessageText(args.text, null, false), tdlib.maxMessageTextLength()));
+          functions.addAll(TD.sendMessageText(chatId, xgramTopicId, null, sendOptions, new TdApi.InputMessageText(args.text, com.fahadali.xgram.XgramSettings.defaultLinkPreviewOptions(), false), tdlib.maxMessageTextLength()));
           break;
         }
         case MODE_MESSAGES: {
@@ -4035,7 +4035,7 @@ public class ShareController extends TelegramViewController<ShareController.Args
           TdApi.FormattedText messageCaption = formattedCaption != null && formattedCaption.text.codePointCount(0, formattedCaption.text.length()) <= tdlib.maxCaptionLength() ? formattedCaption : null;
           boolean showCaptionAboveMedia = false; // TODO?
           if (formattedCaption != null && messageCaption == null) {
-            functions.addAll(TD.sendMessageText(chatId, xgramTopicId, null, sendOptions, new TdApi.InputMessageText(formattedCaption, null, false), tdlib.maxMessageTextLength()));
+            functions.addAll(TD.sendMessageText(chatId, xgramTopicId, null, sendOptions, new TdApi.InputMessageText(formattedCaption, com.fahadali.xgram.XgramSettings.defaultLinkPreviewOptions(), false), tdlib.maxMessageTextLength()));
           }
           for (MediaItem item : args.telegramFiles) {
             boolean last = item == args.telegramFiles[args.telegramFiles.length - 1];

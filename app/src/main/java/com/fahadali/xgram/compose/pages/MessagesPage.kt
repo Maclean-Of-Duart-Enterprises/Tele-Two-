@@ -315,6 +315,9 @@ fun MessagesPage() {
       switch(R.id.btn_xgramFixLinkPreviews, s(R.string.XgramFixLinkPreviews), s(R.string.XgramFixLinkPreviewsSub), checked = settings.fixLinkPreviews()) {
         settings.setFixLinkPreviews(it)
       }
+      switch(R.id.btn_xgramNoLinkPreviews, s(R.string.XgramNoLinkPreviews), s(R.string.XgramNoLinkPreviewsSub), checked = settings.noLinkPreviews()) {
+        settings.setNoLinkPreviews(it)
+      }
     }
     description(R.string.XgramFixLinkPreviewsInfo)
 

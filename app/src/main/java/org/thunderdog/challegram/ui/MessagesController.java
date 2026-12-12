@@ -415,6 +415,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (canSelectSender()) {
       items.add(0, createHapticSenderItem(R.id.btn_openSendersMenu, chat.messageSenderId, false, false));
     }
+    if (!isEditingMessage() && com.fahadali.xgram.XgramSettings.instance().noLinkPreviews() && draftContext.xgramCanShowPreview()) {
+      // XGram: link previews off: bring this message's preview back
+      items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramShowLinkPreview, Lang.getString(R.string.XgramShowLinkPreview), R.drawable.baseline_link_24));
+    }
     com.fahadali.xgram.chats.XgramAiTools.addSendMenuItem(this, items); // XGram: Telegram's AI editor
     if (!isEditingMessage() && chat != null && ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && tdlib.availableMessageEffectIds().length > 0) {
       // XGram: message effects (official Telegram's), private chats only
@@ -488,6 +492,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
           }
         });
       });
+    } else if (viewId == R.id.btn_xgramShowLinkPreview) { // XGram: link previews off
+      draftContext.xgramShowPreview();
+      updateReplyBarVisibility(true);
+      inputView.setTextChangedSinceChatOpened(true);
     } else if (viewId == R.id.btn_xgramAiEditor) { // XGram: Telegram's AI editor
       com.fahadali.xgram.chats.XgramAiTools.openEditor(this);
     } else if (viewId == R.id.btn_xgramUndoSendNow) { // XGram: Undo send
@@ -9265,6 +9273,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       if (hasChanges && !foundUrls.isEmpty()) {
         linkPreviewOptions.isDisabled = false;
+        if (message == null && com.fahadali.xgram.XgramSettings.instance().noLinkPreviews()) {
+          dismiss(); // XGram: link previews off: new links start without one (send menu: Show link preview)
+        }
       }
       if (hasChanges && foundUrls.size() > 1 && Settings.instance().needTutorial(Settings.TUTORIAL_MULTIPLE_LINK_PREVIEWS)) {
         Settings.instance().markTutorialAsShown(Settings.TUTORIAL_MULTIPLE_LINK_PREVIEWS);
@@ -9276,6 +9287,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
 
       return hasChanges;
+    }
+
+    /** XGram: link previews off: the send menu's Show link preview brings the dismissed preview back. */
+    boolean xgramCanShowPreview () {
+      return linkPreviewOptions.isDisabled && !foundUrls.isEmpty();
+    }
+
+    void xgramShowPreview () {
+      dismissedFoundUrls = null;
+      linkPreviewOptions.isDisabled = false;
     }
 
     void dismiss () {

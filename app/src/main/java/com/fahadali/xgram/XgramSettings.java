@@ -40,6 +40,7 @@ public final class XgramSettings {
   public static final String KEY_HISTORY_SAVE_DELETED = "xgram_history_save_deleted";
   public static final String KEY_HISTORY_SAVE_EDITS = "xgram_history_save_edits";
   public static final String KEY_KEEP_VIEW_ONCE = "xgram_keep_view_once";
+  public static final String KEY_NO_LINK_PREVIEWS = "xgram_no_link_previews";
   public static final String KEY_HISTORY_SAVE_MEDIA = "xgram_history_save_media";
   public static final String KEY_HISTORY_RED_DELETED = "xgram_history_red_deleted";
   public static final String KEY_HIDE_SPONSORED = "xgram_hide_sponsored";
@@ -455,6 +456,20 @@ public final class XgramSettings {
   public void setCleanLinks (boolean value) {
     cleanLinks = value;
     put(KEY_CLEAN_LINKS, value);
+  }
+
+  /** Send links without a preview unless you ask for one (send button menu: Show link preview) (NagramX). */
+  public boolean noLinkPreviews () {
+    return pmc().getBoolean(KEY_NO_LINK_PREVIEWS, false);
+  }
+
+  public void setNoLinkPreviews (boolean value) {
+    put(KEY_NO_LINK_PREVIEWS, value);
+  }
+
+  /** What text sent outside the chat's own message field gets: no preview when link previews are off. */
+  public static org.drinkless.tdlib.TdApi.LinkPreviewOptions defaultLinkPreviewOptions () {
+    return instance().noLinkPreviews() ? new org.drinkless.tdlib.TdApi.LinkPreviewOptions(true, "", false, false, false) : null;
   }
 
   /** Links you send to X, Instagram, TikTok, Reddit, Bluesky and Pixiv posts get the preview of an embed-friendly mirror (NagramX). */

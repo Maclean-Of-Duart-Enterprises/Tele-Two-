@@ -160,6 +160,9 @@
   <string name="XgramHistory">Saved history</string>
   <string name="XgramHistorySaveDeleted">Save deleted messages</string>
   <string name="XgramHistorySaveEdits">Save edit history</string>
+  <string name="XgramNoLinkPreviews">Send links without a preview</string>
+  <string name="XgramNoLinkPreviewsSub">To add one, hold the send button and pick Show link preview</string>
+  <string name="XgramShowLinkPreview">Show link preview</string>
   <string name="XgramKeepViewOnce">Keep view-once media</string>
   <string name="XgramKeepViewOnceSub">When you open view-once or timed photos, videos and round videos, a copy goes to your gallery; voice messages go to Downloads</string>
   <string name="XgramKeptViewOnce">Saved a copy to your gallery</string>

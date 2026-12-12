@@ -62,6 +62,8 @@
   <item type="id" name="btn_xgramGhostLocalRead" />
   <item type="id" name="btn_xgramGhostDontReadStories" />
   <item type="id" name="btn_xgramKeepViewOnce" />
+  <item type="id" name="btn_xgramNoLinkPreviews" />
+  <item type="id" name="btn_xgramShowLinkPreview" />
   <item type="id" name="btn_xgramGhostExclude" />
   <item type="id" name="btn_xgramReadUpToHere" />
   <item type="id" name="btn_xgramGhostDontType" />

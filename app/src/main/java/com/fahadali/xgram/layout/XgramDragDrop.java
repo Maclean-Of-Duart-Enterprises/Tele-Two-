@@ -891,7 +891,7 @@ public final class XgramDragDrop {
       }
     }
     if (caption != null) {
-      out.addAll(0, TD.explodeText(new TdApi.InputMessageText(new TdApi.FormattedText(caption, null), null, false), tdlib.maxMessageTextLength()));
+      out.addAll(0, TD.explodeText(new TdApi.InputMessageText(new TdApi.FormattedText(caption, null), com.fahadali.xgram.XgramSettings.defaultLinkPreviewOptions(), false), tdlib.maxMessageTextLength()));
     }
     boolean isSecretChat = ChatId.isSecret(chatId);
     for (int i = 0; i < out.size(); i++) {

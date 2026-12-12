@@ -576,6 +576,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.getToggler().setRadioEnabled(settings.cleanLinks(), isUpdate);
         } else if (id == R.id.btn_xgramFixLinkPreviews) {
           view.getToggler().setRadioEnabled(settings.fixLinkPreviews(), isUpdate);
+        } else if (id == R.id.btn_xgramNoLinkPreviews) {
+          view.getToggler().setRadioEnabled(settings.noLinkPreviews(), isUpdate);
         } else if (id == R.id.btn_xgramAllowScreenshots) {
           view.getToggler().setRadioEnabled(settings.allowScreenshots(), isUpdate);
         } else if (id == R.id.btn_xgramSaveProtected) {
@@ -1071,7 +1073,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     items.add(header(R.string.XgramHeaderLinks));
     addRows(items,
       toggle(R.id.btn_xgramCleanLinks, R.string.XgramCleanLinks, R.string.XgramCleanLinksSub),
-      toggle(R.id.btn_xgramFixLinkPreviews, R.string.XgramFixLinkPreviews, R.string.XgramFixLinkPreviewsSub)
+      toggle(R.id.btn_xgramFixLinkPreviews, R.string.XgramFixLinkPreviews, R.string.XgramFixLinkPreviewsSub),
+      toggle(R.id.btn_xgramNoLinkPreviews, R.string.XgramNoLinkPreviews, R.string.XgramNoLinkPreviewsSub)
     );
     items.add(description(R.string.XgramFixLinkPreviewsInfo));
 
@@ -1965,6 +1968,9 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramFixLinkPreviews) {
       settings.setFixLinkPreviews(adapter.toggleView(v));
+      return;
+    } else if (id == R.id.btn_xgramNoLinkPreviews) {
+      settings.setNoLinkPreviews(adapter.toggleView(v));
       return;
     } else if (id == R.id.btn_xgramAllowScreenshots) {
       settings.setAllowScreenshots(adapter.toggleView(v));
