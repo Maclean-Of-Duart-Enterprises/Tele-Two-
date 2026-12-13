@@ -247,6 +247,12 @@ public final class XgramStoryPost {
     final int storyId = posted.id;
     StoryListener listener = new StoryListener() {
       @Override
+      public void onStoryUpdated (@NonNull TdApi.Story story) { }
+
+      @Override
+      public void onStoryDeleted (long storySenderChatId, int storyId) { }
+
+      @Override
       public void onStorySendSucceeded (@NonNull TdApi.Story story, int oldStoryId) {
         if (story.posterChatId == chatId && oldStoryId == storyId) {
           tdlib.listeners().xgramRemoveStoryListener(this);
