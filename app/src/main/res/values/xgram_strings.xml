@@ -1099,4 +1099,13 @@
   <string name="XgramSuggestedDeclineHint">Reason (optional)</string>
   <string name="XgramSuggestedApproved">Post approved</string>
   <string name="XgramSuggestedDeclined">Post declined</string>
+  <string name="XgramAttachBotAdd">Add %1$s to the attachment menu?</string>
+  <string name="XgramAttachBotAddWrite">Add %1$s to the attachment menu? It will also be allowed to send you messages.</string>
+  <string name="XgramAttachBotAddButton">Add and open</string>
+  <string name="XgramPaidMediaItem">Set a price</string>
+  <string name="XgramPaidMediaTitle">Price in Stars</string>
+  <string name="XgramPaidMediaHint">1 to %1$d Stars to unlock</string>
+  <string name="XgramPaidMediaSend">Send</string>
+  <string name="XgramCutoutAddToPack">Add to my sticker pack</string>
+  <string name="XgramStickerPackChoose">Add to which pack?</string>
 </resources>

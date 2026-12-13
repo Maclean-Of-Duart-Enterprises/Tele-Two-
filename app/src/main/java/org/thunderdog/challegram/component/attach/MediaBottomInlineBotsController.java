@@ -28,6 +28,8 @@ import org.thunderdog.challegram.R;
 import org.thunderdog.challegram.component.user.SimpleUsersAdapter;
 import org.thunderdog.challegram.data.TGUser;
 
+import org.thunderdog.challegram.ui.MessagesController;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,13 +58,37 @@ public class MediaBottomInlineBotsController extends MediaBottomBaseController<V
   }
 
   private SimpleUsersAdapter adapter;
+  private List<TdApi.AttachmentMenuBot> xgramAttachBots = new ArrayList<>();
+
+  private @Nullable TdApi.AttachmentMenuBot xgramAttachBot (long userId) {
+    for (TdApi.AttachmentMenuBot bot : xgramAttachBots) {
+      if (bot.botUserId == userId) {
+        return bot;
+      }
+    }
+    return null;
+  }
 
   @Override
   protected int xgramErrorIcon () {
     return com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.deproko_baseline_bots_56); // XGram: no bots: a bot
   }
 
-  protected void displayBots (final List<TGUser> users) {
+  protected void displayBots (List<TGUser> found) {
+    // XGram: the bots you added to the attachment menu come first; tapping one opens its app for this chat
+    final List<TGUser> users = new ArrayList<>();
+    xgramAttachBots = com.fahadali.xgram.chats.XgramAttachBots.forChat(tdlib, mediaLayout.getTargetChatId());
+    for (TdApi.AttachmentMenuBot bot : xgramAttachBots) {
+      TdApi.User user = tdlib.cache().user(bot.botUserId);
+      if (user != null) {
+        users.add(TGUser.createWithUsername(tdlib, user));
+      }
+    }
+    for (TGUser user : found) {
+      if (xgramAttachBot(user.getUserId()) == null) {
+        users.add(user);
+      }
+    }
     if (users.isEmpty()) {
       if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
         // XGram M3E: the empty state (XgramListStateView) says what is missing, not "Nothing found"
@@ -85,6 +111,13 @@ public class MediaBottomInlineBotsController extends MediaBottomBaseController<V
 
   @Override
   public void onUserPicked (TGUser user) {
+    TdApi.AttachmentMenuBot attachBot = xgramAttachBot(user.getUserId());
+    MessagesController target = mediaLayout.getTarget();
+    if (attachBot != null && target != null) {
+      com.fahadali.xgram.miniapps.XgramMiniApps.openAttachMenuBot(target, mediaLayout.getTargetChatId(), target.getMessageTopicId(), attachBot.botUserId, "");
+      mediaLayout.hide(false);
+      return;
+    }
     mediaLayout.chooseInlineBot(user);
   }
 

@@ -4426,8 +4426,6 @@ public class TdlibUi extends Handler {
       case TdApi.InternalLinkTypeLiveStory.CONSTRUCTOR:
       case TdApi.InternalLinkTypeStoryAlbum.CONSTRUCTOR:
 
-      case TdApi.InternalLinkTypeAttachmentMenuBot.CONSTRUCTOR:
-
 
       case TdApi.InternalLinkTypeRestorePurchases.CONSTRUCTOR:
       case TdApi.InternalLinkTypeGiftCollection.CONSTRUCTOR:
@@ -4450,6 +4448,14 @@ public class TdlibUi extends Handler {
         break;
       }
 
+      case TdApi.InternalLinkTypeAttachmentMenuBot.CONSTRUCTOR: {
+        // XGram: a bot for the attachment menu: add it (asks first) and open its app
+        com.fahadali.xgram.chats.XgramAttachBots.openLink(context, (TdApi.InternalLinkTypeAttachmentMenuBot) linkType);
+        if (after != null) {
+          after.runWithBool(true);
+        }
+        break;
+      }
       case TdApi.InternalLinkTypeWebApp.CONSTRUCTOR:
       case TdApi.InternalLinkTypeMainWebApp.CONSTRUCTOR: {
         // XGram: Mini Apps

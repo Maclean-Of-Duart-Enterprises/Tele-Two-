@@ -9230,7 +9230,13 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @TdlibThread
   private void updateAttachmentMenuBots (TdApi.UpdateAttachmentMenuBots update) {
-    // TODO
+    xgramAttachmentMenuBots = update.bots; // XGram: the bots you added to the attachment menu
+  }
+
+  private volatile TdApi.AttachmentMenuBot[] xgramAttachmentMenuBots = new TdApi.AttachmentMenuBot[0];
+
+  public TdApi.AttachmentMenuBot[] xgramAttachmentMenuBots () {
+    return xgramAttachmentMenuBots;
   }
 
   @TdlibThread

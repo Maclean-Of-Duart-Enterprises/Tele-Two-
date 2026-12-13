@@ -42,6 +42,18 @@ public final class XgramMiniApps {
     context.navigateTo(c);
   }
 
+  /** A bot from the attachment menu (or an attachment-menu link), opened for the given chat. */
+  public static void openAttachMenuBot (ViewController<?> context, long chatId, @Nullable TdApi.MessageTopic topicId, long botUserId, String url) {
+    Tdlib tdlib = context.tdlib();
+    tdlib.send(new TdApi.OpenWebApp(chatId, botUserId, url != null ? url : "", topicId, null, parameters()), (info, error) -> tdlib.ui().post(() -> {
+      if (info != null) {
+        show(context, botUserId, info.url.url, info.launchId, null);
+      } else {
+        UI.showError(error);
+      }
+    }));
+  }
+
   /** An inline button under a bot's message (InlineKeyboardButtonTypeWebApp). */
   public static void openFromInlineButton (ViewController<?> context, TdApi.Message message, String url) {
     Tdlib tdlib = context.tdlib();

@@ -365,4 +365,6 @@
   <item type="id" name="btn_xgramStickerPackLink" />
   <item type="id" name="btn_xgramSuggestedApprove" />
   <item type="id" name="btn_xgramSuggestedDecline" />
+  <item type="id" name="btn_xgramPaidMedia" />
+  <item type="id" name="btn_xgramNewStickerPack" />
 </resources>
