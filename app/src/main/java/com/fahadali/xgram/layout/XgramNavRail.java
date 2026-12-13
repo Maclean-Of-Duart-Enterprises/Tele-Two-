@@ -825,6 +825,8 @@ public final class XgramNavRail {
       if (canNavigate()) {
         open(new com.fahadali.xgram.chats.XgramBookmarksController(context, tdlib));
       }
+    } else if (id == R.id.btn_xgramPostStory) {
+      com.fahadali.xgram.stories.XgramStoryPost.start(context, tdlib); // XGram: post a story
     } else if (id == R.id.btn_xgramLater) {
       if (canNavigate()) {
         open(new com.fahadali.xgram.later.XgramLaterController(context, tdlib)); // XGram Later
@@ -1540,6 +1542,9 @@ public final class XgramNavRail {
       XgramSettings xgram = XgramSettings.instance();
       ArrayList<Entry> entries = new ArrayList<>();
       // (Activity is a destination: among the rows above)
+      if (!xgram.drawerItemHidden("story")) {
+        entries.add(new Entry("story", R.id.btn_xgramPostStory, R.drawable.baseline_camera_alt_24, R.drawable.xgl_camera, R.string.XgramStoryPostItem)); // XGram: post a story
+      }
       if (!xgram.drawerItemHidden("hub")) {
         entries.add(new Entry("hub", R.id.btn_xgramHub, R.drawable.baseline_stars_24, R.drawable.xgl_stars, R.string.XgramHub));
       }

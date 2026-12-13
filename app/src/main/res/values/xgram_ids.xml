@@ -337,4 +337,12 @@
   <item type="id" name="btn_xgramUnifiedPushInfo" />
   <item type="id" name="btn_xgramLongTextSplit" />
   <item type="id" name="btn_xgramLongTextFile" />
+  <item type="id" name="btn_xgramPostStory" />
+  <item type="id" name="btn_xgramStoryPostTo" />
+  <item type="id" name="btn_xgramStoryPrivacyEveryone" />
+  <item type="id" name="btn_xgramStoryPrivacyContacts" />
+  <item type="id" name="btn_xgramStoryPrivacyCloseFriends" />
+  <item type="id" name="btn_xgramStoryDuration" />
+  <item type="id" name="btn_xgramStoryKeep" />
+  <item type="id" name="btn_xgramStoryProtect" />
 </resources>

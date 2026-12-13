@@ -179,6 +179,7 @@ public final class XgramHeaderMenuIcons {
         R.id.btn_calls, R.drawable.baseline_call_24,
         R.id.btn_xgramBookmarks, R.drawable.baseline_star_border_24,
         R.id.btn_xgramLater, R.drawable.baseline_watch_later_24,
+        R.id.btn_xgramPostStory, R.drawable.baseline_camera_alt_24,
         R.id.btn_settings, R.drawable.baseline_settings_24,
         R.id.btn_invite, R.drawable.baseline_person_add_24,
         R.id.btn_proxy, R.drawable.baseline_security_24,

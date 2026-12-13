@@ -3673,6 +3673,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
           id = R.id.btn_xgramBookmarks;
           title = R.string.XgramBookmarks;
           break;
+        case "story":
+          id = R.id.btn_xgramPostStory; // XGram: post a story
+          title = R.string.XgramStoryPostItem;
+          break;
         case "later":
           id = R.id.btn_xgramLater; // XGram Later
           title = R.string.XgramLater;
@@ -3889,6 +3893,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       xgramOpenSavedMessages();
     } else if (id == R.id.btn_xgramBookmarks) {
       navigateTo(new com.fahadali.xgram.chats.XgramBookmarksController(context, tdlib));
+    } else if (id == R.id.btn_xgramPostStory) {
+      com.fahadali.xgram.stories.XgramStoryPost.start(context, tdlib); // XGram: post a story
     } else if (id == R.id.btn_xgramLater) {
       navigateTo(new com.fahadali.xgram.later.XgramLaterController(context, tdlib)); // XGram Later
     } else if (id == R.id.btn_xgramSavedByChat) {

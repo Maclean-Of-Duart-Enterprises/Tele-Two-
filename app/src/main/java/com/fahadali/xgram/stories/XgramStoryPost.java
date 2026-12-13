@@ -1,0 +1,280 @@
+/*
+ * This file is a part of XGram, a fork of Telegram X
+ *
+ * This program is free software: you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation, either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program. If not, see <https://www.gnu.org/licenses/>.
+ */
+package com.fahadali.xgram.stories;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.ColorMatrix;
+import android.graphics.ColorMatrixColorFilter;
+import android.graphics.ImageDecoder;
+import android.graphics.Paint;
+import android.graphics.Rect;
+import android.graphics.RectF;
+import android.net.Uri;
+import android.provider.MediaStore;
+import android.widget.Toast;
+
+import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+
+import com.fahadali.xgram.compose.XgramComposeController;
+import com.fahadali.xgram.compose.XgramPage;
+
+import org.drinkless.tdlib.TdApi;
+import org.thunderdog.challegram.BaseActivity;
+import org.thunderdog.challegram.R;
+import org.thunderdog.challegram.core.Lang;
+import org.thunderdog.challegram.data.TD;
+import org.thunderdog.challegram.telegram.StoryListener;
+import org.thunderdog.challegram.telegram.Tdlib;
+import org.thunderdog.challegram.tool.UI;
+
+import java.io.File;
+import java.io.FileOutputStream;
+
+/**
+ * Posting a story: pick a photo, then the New story page (where it goes, caption, who sees it, how long, keep on the
+ * profile, no saving) and Post. The photo is fitted into the 1080x1920 frame Telegram wants, over a darkened, blurred
+ * copy of itself. Telegram says when it's up (or why not).
+ */
+public final class XgramStoryPost {
+  private XgramStoryPost () { }
+
+  private static final int REQUEST_PICK = 0x5707;
+
+  public static final int PRIVACY_EVERYONE = 0, PRIVACY_CONTACTS = 1, PRIVACY_CLOSE_FRIENDS = 2;
+
+  /** The story being made (one at a time); the New story page reads and changes it. */
+  public static final class Draft {
+    public String photoPath;
+    public long[] chatIds = new long[0];
+    public long chatId;
+    public int privacy = PRIVACY_EVERYONE;
+    public int activePeriod = 86400;
+    public boolean keepOnProfile = true;
+    public boolean protectContent;
+  }
+
+  @Nullable
+  public static Draft draft;
+
+  /** From the side menu: which chats can post (you, your channels), then the photo, then the page. */
+  public static void start (@NonNull BaseActivity activity, @NonNull Tdlib tdlib) {
+    tdlib.send(new TdApi.GetChatsToPostStories(), (chats, error) -> {
+      long[] ids = chats != null ? chats.chatIds : new long[0];
+      long self = tdlib.selfChatId();
+      if (ids.length == 0) {
+        // Not listed yet: your own stories still can be
+        ids = new long[] {self};
+      }
+      final long[] chatIds = ids;
+      UI.post(() -> pick(activity, tdlib, chatIds));
+    });
+  }
+
+  private static void pick (BaseActivity activity, Tdlib tdlib, long[] chatIds) {
+    Intent intent = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+    activity.putActivityResultHandler(REQUEST_PICK, (requestCode, resultCode, data) -> {
+      if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
+        return;
+      }
+      Uri uri = data.getData();
+      UI.showToast(R.string.XgramStoryPreparing, Toast.LENGTH_SHORT);
+      new Thread(() -> {
+        String path = render(activity, uri);
+        UI.post(() -> {
+          if (path == null) {
+            UI.showToast(R.string.XgramStoryPhotoError, Toast.LENGTH_LONG);
+            return;
+          }
+          Draft d = new Draft();
+          d.photoPath = path;
+          d.chatIds = chatIds;
+          d.chatId = contains(chatIds, tdlib.selfChatId()) ? tdlib.selfChatId() : chatIds[0];
+          draft = d;
+          if (activity.navigation() != null) {
+            activity.navigation().navigateTo(XgramComposeController.create(activity, tdlib, XgramPage.STORY_POST));
+          }
+        });
+      }, "XgramStoryPhoto").start();
+    });
+    try {
+      activity.startActivityForResult(intent, REQUEST_PICK);
+    } catch (Throwable t) {
+      UI.showToast(R.string.XgramStoryPhotoError, Toast.LENGTH_LONG);
+    }
+  }
+
+  private static boolean contains (long[] ids, long id) {
+    for (long value : ids) {
+      if (value == id) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** The photo in a 1080x1920 frame (JPEG), or null. */
+  @Nullable
+  private static String render (BaseActivity activity, Uri uri) {
+    try {
+      ImageDecoder.Source source = ImageDecoder.createSource(activity.getContentResolver(), uri);
+      Bitmap photo = ImageDecoder.decodeBitmap(source, (decoder, info, src) -> {
+        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+        float scale = Math.min(1f, 2160f / Math.max(w, h));
+        if (scale < 1f) {
+          decoder.setTargetSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+        }
+      });
+      final int W = 1080, H = 1920;
+      Bitmap frame = Bitmap.createBitmap(W, H, Bitmap.Config.ARGB_8888);
+      Canvas canvas = new Canvas(frame);
+      canvas.drawColor(0xff000000);
+      Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+      float pw = photo.getWidth(), ph = photo.getHeight();
+      // Behind: the photo filling the frame, blurred (drawn tiny, then stretched) and darkened
+      float cover = Math.max(W / pw, H / ph);
+      Bitmap tiny = Bitmap.createScaledBitmap(photo, Math.max(1, Math.round(pw * cover / 24f)), Math.max(1, Math.round(ph * cover / 24f)), true);
+      ColorMatrix dim = new ColorMatrix();
+      dim.setScale(0.55f, 0.55f, 0.55f, 1f);
+      Paint back = new Paint(Paint.FILTER_BITMAP_FLAG);
+      back.setColorFilter(new ColorMatrixColorFilter(dim));
+      float bw = pw * cover, bh = ph * cover;
+      canvas.drawBitmap(tiny, null, new RectF((W - bw) / 2f, (H - bh) / 2f, (W + bw) / 2f, (H + bh) / 2f), back);
+      tiny.recycle();
+      // In front: the whole photo
+      float fit = Math.min(W / pw, H / ph);
+      float fw = pw * fit, fh = ph * fit;
+      canvas.drawBitmap(photo, new Rect(0, 0, photo.getWidth(), photo.getHeight()), new RectF((W - fw) / 2f, (H - fh) / 2f, (W + fw) / 2f, (H + fh) / 2f), paint);
+      photo.recycle();
+      File dir = new File(activity.getFilesDir(), "xgram_story");
+      if (!dir.isDirectory() && !dir.mkdirs()) {
+        return null;
+      }
+      File[] old = dir.listFiles();
+      if (old != null) {
+        for (File f : old) {
+          if (System.currentTimeMillis() - f.lastModified() > 3L * 24 * 60 * 60 * 1000) {
+            //noinspection ResultOfMethodCallIgnored
+            f.delete();
+          }
+        }
+      }
+      File file = new File(dir, "story_" + System.currentTimeMillis() + ".jpg");
+      try (FileOutputStream out = new FileOutputStream(file)) {
+        frame.compress(Bitmap.CompressFormat.JPEG, 90, out);
+      }
+      frame.recycle();
+      return file.getAbsolutePath();
+    } catch (Throwable t) {
+      return null;
+    }
+  }
+
+  // Posting
+
+  /** Checks that it can be posted, then posts; [onSent] runs once Telegram has it (uploading). */
+  public static void post (@NonNull Tdlib tdlib, @NonNull Draft d, @NonNull TdApi.FormattedText caption, @NonNull Runnable onSent) {
+    tdlib.send(new TdApi.CanPostStory(d.chatId), (result, error) -> {
+      String problem = error != null ? TD.toErrorString(error) : problem(result);
+      if (problem != null) {
+        UI.post(() -> UI.showToast(problem, Toast.LENGTH_LONG));
+        return;
+      }
+      boolean own = d.chatId == tdlib.selfChatId();
+      TdApi.StoryPrivacySettings privacy;
+      if (!own) {
+        privacy = new TdApi.StoryPrivacySettingsEveryone(new long[0]);
+      } else if (d.privacy == PRIVACY_CONTACTS) {
+        privacy = new TdApi.StoryPrivacySettingsContacts(new long[0]);
+      } else if (d.privacy == PRIVACY_CLOSE_FRIENDS) {
+        privacy = new TdApi.StoryPrivacySettingsCloseFriends();
+      } else {
+        privacy = new TdApi.StoryPrivacySettingsEveryone(new long[0]);
+      }
+      int period = tdlib.hasPremium() ? d.activePeriod : 86400;
+      TdApi.InputStoryContent content = new TdApi.InputStoryContentPhoto(new TdApi.InputFileLocal(d.photoPath), new int[0]);
+      tdlib.send(new TdApi.PostStory(d.chatId, content, new TdApi.InputStoryAreas(new TdApi.InputStoryArea[0]), caption, null, privacy, new int[0], period, null, d.keepOnProfile, d.protectContent), (story, postError) -> UI.post(() -> {
+        if (postError != null) {
+          UI.showToast(TD.toErrorString(postError), Toast.LENGTH_LONG);
+          return;
+        }
+        watch(tdlib, story);
+        UI.showToast(R.string.XgramStoryPosting, Toast.LENGTH_SHORT);
+        onSent.run();
+      }));
+    });
+  }
+
+  /** Why it can't be posted now, or null when it can. */
+  @Nullable
+  private static String problem (@Nullable TdApi.CanPostStoryResult result) {
+    if (result == null) {
+      return null;
+    }
+    switch (result.getConstructor()) {
+      case TdApi.CanPostStoryResultOk.CONSTRUCTOR:
+        return null;
+      case TdApi.CanPostStoryResultPremiumNeeded.CONSTRUCTOR:
+        return Lang.getString(R.string.XgramStoryNeedsPremium);
+      case TdApi.CanPostStoryResultBoostNeeded.CONSTRUCTOR:
+        return Lang.getString(R.string.XgramStoryNeedsBoosts);
+      case TdApi.CanPostStoryResultActiveStoryLimitExceeded.CONSTRUCTOR:
+        return Lang.getString(R.string.XgramStoryTooManyActive);
+      case TdApi.CanPostStoryResultWeeklyLimitExceeded.CONSTRUCTOR:
+      case TdApi.CanPostStoryResultMonthlyLimitExceeded.CONSTRUCTOR:
+        return Lang.getString(R.string.XgramStoryLimitReached);
+      default:
+        return Lang.getString(R.string.XgramStoryCantPost);
+    }
+  }
+
+  /** Says when the story is up, or why it failed. */
+  private static void watch (Tdlib tdlib, TdApi.Story posted) {
+    final long chatId = posted.posterChatId;
+    final int storyId = posted.id;
+    StoryListener listener = new StoryListener() {
+      @Override
+      public void onStorySendSucceeded (@NonNull TdApi.Story story, int oldStoryId) {
+        if (story.posterChatId == chatId && oldStoryId == storyId) {
+          tdlib.listeners().xgramRemoveStoryListener(this);
+          synchronized (WATCHING) {
+            WATCHING.remove(this);
+          }
+          UI.post(() -> UI.showToast(R.string.XgramStoryPosted, Toast.LENGTH_SHORT));
+        }
+      }
+
+      @Override
+      public void onStorySendFailed (@NonNull TdApi.Story story, TdApi.Error error, @Nullable TdApi.CanPostStoryResult errorType) {
+        if (story.posterChatId == chatId && story.id == storyId) {
+          tdlib.listeners().xgramRemoveStoryListener(this);
+          synchronized (WATCHING) {
+            WATCHING.remove(this);
+          }
+          String text = errorType != null ? problem(errorType) : null;
+          final String message = Lang.getString(R.string.XgramStoryFailed, text != null ? text : TD.toErrorString(error));
+          UI.post(() -> UI.showToast(message, Toast.LENGTH_LONG));
+        }
+      }
+    };
+    synchronized (WATCHING) {
+      WATCHING.add(listener); // held here: the listener list may not keep it
+    }
+    tdlib.listeners().xgramAddStoryListener(listener);
+  }
+
+  private static final java.util.List<StoryListener> WATCHING = new java.util.ArrayList<>();
+}

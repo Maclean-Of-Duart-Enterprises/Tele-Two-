@@ -898,6 +898,9 @@ public class DrawerController extends ViewController<Void> implements
       // XGram: Activity (every mention, reply and reaction), with its count
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramActivity, com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? R.drawable.outline_notifications_24 : R.drawable.baseline_notifications_24, R.string.XgramActivity));
     }
+    if (!xgram.drawerItemHidden("story")) {
+      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramPostStory, R.drawable.baseline_camera_alt_24, R.string.XgramStoryPostItem)); // XGram: post a story
+    }
     if (!xgram.drawerItemHidden("contacts")) {
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_contacts, R.drawable.baseline_perm_contact_calendar_24, R.string.Contacts));
     }
@@ -1243,6 +1246,9 @@ public class DrawerController extends ViewController<Void> implements
       openSavedMessages();
     } else if (viewId == R.id.btn_xgramBookmarks) {
       openController(new com.fahadali.xgram.chats.XgramBookmarksController(context, context.currentTdlib())); // XGram
+    } else if (viewId == R.id.btn_xgramPostStory) {
+      com.fahadali.xgram.stories.XgramStoryPost.start(context, context.currentTdlib()); // XGram: post a story
+      close(0f, null);
     } else if (viewId == R.id.btn_xgramLater) {
       openController(new com.fahadali.xgram.later.XgramLaterController(context, context.currentTdlib())); // XGram Later
     } else if (viewId == R.id.btn_xgramSavedByChat) {

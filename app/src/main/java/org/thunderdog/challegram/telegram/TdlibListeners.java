@@ -134,6 +134,15 @@ public class TdlibListeners {
   }
 
   @AnyThread
+  // XGram: posting a story waits for its result (com.fahadali.xgram.stories.XgramStoryPost)
+  public void xgramAddStoryListener (StoryListener listener) {
+    storyListeners.add(listener);
+  }
+
+  public void xgramRemoveStoryListener (StoryListener listener) {
+    storyListeners.remove(listener);
+  }
+
   public void subscribeForGlobalUpdates (Object globalListener) {
     synchronized (this) {
       if (globalListener instanceof MessageListener) {
