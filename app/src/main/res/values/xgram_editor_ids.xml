@@ -8,4 +8,5 @@
   <item type="id" name="xgram_cutout_file" />
   <item type="id" name="xgram_cutout_photo" />
   <item type="id" name="xgram_cutout_save" />
+  <item type="id" name="xgram_cutout_pack" />
 </resources>

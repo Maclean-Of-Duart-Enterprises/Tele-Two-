@@ -86,6 +86,87 @@ public final class XgramStickerPacks {
     }));
   }
 
+  /**
+   * Ready sticker files (the photo editor's cut-out): pick one of your packs or make a new one, then the emoji, and
+   * they go in.
+   */
+  public static void addFiles (@NonNull ViewController<?> c, @NonNull List<File> files) {
+    c.tdlib().send(new TdApi.GetOwnedStickerSets(0, 100), (result, error) -> UI.post(() -> {
+      if (c.isDestroyed()) {
+        return;
+      }
+      final TdApi.StickerSetInfo[] sets = result != null ? result.sets : new TdApi.StickerSetInfo[0];
+      final List<TdApi.StickerSetInfo> regular = new ArrayList<>();
+      for (TdApi.StickerSetInfo set : sets) {
+        if (set.stickerType instanceof TdApi.StickerTypeRegular) {
+          regular.add(set);
+        }
+      }
+      int count = regular.size() + 1;
+      int[] ids = new int[count];
+      String[] titles = new String[count];
+      int[] icons = new int[count];
+      for (int i = 0; i < regular.size(); i++) {
+        ids[i] = i + 1;
+        titles[i] = regular.get(i).title;
+        icons[i] = R.drawable.deproko_baseline_stickers_24;
+      }
+      ids[count - 1] = R.id.btn_xgramNewStickerPack;
+      titles[count - 1] = Lang.getString(R.string.XgramStickerPackNew);
+      icons[count - 1] = R.drawable.baseline_add_24;
+      c.showOptions(Lang.getString(R.string.XgramStickerPackChoose), ids, titles, null, icons, (itemView, id) -> {
+        if (id == R.id.btn_xgramNewStickerPack) {
+          c.openInputAlert(Lang.getString(R.string.XgramStickerPackNew), Lang.getString(R.string.XgramStickerPackTitleHint), R.string.Continue, R.string.Cancel, null, (inputView, text) -> {
+            final String title = text.trim();
+            if (title.isEmpty() || title.length() > 64) {
+              return false;
+            }
+            askEmoji(c, emoji -> {
+              TdApi.NewSticker[] stickers = new TdApi.NewSticker[files.size()];
+              for (int i = 0; i < stickers.length; i++) {
+                stickers[i] = newSticker(files.get(i), emoji);
+              }
+              UI.showToast(R.string.XgramStickerPackMaking, Toast.LENGTH_SHORT);
+              c.tdlib().send(new TdApi.CreateNewStickerSet(c.tdlib().myUserId(), title, "", new TdApi.StickerTypeRegular(), false, stickers, "XGram"), (set, setError) -> UI.post(() -> {
+                if (setError != null) {
+                  UI.showError(setError);
+                } else {
+                  UI.showToast(R.string.XgramStickerPackMade, Toast.LENGTH_SHORT);
+                  if (!c.isDestroyed()) {
+                    c.tdlib().ui().showStickerSet(c, set.id, null);
+                  }
+                }
+              }));
+            });
+            return true;
+          }, true);
+        } else if (id >= 1 && id <= regular.size()) {
+          final TdApi.StickerSetInfo set = regular.get(id - 1);
+          askEmoji(c, emoji -> {
+            UI.showToast(R.string.XgramStickerPackAdding, Toast.LENGTH_SHORT);
+            addNext(c, set.name, files, emoji, 0, new AtomicInteger(), null);
+          });
+        }
+        return true;
+      });
+    }));
+  }
+
+  /** A sticker image as WebP (with its transparency) under Telegram's 512 KB. */
+  public static void writeWebp (@NonNull Bitmap bitmap, @NonNull File file) throws java.io.IOException {
+    int quality = 92;
+    byte[] bytes;
+    do {
+      ByteArrayOutputStream out = new ByteArrayOutputStream();
+      bitmap.compress(Bitmap.CompressFormat.WEBP_LOSSY, quality, out);
+      bytes = out.toByteArray();
+      quality -= 12;
+    } while (bytes.length > 500 * 1024 && quality > 20);
+    try (FileOutputStream out = new FileOutputStream(file)) {
+      out.write(bytes);
+    }
+  }
+
   /** One by one: Telegram takes one sticker per call. */
   private static void addNext (ViewController<?> c, String name, List<File> files, String emoji, int index, AtomicInteger added, @Nullable Runnable onChanged) {
     if (index >= files.size()) {

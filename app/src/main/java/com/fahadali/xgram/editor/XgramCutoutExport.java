@@ -95,7 +95,7 @@ public final class XgramCutoutExport {
   /** How long a baked file is kept. */
   private static final long KEEP_MS = TimeUnit.DAYS.toMillis(7);
 
-  private static final int OUTPUT_STICKER = 1, OUTPUT_FILE = 2, OUTPUT_PHOTO = 3, OUTPUT_GALLERY = 4;
+  private static final int OUTPUT_STICKER = 1, OUTPUT_FILE = 2, OUTPUT_PHOTO = 3, OUTPUT_GALLERY = 4, OUTPUT_PACK = 5;
 
   /** The viewer the choices send through. */
   public interface Host {
@@ -207,8 +207,8 @@ public final class XgramCutoutExport {
     final boolean asFile = sendsMessages && !selfDestructs && othersAsFiles && canSend(tdlib, chat, RightId.SEND_DOCS);
     final boolean photo = !sendsMessages || canSend(tdlib, chat, RightId.SEND_PHOTOS);
 
-    final int[] ids = new int[4], icons = new int[4];
-    final String[] titles = new String[4];
+    final int[] ids = new int[5], icons = new int[5];
+    final String[] titles = new String[5];
     int size = 0;
     if (sticker) {
       ids[size] = R.id.xgram_cutout_sticker;
@@ -228,6 +228,11 @@ public final class XgramCutoutExport {
       icons[size] = R.drawable.baseline_image_24;
       size++;
     }
+    // XGram: straight into one of your sticker packs (or a new one)
+    ids[size] = R.id.xgram_cutout_pack;
+    titles[size] = Lang.getString(R.string.XgramCutoutAddToPack);
+    icons[size] = R.drawable.deproko_baseline_stickers_24;
+    size++;
     ids[size] = R.id.xgram_cutout_save;
     titles[size] = Lang.getString(cutouts > 1 ? R.string.XgramCutoutSaveAll : R.string.XgramCutoutSave);
     icons[size] = R.drawable.baseline_file_download_24;
@@ -245,8 +250,11 @@ public final class XgramCutoutExport {
         id == R.id.xgram_cutout_sticker ? OUTPUT_STICKER :
         id == R.id.xgram_cutout_file ? OUTPUT_FILE :
         id == R.id.xgram_cutout_photo ? OUTPUT_PHOTO :
-        id == R.id.xgram_cutout_save ? OUTPUT_GALLERY : 0;
-      if (output != 0) {
+        id == R.id.xgram_cutout_save ? OUTPUT_GALLERY :
+        id == R.id.xgram_cutout_pack ? OUTPUT_PACK : 0;
+      if (output == OUTPUT_PACK) {
+        toPack(context, items);
+      } else if (output != 0) {
         start(context, items, selfDestructTypes, output, host);
       }
       return true;
@@ -411,6 +419,57 @@ public final class XgramCutoutExport {
         Background.instance().post(() -> deleteAll(made));
       }
     });
+  }
+
+  /** The cut-outs as 512 px WebP stickers, then the pack picker (XgramStickerPacks). */
+  @UiThread
+  private static void toPack (@NonNull ViewController<?> context, @NonNull ArrayList<ImageFile> items) {
+    final Runnable slowHint = () -> UI.showToast(R.string.XgramCutoutPreparing, Toast.LENGTH_SHORT);
+    UI.post(slowHint, 500);
+    ImageReader.instance().post(() -> Background.instance().post(() -> {
+      removeOldFiles();
+      final ArrayList<File> files = new ArrayList<>();
+      int error = 0;
+      for (ImageFile item : items) {
+        if (!hasCutout(item)) {
+          continue;
+        }
+        Bitmap rendered = null;
+        try {
+          rendered = render((ImageGalleryFile) item);
+          final Rect visible = rendered != null ? visibleBounds(rendered) : null;
+          if (visible == null) {
+            error = rendered == null ? R.string.XgramCutoutFailed : R.string.XgramCutoutNothingLeft;
+            break;
+          }
+          final Bitmap sticker = makeSticker(rendered, visible);
+          try {
+            final File file = U.newFile(stickerFolder(), "pack_" + U.getFileTimestamp(), "webp");
+            com.fahadali.xgram.chats.XgramStickerPacks.writeWebp(sticker, file);
+            files.add(file);
+          } finally {
+            sticker.recycle();
+          }
+        } catch (Throwable t) {
+          Log.e("Unable to make the photo editor's cut-out sticker", t);
+          error = R.string.XgramCutoutFailed;
+          break;
+        } finally {
+          if (rendered != null) {
+            rendered.recycle();
+          }
+        }
+      }
+      final int errorRes = error;
+      UI.post(() -> {
+        UI.cancel(slowHint);
+        if (errorRes != 0 || files.isEmpty()) {
+          UI.showToast(errorRes != 0 ? errorRes : R.string.XgramCutoutFailed, Toast.LENGTH_SHORT);
+        } else if (!context.isDestroyed()) {
+          com.fahadali.xgram.chats.XgramStickerPacks.addFiles(context, files);
+        }
+      });
+    }));
   }
 
   // Baking
