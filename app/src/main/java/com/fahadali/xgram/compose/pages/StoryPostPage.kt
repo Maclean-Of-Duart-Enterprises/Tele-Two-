@@ -14,17 +14,22 @@ package com.fahadali.xgram.compose.pages
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Text
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -33,20 +38,25 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.dp
 import com.fahadali.xgram.compose.LocalXgramHost
 import com.fahadali.xgram.compose.ui.SettingsPage
 import com.fahadali.xgram.compose.ui.s
 import com.fahadali.xgram.compose.ui.str
+import com.fahadali.xgram.compose.ui.tgxIcon
 import com.fahadali.xgram.stories.XgramStoryPost
 import org.drinkless.tdlib.TdApi
 import org.thunderdog.challegram.R
+import org.thunderdog.challegram.telegram.Tdlib
 
 /**
- * New story: the photo as it will look, where it goes (your story or a channel's), a caption, who sees it (your own
- * story), how long it stays (Premium: 6, 12 or 48 hours too), keep it on the profile, don't allow saving, and Post.
+ * New story: the photo as it will look, where it goes (My story first, then the channels and groups you can post to),
+ * a caption, who sees it (your own story), how long it stays (Premium: 6, 12 or 48 hours too), keep it on the profile,
+ * don't allow saving, and the Post story button floating at the bottom.
  */
 @Composable
 fun StoryPostPage() {
@@ -61,8 +71,38 @@ fun StoryPostPage() {
       BitmapFactory.decodeFile(path, options)?.asImageBitmap()
     }
   }
+  val bottomInset = with(LocalDensity.current) { host.bottomInset.toDp() }
 
-  SettingsPage(title = str(R.string.XgramStoryNew)) {
+  SettingsPage(
+    title = str(R.string.XgramStoryNew),
+    overlay = {
+      if (draft != null) {
+        Box(Modifier.fillMaxSize().padding(end = 16.dp, bottom = 16.dp + bottomInset), contentAlignment = Alignment.BottomEnd) {
+          ExtendedFloatingActionButton(
+            onClick = {
+              if (busy) return@ExtendedFloatingActionButton
+              busy = true
+              XgramStoryPost.post(tdlib, draft, TdApi.FormattedText(caption.trim(), arrayOf())) {
+                busy = false
+                XgramStoryPost.draft = null
+                host.back()
+              }
+              // A problem shows a message; the button comes back after a moment
+              host.controller.runOnUiThreadOptional({ busy = false }, null, 2500)
+            },
+            icon = {
+              if (busy) {
+                CircularProgressIndicator(Modifier.size(24.dp), strokeWidth = 2.5.dp)
+              } else {
+                Icon(tgxIcon(R.drawable.baseline_send_24), contentDescription = null)
+              }
+            },
+            text = { Text(str(R.string.XgramStoryPost)) }
+          )
+        }
+      }
+    }
+  ) {
     host.version // read: rows follow the draft's changes
     if (draft == null) {
       description(R.string.XgramStoryPhotoError)
@@ -76,37 +116,37 @@ fun StoryPostPage() {
         if (preview != null) {
           Image(
             bitmap = preview, contentDescription = null, contentScale = ContentScale.Crop,
-            modifier = Modifier.width(180.dp).aspectRatio(9f / 16f).clip(RoundedCornerShape(20.dp))
+            modifier = Modifier.width(200.dp).aspectRatio(9f / 16f).clip(RoundedCornerShape(28.dp))
           )
         }
       }
     }
 
     if (draft.chatIds.size > 1) {
-      group {
-        value(R.id.btn_xgramStoryPostTo, s(R.string.XgramStoryPostTo), storyChatName(tdlib, draft.chatId)) {
-          val ids = draft.chatIds
-          host.controller.showOptions(
-            s(R.string.XgramStoryPostTo),
-            IntArray(ids.size) { it + 1 },
-            Array(ids.size) { storyChatName(tdlib, ids[it]) }
-          ) { _, id ->
-            if (id in 1..ids.size) {
-              draft.chatId = ids[id - 1]
-              host.changed()
-            }
-            true
+      header(R.string.XgramStoryPostTo)
+      group("postTo") {
+        for (id in draft.chatIds) {
+          radio(R.id.btn_xgramStoryPostTo, storyChatName(tdlib, id), draft.chatId == id, key = id.toString()) {
+            draft.chatId = id
           }
         }
       }
     }
 
+    header(R.string.XgramStoryCaption)
     item("caption") {
-      OutlinedTextField(
+      TextField(
         value = caption, onValueChange = { caption = it },
-        label = { Text(str(R.string.XgramStoryCaption)) },
+        placeholder = { Text(str(R.string.XgramStoryCaptionHint)) },
         minLines = 2, maxLines = 6,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp)
+        shape = RoundedCornerShape(20.dp),
+        colors = TextFieldDefaults.colors(
+          focusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+          unfocusedContainerColor = MaterialTheme.colorScheme.surfaceBright,
+          focusedIndicatorColor = Color.Transparent,
+          unfocusedIndicatorColor = Color.Transparent
+        ),
+        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
       )
     }
 
@@ -125,6 +165,7 @@ fun StoryPostPage() {
       }
     }
 
+    header(R.string.XgramStoryOptions)
     group("options") {
       buttons(
         R.id.btn_xgramStoryDuration, s(R.string.XgramStoryDuration),
@@ -136,7 +177,7 @@ fun StoryPostPage() {
         draft.activePeriod = it
         host.changed()
       }
-      switch(R.id.btn_xgramStoryKeep, s(R.string.XgramStoryKeep), s(R.string.XgramStoryKeepSub), checked = draft.keepOnProfile) {
+      switch(R.id.btn_xgramStoryKeep, s(if (own) R.string.XgramStoryKeep else R.string.XgramStoryKeepChat), s(R.string.XgramStoryKeepSub), checked = draft.keepOnProfile) {
         draft.keepOnProfile = it
         host.changed()
       }
@@ -146,27 +187,10 @@ fun StoryPostPage() {
       }
     }
 
-    item("post") {
-      Button(
-        onClick = {
-          busy = true
-          XgramStoryPost.post(tdlib, draft, TdApi.FormattedText(caption.trim(), arrayOf())) {
-            busy = false
-            XgramStoryPost.draft = null
-            host.back()
-          }
-          // A problem shows a toast; the button comes back after a moment
-          host.controller.runOnUiThreadOptional({ busy = false }, null, 2500)
-        },
-        enabled = !busy,
-        modifier = Modifier.fillMaxWidth().padding(16.dp).heightIn(min = 56.dp),
-        contentPadding = ButtonDefaults.contentPaddingFor(56.dp)
-      ) {
-        Text(str(R.string.XgramStoryPost), style = MaterialTheme.typography.titleMedium)
-      }
-    }
+    // Room for the floating button
+    item("fabSpace") { Spacer(Modifier.height(96.dp)) }
   }
 }
 
-private fun storyChatName(tdlib: org.thunderdog.challegram.telegram.Tdlib, chatId: Long): String =
+private fun storyChatName(tdlib: Tdlib, chatId: Long): String =
   if (chatId == tdlib.selfChatId()) s(R.string.XgramStoryMine) else tdlib.chatTitle(chatId)

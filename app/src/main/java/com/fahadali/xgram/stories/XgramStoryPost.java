@@ -72,13 +72,21 @@ public final class XgramStoryPost {
   /** From the side menu: which chats can post (you, your channels), then the photo, then the page. */
   public static void start (@NonNull BaseActivity activity, @NonNull Tdlib tdlib) {
     tdlib.send(new TdApi.GetChatsToPostStories(), (chats, error) -> {
-      long[] ids = chats != null ? chats.chatIds : new long[0];
+      // Your own story always first (Telegram's list may leave it out), then your channels and groups
       long self = tdlib.selfChatId();
-      if (ids.length == 0) {
-        // Not listed yet: your own stories still can be
-        ids = new long[] {self};
+      java.util.ArrayList<Long> list = new java.util.ArrayList<>();
+      list.add(self);
+      if (chats != null) {
+        for (long id : chats.chatIds) {
+          if (id != self) {
+            list.add(id);
+          }
+        }
       }
-      final long[] chatIds = ids;
+      final long[] chatIds = new long[list.size()];
+      for (int i = 0; i < chatIds.length; i++) {
+        chatIds[i] = list.get(i);
+      }
       UI.post(() -> pick(activity, tdlib, chatIds));
     });
   }
@@ -101,7 +109,7 @@ public final class XgramStoryPost {
           Draft d = new Draft();
           d.photoPath = path;
           d.chatIds = chatIds;
-          d.chatId = contains(chatIds, tdlib.selfChatId()) ? tdlib.selfChatId() : chatIds[0];
+          d.chatId = chatIds[0]; // My story
           draft = d;
           if (activity.navigation() != null) {
             activity.navigation().navigateTo(XgramComposeController.create(activity, tdlib, XgramPage.STORY_POST));
