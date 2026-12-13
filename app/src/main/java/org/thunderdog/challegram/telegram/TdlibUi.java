@@ -4439,13 +4439,11 @@ public class TdlibUi extends Handler {
       case TdApi.InternalLinkTypePassportDataRequest.CONSTRUCTOR:
 
       case TdApi.InternalLinkTypeChatSelection.CONSTRUCTOR:
-      case TdApi.InternalLinkTypeNewStory.CONSTRUCTOR:
       case TdApi.InternalLinkTypeOauth.CONSTRUCTOR:
       case TdApi.InternalLinkTypePremiumGiftPurchase.CONSTRUCTOR:
       case TdApi.InternalLinkTypeRequestManagedBot.CONSTRUCTOR:
       case TdApi.InternalLinkTypeBotInvite.CONSTRUCTOR:
       case TdApi.InternalLinkTypeSearch.CONSTRUCTOR:
-      case TdApi.InternalLinkTypeStarPurchase.CONSTRUCTOR:
       case TdApi.InternalLinkTypeTextCompositionStyle.CONSTRUCTOR:
       case TdApi.InternalLinkTypeTonConnect.CONSTRUCTOR:
       case TdApi.InternalLinkTypeTonWalletTransfer.CONSTRUCTOR: {
@@ -4459,6 +4457,22 @@ public class TdlibUi extends Handler {
         if (!com.fahadali.xgram.miniapps.XgramMiniApps.openLink(context, linkType)) {
           unsupported.run();
         }
+        if (after != null) {
+          after.runWithBool(true);
+        }
+        break;
+      }
+      case TdApi.InternalLinkTypeStarPurchase.CONSTRUCTOR: {
+        // XGram: buying Stars is on the Stars page
+        context.context().navigation().navigateTo(com.fahadali.xgram.compose.XgramComposeController.create(context.context(), context.tdlib(), com.fahadali.xgram.compose.XgramPage.STARS));
+        if (after != null) {
+          after.runWithBool(true);
+        }
+        break;
+      }
+      case TdApi.InternalLinkTypeNewStory.CONSTRUCTOR: {
+        // XGram: post a story
+        com.fahadali.xgram.stories.XgramStoryPost.start(context.context(), context.tdlib());
         if (after != null) {
           after.runWithBool(true);
         }

@@ -75,7 +75,7 @@
   <string name="XgramStarsBalance">Balance</string>
   <string name="XgramStarsHistory">Transactions</string>
   <string name="XgramStarsNone">No transactions yet.</string>
-  <string name="XgramStarsInfo">Stars are bought and withdrawn in the official Telegram app; they work here for reactions, paid posts, gifts and boosts.</string>
+  <string name="XgramStarsInfo">Stars work here for reactions, paid posts, paid messages, gifts and boosts. Withdrawing them is in the official Telegram app.</string>
   <string name="XgramStarsRefund">Refund: %1$s</string>
   <!-- XGram: sending and seeing gifts -->
   <string name="XgramGiftsSend">Send a gift</string>

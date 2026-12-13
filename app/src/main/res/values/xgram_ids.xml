@@ -347,4 +347,7 @@
   <item type="id" name="btn_xgramStoryProtect" />
   <item type="id" name="btn_xgramPaidSend" />
   <item type="id" name="btn_xgramPaidSendNoAsk" />
+  <item type="id" name="btn_xgramStarsBuyPack" />
+  <item type="id" name="btn_xgramStarsBuyMore" />
+  <item type="id" name="btn_xgramStarsFragment" />
 </resources>
