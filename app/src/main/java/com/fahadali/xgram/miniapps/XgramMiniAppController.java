@@ -446,8 +446,19 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
       case "web_app_biometry_get_info":
         sendEvent("biometry_info_received", new JSONObject().put("available", false));
         break;
-      case "web_app_check_location":
-        sendEvent("location_checked", new JSONObject().put("available", false));
+      case "web_app_check_location": {
+        // XGram: location for mini apps (maps, delivery, check-ins): asked once per bot, with Android's permission
+        boolean granted = locationAllowed() && context().permissions().canAccessLocation();
+        sendEvent("location_checked", new JSONObject().put("available", true).put("access_requested", locationAsked()).put("access_granted", granted));
+        break;
+      }
+      case "web_app_request_location":
+        requestLocation();
+        break;
+      case "web_app_open_location_settings":
+        try {
+          context().startActivity(new android.content.Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context().getPackageName(), null)));
+        } catch (Throwable ignored) { }
         break;
       case "web_app_start_accelerometer":
       case "web_app_start_gyroscope":
@@ -628,6 +639,105 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
   private void fileDownload (String status) {
     try {
       sendEvent("file_download_requested", new JSONObject().put("status", status));
+    } catch (Throwable ignored) { }
+  }
+
+  // Location
+
+  private android.content.SharedPreferences locationPrefs () {
+    return context().getSharedPreferences("xgram_miniapp_location_" + tdlib.id(), android.content.Context.MODE_PRIVATE);
+  }
+
+  private boolean locationAsked () {
+    return locationPrefs().contains(Long.toString(getArgumentsStrict().botUserId));
+  }
+
+  private boolean locationAllowed () {
+    return locationPrefs().getBoolean(Long.toString(getArgumentsStrict().botUserId), false);
+  }
+
+  private void requestLocation () {
+    if (locationAsked()) {
+      if (locationAllowed()) {
+        withLocationPermission();
+      } else {
+        sendLocation(null);
+      }
+      return;
+    }
+    String bot = tdlib.cache().userDisplayName(getArgumentsStrict().botUserId, false, false);
+    showOptions(Lang.getString(R.string.XgramMiniAppLocationAsk, bot), new int[] {R.id.btn_done, R.id.btn_cancel},
+      new String[] {Lang.getString(R.string.XgramMiniAppLocationAllow), Lang.getString(R.string.XgramMiniAppLocationDeny)}, null,
+      new int[] {R.drawable.baseline_location_on_24, R.drawable.baseline_cancel_24}, (itemView, id) -> {
+        boolean allow = id == R.id.btn_done;
+        locationPrefs().edit().putBoolean(Long.toString(getArgumentsStrict().botUserId), allow).apply();
+        if (allow) {
+          withLocationPermission();
+        } else {
+          sendLocation(null);
+        }
+        return true;
+      });
+  }
+
+  private void withLocationPermission () {
+    if (context().permissions().canAccessLocation()) {
+      fetchLocation();
+      return;
+    }
+    context().requestLocationPermission(false, true, () -> sendLocation(null), (code, permissions, grantResults, grantCount) -> {
+      if (grantCount > 0) {
+        fetchLocation();
+      } else {
+        sendLocation(null);
+      }
+    });
+  }
+
+  @SuppressLint("MissingPermission")
+  private void fetchLocation () {
+    android.location.LocationManager manager = (android.location.LocationManager) context().getSystemService(android.content.Context.LOCATION_SERVICE);
+    if (manager == null) {
+      sendLocation(null);
+      return;
+    }
+    android.location.Location best = null;
+    try {
+      for (String provider : manager.getProviders(true)) {
+        android.location.Location last = manager.getLastKnownLocation(provider);
+        if (last != null && (best == null || last.getTime() > best.getTime())) {
+          best = last;
+        }
+      }
+    } catch (Throwable ignored) { }
+    if (best != null && System.currentTimeMillis() - best.getTime() < 2 * 60_000L) {
+      sendLocation(best);
+      return;
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      String provider = manager.isProviderEnabled(android.location.LocationManager.GPS_PROVIDER) ? android.location.LocationManager.GPS_PROVIDER : android.location.LocationManager.NETWORK_PROVIDER;
+      final android.location.Location fallback = best;
+      try {
+        manager.getCurrentLocation(provider, null, context().getMainExecutor(), location -> sendLocation(location != null ? location : fallback));
+      } catch (Throwable t) {
+        sendLocation(fallback);
+      }
+    } else {
+      sendLocation(best);
+    }
+  }
+
+  private void sendLocation (@Nullable android.location.Location location) {
+    try {
+      JSONObject data = new JSONObject().put("available", location != null);
+      if (location != null) {
+        data.put("latitude", location.getLatitude()).put("longitude", location.getLongitude());
+        if (location.hasAltitude()) data.put("altitude", location.getAltitude());
+        if (location.hasBearing()) data.put("course", location.getBearing());
+        if (location.hasSpeed()) data.put("speed", location.getSpeed());
+        if (location.hasAccuracy()) data.put("horizontal_accuracy", location.getAccuracy());
+      }
+      sendEvent("location_requested", data);
     } catch (Throwable ignored) { }
   }
 
