@@ -335,4 +335,6 @@
   <item type="id" name="btn_xgramTgxFolderTabs" />
   <item type="id" name="btn_xgramUnifiedPush" />
   <item type="id" name="btn_xgramUnifiedPushInfo" />
+  <item type="id" name="btn_xgramLongTextSplit" />
+  <item type="id" name="btn_xgramLongTextFile" />
 </resources>

@@ -753,6 +753,9 @@
   <string name="XgramChatListFoldersInfo">Shows only the main chat list. Folders are not changed and stay on your other devices.</string>
   <string name="XgramDownloadBoostSub">Prioritize active downloads</string>
   <string name="XgramPreferIpv6Sub">When available</string>
+  <string name="XgramLongTextTitle">Too long for one message</string>
+  <string name="XgramLongTextSplit">Send as %1$d messages</string>
+  <string name="XgramLongTextFile">Send as a file (%1$s)</string>
   <string name="XgramHeaderPush">Notifications</string>
   <string name="XgramUnifiedPush">Notifications without Google</string>
   <string name="XgramUnifiedPushSub">Get notifications through ntfy or another UnifiedPush app instead of Google Play services</string>

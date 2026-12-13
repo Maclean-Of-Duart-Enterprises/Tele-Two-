@@ -12638,6 +12638,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
     sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, false);
   }
 
+  private int xgramLongTextMode; // XGram: 0 ask, 1 in parts, 2 as a file (the next sendText only)
+
   @SuppressWarnings("unchecked")
   private void sendText (TdApi.FormattedText msg, boolean clearInput, boolean allowDice, boolean allowReply, boolean allowLinkPreview, TdApi.MessageSendOptions initialSendOptions, boolean xgramMayHold) {
     if ((Td.isEmpty(msg) && !(clearInput && inputView != null && inputView.getText().length() > 0)) || (isSendingText && clearInput)) {
@@ -12688,6 +12690,28 @@ public class MessagesController extends ViewController<MessagesController.Argume
       forceUpdateOrderOfInstalledStickerSets
     ));
     List<TdApi.Function<?>> functions = (List<TdApi.Function<?>>) (List<?>) TD.sendMessageText(chatId, topicId, replyTo, finalSendOptions, content, tdlib.maxMessageTextLength());
+    // XGram: too long for one message: ask whether to send it in parts or as one file
+    final int xgramLongMode = xgramLongTextMode;
+    xgramLongTextMode = 0;
+    if (functions.size() > 1 && clearInput && content.getConstructor() == TdApi.InputMessageText.CONSTRUCTOR) {
+      if (xgramLongMode == 0) {
+        com.fahadali.xgram.chats.XgramLongText.ask(this, msg, functions.size(), () -> {
+          xgramLongTextMode = 1;
+          sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
+        }, () -> {
+          xgramLongTextMode = 2;
+          sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
+        });
+        return;
+      }
+      if (xgramLongMode == 2) {
+        TdApi.InputMessageContent file = com.fahadali.xgram.chats.XgramLongText.asFile(msg);
+        if (file != null) {
+          functions = new ArrayList<>();
+          functions.add(new TdApi.SendMessage(chatId, topicId, replyTo, finalSendOptions, null, file));
+        }
+      }
+    }
     xgramEffectOnFirstOnly(functions); // XGram: a long text split in parts plays its effect once
 
     if (showSlowModeRestriction(sendButton != null ? sendButton : inputView, finalSendOptions)) {
