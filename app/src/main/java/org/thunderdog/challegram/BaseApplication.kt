@@ -48,6 +48,10 @@ class BaseApplication : TgxApplication(), Configuration.Provider {
       },
       object : DeviceTokenRetrieverFactory {
         override fun onCreateNewTokenRetriever(context: Context): DeviceTokenRetriever {
+          // XGram: UnifiedPush (ntfy...) when switched on or when there is no Google Play
+          if (com.fahadali.xgram.push.XgramUnifiedPush.shouldUse(context)) {
+            return com.fahadali.xgram.push.XgramUnifiedPushRetriever()
+          }
           val defaultTokenRetriever = FirebaseDeviceTokenRetriever()
           val tokenRetriever = TelegramXExtension.createNewTokenRetriever(context)
           return tokenRetriever?.takeIf {

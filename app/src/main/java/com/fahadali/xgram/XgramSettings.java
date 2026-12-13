@@ -2058,6 +2058,30 @@ public final class XgramSettings {
   }
 
   /** Save a copy of view-once and timed photos and videos you receive to the gallery when you open them. */
+  /** Notifications through UnifiedPush (ntfy or another distributor app) instead of Google's Firebase. */
+  public static final String KEY_UNIFIED_PUSH = "xgram_unified_push";
+
+  public boolean unifiedPush () {
+    return pmc().getBoolean(KEY_UNIFIED_PUSH, false);
+  }
+
+  public void setUnifiedPush (boolean value) {
+    pmc().putBoolean(KEY_UNIFIED_PUSH, value);
+  }
+
+  /** The last address UnifiedPush gave for this app, sent to Telegram as the device's push address. */
+  public String unifiedPushEndpoint () {
+    return pmc().getString("xgram_unified_push_endpoint", null);
+  }
+
+  public void setUnifiedPushEndpoint (String endpoint) {
+    if (endpoint == null) {
+      pmc().remove("xgram_unified_push_endpoint");
+    } else {
+      pmc().putString("xgram_unified_push_endpoint", endpoint);
+    }
+  }
+
   public boolean keepViewOnce () {
     return pmc().getBoolean(KEY_KEEP_VIEW_ONCE, false);
   }

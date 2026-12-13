@@ -1773,6 +1773,16 @@ public class TdlibManager implements Iterable<TdlibAccount>, UI.StateListener {
 
   private static final String EXPERIMENTAL_BUILD_ERROR = "EXPERIMENTAL_BUILD_DETECTED";
 
+  // XGram: the push service changed (UnifiedPush on or off): pick the token step again and send the new token
+  public void xgramRefreshDeviceToken () {
+    synchronized (this) {
+      this.tokenState = TokenState.NONE;
+      this.token = null;
+    }
+    org.thunderdog.challegram.unsorted.DeviceTokenRetrieverInstance.reset();
+    checkDeviceToken();
+  }
+
   public void checkDeviceToken () {
     checkDeviceToken(null);
   }

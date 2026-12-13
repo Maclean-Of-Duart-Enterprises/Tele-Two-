@@ -1255,6 +1255,8 @@ dependencies {
   // XGram: ML Kit GenAI Prompt API (Gemini Nano on the phone) for XDrive's Organize with AI; needs Android 8+ (only
   // the latest flavor, Android 13+, is built)
   implementation(libs.google.mlkit.genai.prompt)
+  // XGram: UnifiedPush, notifications without Google (ntfy or another distributor app)
+  implementation(libs.unifiedpush.connector)
   // Firebase: https://firebase.google.com/support/release-notes/android
   flavorImplementation(
     libs.google.firebase.messaging.legacy,

@@ -22,6 +22,13 @@ object DeviceTokenRetrieverInstance {
     }.initialize(AppContext.get())
   }
 
+  // XGram: forget the token step so the next fetch picks it again (UnifiedPush switched on or off)
+  @JvmStatic
+  @Synchronized
+  fun reset() {
+    deviceTokenRetriever = null
+  }
+
   @JvmStatic
   fun get(): DeviceTokenRetriever {
     if (deviceTokenRetriever == null) {

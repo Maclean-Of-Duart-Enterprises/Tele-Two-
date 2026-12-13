@@ -753,6 +753,13 @@
   <string name="XgramChatListFoldersInfo">Shows only the main chat list. Folders are not changed and stay on your other devices.</string>
   <string name="XgramDownloadBoostSub">Prioritize active downloads</string>
   <string name="XgramPreferIpv6Sub">When available</string>
+  <string name="XgramHeaderPush">Notifications</string>
+  <string name="XgramUnifiedPush">Notifications without Google</string>
+  <string name="XgramUnifiedPushSub">Get notifications through ntfy or another UnifiedPush app instead of Google Play services</string>
+  <string name="XgramUnifiedPushVia">Through %1$s</string>
+  <string name="XgramUnifiedPushPick">Get notifications through</string>
+  <string name="XgramUnifiedPushNone">Install a UnifiedPush app such as ntfy first, then turn this on</string>
+  <string name="XgramUnifiedPushInfo">Telegram sends your notifications to the UnifiedPush app, which passes them to XGram. Use it if your phone has no Google Play services or you\'d rather not use them. Keep that app allowed to run in the background.</string>
   <string name="XgramExportSettingsSub">Save a backup file and share it</string>
   <string name="XgramImportSettingsSub">From a backup file</string>
   <!-- In-app updates (Settings → App updates, and Settings → XGram → About → Version) -->

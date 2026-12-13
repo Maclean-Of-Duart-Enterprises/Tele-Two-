@@ -333,4 +333,6 @@
   <item type="id" name="btn_xgramLargeScreens" />
   <!-- Chat folders: the row that opens XGram's Chat list > Folders -->
   <item type="id" name="btn_xgramTgxFolderTabs" />
+  <item type="id" name="btn_xgramUnifiedPush" />
+  <item type="id" name="btn_xgramUnifiedPushInfo" />
 </resources>
