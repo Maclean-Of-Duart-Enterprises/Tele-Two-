@@ -756,6 +756,8 @@
   <string name="XgramLongTextTitle">Too long for one message</string>
   <string name="XgramLongTextSplit">Send as %1$d messages</string>
   <string name="XgramLongTextFile">Send as a file (%1$s)</string>
+  <string name="XgramLongTextFileName">File name</string>
+  <string name="XgramLongTextFileNameHint">The ending sets the type, like .py, .sh or .txt</string>
   <string name="XgramHeaderPush">Notifications</string>
   <string name="XgramUnifiedPush">Notifications without Google</string>
   <string name="XgramUnifiedPushSub">Get notifications through ntfy or another UnifiedPush app instead of Google Play services</string>

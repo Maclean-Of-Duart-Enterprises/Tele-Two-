@@ -20,7 +20,10 @@ import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.unsorted.AppContext;
 
+import me.vkryl.core.lambda.RunnableData;
+
 import java.io.File;
+
 import java.io.FileOutputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.Locale;
@@ -32,7 +35,7 @@ import java.util.Locale;
 public final class XgramLongText {
   private XgramLongText () { }
 
-  public static void ask (@NonNull ViewController<?> c, @NonNull TdApi.FormattedText text, int parts, @NonNull Runnable split, @NonNull Runnable asFile) {
+  public static void ask (@NonNull ViewController<?> c, @NonNull TdApi.FormattedText text, int parts, @NonNull Runnable split, @NonNull RunnableData<String> asFile) {
     String name = fileName(text);
     c.showOptions(
       Lang.getString(R.string.XgramLongTextTitle),
@@ -44,7 +47,15 @@ public final class XgramLongText {
         if (id == R.id.btn_xgramLongTextSplit) {
           split.run();
         } else if (id == R.id.btn_xgramLongTextFile) {
-          asFile.run();
+          // The name decides the type (code.py, notes.md...); the suggestion follows the code block's language
+          c.openInputAlert(Lang.getString(R.string.XgramLongTextFileName), Lang.getString(R.string.XgramLongTextFileNameHint), R.string.Send, R.string.Cancel, name, (inputView, result) -> {
+            String picked = cleanName(result, name);
+            if (picked == null) {
+              return false;
+            }
+            asFile.runWithData(picked);
+            return true;
+          }, true);
         }
         return true;
       }
@@ -103,15 +114,34 @@ public final class XgramLongText {
     }
   }
 
+  /** What was typed as a file name, made safe; a name without a type gets the suggested one's. */
+  @Nullable
+  private static String cleanName (@Nullable String typed, @NonNull String suggested) {
+    if (typed == null) {
+      return null;
+    }
+    String name = typed.replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]", "").trim();
+    while (name.startsWith(".")) {
+      name = name.substring(1);
+    }
+    if (name.isEmpty()) {
+      return null;
+    }
+    if (name.lastIndexOf('.') <= 0) {
+      name = name + suggested.substring(suggested.lastIndexOf('.'));
+    }
+    return name.length() > 120 ? name.substring(name.length() - 120) : name;
+  }
+
   /** The text as a document to send, or null when the file couldn't be written. */
   @Nullable
-  public static TdApi.InputMessageContent asFile (@NonNull TdApi.FormattedText text) {
+  public static TdApi.InputMessageContent asFile (@NonNull TdApi.FormattedText text, @NonNull String fileName) {
     try {
       File dir = new File(AppContext.get().getFilesDir(), "xgram_long_text/" + System.currentTimeMillis());
       if (!dir.isDirectory() && !dir.mkdirs()) {
         return null;
       }
-      File file = new File(dir, fileName(text));
+      File file = new File(dir, fileName);
       try (FileOutputStream out = new FileOutputStream(file)) {
         out.write(text.text.getBytes(StandardCharsets.UTF_8));
       }

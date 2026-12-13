@@ -12639,6 +12639,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private int xgramLongTextMode; // XGram: 0 ask, 1 in parts, 2 as a file (the next sendText only)
+  private String xgramLongTextName; // XGram: the file name picked for it
 
   @SuppressWarnings("unchecked")
   private void sendText (TdApi.FormattedText msg, boolean clearInput, boolean allowDice, boolean allowReply, boolean allowLinkPreview, TdApi.MessageSendOptions initialSendOptions, boolean xgramMayHold) {
@@ -12698,14 +12699,15 @@ public class MessagesController extends ViewController<MessagesController.Argume
         com.fahadali.xgram.chats.XgramLongText.ask(this, msg, functions.size(), () -> {
           xgramLongTextMode = 1;
           sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
-        }, () -> {
+        }, fileName -> {
           xgramLongTextMode = 2;
+          xgramLongTextName = fileName;
           sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
         });
         return;
       }
       if (xgramLongMode == 2) {
-        TdApi.InputMessageContent file = com.fahadali.xgram.chats.XgramLongText.asFile(msg);
+        TdApi.InputMessageContent file = com.fahadali.xgram.chats.XgramLongText.asFile(msg, xgramLongTextName != null ? xgramLongTextName : com.fahadali.xgram.chats.XgramLongText.fileName(msg));
         if (file != null) {
           functions = new ArrayList<>();
           functions.add(new TdApi.SendMessage(chatId, topicId, replyTo, finalSendOptions, null, file));
