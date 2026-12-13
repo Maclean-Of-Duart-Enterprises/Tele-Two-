@@ -1046,4 +1046,18 @@
   <string name="XgramMiniAppDownloadFailed">Couldn\'t start the download</string>
   <string name="XgramStoryPreparingVideo">Getting the video ready… This can take a moment</string>
   <string name="XgramStoryVideoError">Couldn\'t prepare that video</string>
+  <string name="XgramStoryReact">React ❤</string>
+  <string name="XgramStoryUnreact">Remove reaction</string>
+  <string name="XgramStoryReacted">Reacted ❤</string>
+  <string name="XgramStoryUnreacted">Reaction removed</string>
+  <string name="XgramStoryReply">Reply</string>
+  <string name="XgramStoryReplyHint">Your reply goes to their chat</string>
+  <string name="XgramStoryReplySent">Reply sent</string>
+  <string name="XgramStoryViewers">Viewers (%1$d)</string>
+  <string name="XgramStoryViewersTitle">Seen by %1$d</string>
+  <string name="XgramStoryNoViewers">No viewers yet</string>
+  <string name="XgramStoryDelete">Delete story</string>
+  <string name="XgramStoryDeleteConfirm">Delete this story?</string>
+  <string name="XgramStoryDeleted">Story deleted</string>
+  <string name="XgramPaid">Paid</string>
 </resources>

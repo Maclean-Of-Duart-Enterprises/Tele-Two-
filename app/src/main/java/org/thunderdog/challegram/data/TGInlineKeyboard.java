@@ -1464,9 +1464,8 @@ public class TGInlineKeyboard {
           break;
         }
         case TdApi.InlineKeyboardButtonTypeBuy.CONSTRUCTOR:
-          // TODO
-          // XGram M3E: a snackbar says the button can't be used yet, instead of a tap that does nothing
-          com.fahadali.xgram.appearance.XgramR5Calls.showUnsupported(type.getConstructor() == TdApi.InlineKeyboardButtonTypeWebApp.CONSTRUCTOR);
+          // XGram: a bot's invoice: Stars right here, others on Telegram's payment page
+          com.fahadali.xgram.chats.XgramStarsBuy.payInvoice(parent.controller(), new TdApi.InputInvoiceMessage(parent.getChatId(), parent.getId()), null);
           break;
 
         case TdApi.InlineKeyboardButtonTypeCallbackWithPassword.CONSTRUCTOR: {

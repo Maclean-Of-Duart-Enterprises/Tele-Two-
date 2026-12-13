@@ -354,4 +354,8 @@
   <item type="id" name="btn_xgramMiniSharePhone" />
   <item type="id" name="btn_xgramMiniPay" />
   <item type="id" name="btn_xgramMiniDownload" />
+  <item type="id" name="btn_xgramStoryReact" />
+  <item type="id" name="btn_xgramStoryReply" />
+  <item type="id" name="btn_xgramStoryViewers" />
+  <item type="id" name="btn_xgramStoryDelete" />
 </resources>

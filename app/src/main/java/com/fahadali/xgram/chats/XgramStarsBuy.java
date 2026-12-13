@@ -96,6 +96,60 @@ public final class XgramStarsBuy {
     }));
   }
 
+  /**
+   * Pays an invoice (a bot's, a mini app's, a t.me/$ link): Stars right here after asking, anything else on Telegram's
+   * payment page. [onClosed] gets paid, pending (on the page), cancelled or failed.
+   */
+  public static void payInvoice (@NonNull ViewController<?> c, @NonNull TdApi.InputInvoice invoice, @androidx.annotation.Nullable me.vkryl.core.lambda.RunnableData<String> onClosed) {
+    final me.vkryl.core.lambda.RunnableData<String> closed = status -> {
+      if (onClosed != null) {
+        onClosed.runWithData(status);
+      }
+    };
+    c.tdlib().send(new TdApi.GetPaymentForm(invoice, null), (form, error) -> UI.post(() -> {
+      if (c.isDestroyed()) {
+        return;
+      }
+      if (error != null || form == null) {
+        if (error != null) {
+          UI.showError(error);
+        }
+        closed.runWithData("failed");
+        return;
+      }
+      if (form.type instanceof TdApi.PaymentFormTypeStars) {
+        long stars = ((TdApi.PaymentFormTypeStars) form.type).starCount;
+        String title = form.productInfo != null ? form.productInfo.title : "";
+        c.showOptions(Lang.getString(R.string.XgramMiniAppPayStars, title, stars),
+          new int[] {R.id.btn_xgramMiniPay, R.id.btn_cancel},
+          new String[] {Lang.getString(R.string.XgramMiniAppPayStarsYes, stars), Lang.getString(R.string.Cancel)},
+          new int[] {ViewController.OptionColor.BLUE, ViewController.OptionColor.NORMAL},
+          new int[] {R.drawable.baseline_premium_star_24, R.drawable.baseline_cancel_24}, (v, id) -> {
+            if (id == R.id.btn_xgramMiniPay) {
+              c.tdlib().send(new TdApi.SendPaymentForm(invoice, form.id, "", "", null, 0), (result, payError) -> UI.post(() -> {
+                if (payError != null) {
+                  UI.showError(payError);
+                  closed.runWithData("failed");
+                } else {
+                  UI.showToast(R.string.XgramPaid, android.widget.Toast.LENGTH_SHORT);
+                  closed.runWithData(result != null && result.success ? "paid" : "pending");
+                }
+              }));
+            } else {
+              closed.runWithData("cancelled");
+            }
+            return true;
+          });
+      } else if (form.type instanceof TdApi.PaymentFormTypeRegular && ((TdApi.PaymentFormTypeRegular) form.type).paymentProvider instanceof TdApi.PaymentProviderOther) {
+        open(c, ((TdApi.PaymentProviderOther) ((TdApi.PaymentFormTypeRegular) form.type).paymentProvider).url);
+        closed.runWithData("pending");
+      } else {
+        UI.showToast(R.string.XgramMiniAppNoPayments, android.widget.Toast.LENGTH_SHORT);
+        closed.runWithData("failed");
+      }
+    }));
+  }
+
   public static void offerFragment (@NonNull ViewController<?> c, @NonNull String why) {
     c.showOptions(why,
       new int[] {R.id.btn_xgramStarsFragment, R.id.btn_cancel},

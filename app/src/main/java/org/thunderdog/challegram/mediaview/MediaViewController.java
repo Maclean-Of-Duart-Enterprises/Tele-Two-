@@ -1814,6 +1814,10 @@ public class MediaViewController extends ViewController<MediaViewController.Args
       strings.append(R.string.Delete);
     }
 
+    if (stack.xgramMoreItems != null) {
+      stack.xgramMoreItems.add(item, ids, strings); // XGram: a story's own actions
+    }
+
     if (!ids.isEmpty()) {
       showMore(ids.get(), strings.get(), 0, canRunFullscreen());
     }
@@ -1852,6 +1856,9 @@ public class MediaViewController extends ViewController<MediaViewController.Args
   @Override
   public void onMoreItemPressed (int id) {
     MediaItem item = stack.getCurrent();
+    if (stack.xgramMoreItems != null && stack.xgramMoreItems.onPressed(item, id)) {
+      return; // XGram: a story's own actions
+    }
     if (id == R.id.btn_saveToGallery) {
       TdApi.File file = item.getTargetFile();
       tdlib.files().isFileLoadedAndExists(file, isLoadedAndExists -> {

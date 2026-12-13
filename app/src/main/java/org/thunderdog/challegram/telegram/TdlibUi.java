@@ -4428,7 +4428,6 @@ public class TdlibUi extends Handler {
 
       case TdApi.InternalLinkTypeAttachmentMenuBot.CONSTRUCTOR:
 
-      case TdApi.InternalLinkTypeInvoice.CONSTRUCTOR:
 
       case TdApi.InternalLinkTypeRestorePurchases.CONSTRUCTOR:
       case TdApi.InternalLinkTypeGiftCollection.CONSTRUCTOR:
@@ -4456,6 +4455,17 @@ public class TdlibUi extends Handler {
         // XGram: Mini Apps
         if (!com.fahadali.xgram.miniapps.XgramMiniApps.openLink(context, linkType)) {
           unsupported.run();
+        }
+        if (after != null) {
+          after.runWithBool(true);
+        }
+        break;
+      }
+      case TdApi.InternalLinkTypeInvoice.CONSTRUCTOR: {
+        // XGram: pay it (Stars here, others on Telegram's payment page)
+        ViewController<?> current = context.context().navigation().getCurrentStackItem();
+        if (current != null) {
+          com.fahadali.xgram.chats.XgramStarsBuy.payInvoice(current, new TdApi.InputInvoiceName(((TdApi.InternalLinkTypeInvoice) linkType).invoiceName), null);
         }
         if (after != null) {
           after.runWithBool(true);

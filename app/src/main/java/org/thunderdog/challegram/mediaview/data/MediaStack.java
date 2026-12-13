@@ -236,6 +236,14 @@ public class MediaStack {
   /** XGram: told the item that is on screen, after each swipe (XgramStories marks a story seen only once it's shown). */
   public @androidx.annotation.Nullable me.vkryl.core.lambda.RunnableData<MediaItem> xgramOnCurrent;
 
+  /** XGram: rows of the viewer's ⋮ menu that belong to what is shown (a story's React, Reply, Viewers, Delete). */
+  public interface XgramMoreItems {
+    void add (MediaItem item, me.vkryl.core.collection.IntList ids, org.thunderdog.challegram.util.StringList strings);
+    boolean onPressed (MediaItem item, int id);
+  }
+
+  public @androidx.annotation.Nullable XgramMoreItems xgramMoreItems;
+
   public void notifyMediaChanged (boolean itemCountChanged) {
     if (xgramOnCurrent != null && currentIndex >= 0 && currentIndex < items.size()) {
       xgramOnCurrent.runWithData(items.get(currentIndex));

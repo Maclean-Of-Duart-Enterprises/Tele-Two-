@@ -582,48 +582,7 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
     if (TextUtils.isEmpty(slug)) {
       return;
     }
-    TdApi.InputInvoice invoice = new TdApi.InputInvoiceName(slug);
-    tdlib.send(new TdApi.GetPaymentForm(invoice, null), (form, error) -> UI.post(() -> {
-      if (isDestroyed()) {
-        return;
-      }
-      if (error != null || form == null) {
-        invoiceClosed(slug, "failed");
-        if (error != null) {
-          UI.showError(error);
-        }
-        return;
-      }
-      if (form.type instanceof TdApi.PaymentFormTypeStars) {
-        long stars = ((TdApi.PaymentFormTypeStars) form.type).starCount;
-        String title = form.productInfo != null ? form.productInfo.title : "";
-        showOptions(Lang.getString(R.string.XgramMiniAppPayStars, title, stars),
-          new int[] {R.id.btn_xgramMiniPay, R.id.btn_cancel},
-          new String[] {Lang.getString(R.string.XgramMiniAppPayStarsYes, stars), Lang.getString(R.string.Cancel)},
-          new int[] {OptionColor.BLUE, OptionColor.NORMAL},
-          new int[] {R.drawable.baseline_premium_star_24, R.drawable.baseline_cancel_24}, (v, id) -> {
-            if (id == R.id.btn_xgramMiniPay) {
-              tdlib.send(new TdApi.SendPaymentForm(invoice, form.id, "", "", null, 0), (result, payError) -> UI.post(() -> {
-                if (payError != null) {
-                  UI.showError(payError);
-                  invoiceClosed(slug, "failed");
-                } else {
-                  invoiceClosed(slug, result != null && result.success ? "paid" : "pending");
-                }
-              }));
-            } else {
-              invoiceClosed(slug, "cancelled");
-            }
-            return true;
-          });
-      } else if (form.type instanceof TdApi.PaymentFormTypeRegular && ((TdApi.PaymentFormTypeRegular) form.type).paymentProvider instanceof TdApi.PaymentProviderOther) {
-        tdlib.ui().openUrl(this, ((TdApi.PaymentProviderOther) ((TdApi.PaymentFormTypeRegular) form.type).paymentProvider).url, null);
-        invoiceClosed(slug, "pending");
-      } else {
-        UI.showToast(R.string.XgramMiniAppNoPayments, Toast.LENGTH_SHORT);
-        invoiceClosed(slug, "failed");
-      }
-    }));
+    com.fahadali.xgram.chats.XgramStarsBuy.payInvoice(this, new TdApi.InputInvoiceName(slug), status -> invoiceClosed(slug, status));
   }
 
   private void invoiceClosed (String slug, String status) {
