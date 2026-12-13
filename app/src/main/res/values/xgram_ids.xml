@@ -367,4 +367,5 @@
   <item type="id" name="btn_xgramSuggestedDecline" />
   <item type="id" name="btn_xgramPaidMedia" />
   <item type="id" name="btn_xgramNewStickerPack" />
+  <item type="id" name="btn_xgramRevenue" />
 </resources>

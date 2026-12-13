@@ -1108,4 +1108,20 @@
   <string name="XgramPaidMediaSend">Send</string>
   <string name="XgramCutoutAddToPack">Add to my sticker pack</string>
   <string name="XgramStickerPackChoose">Add to which pack?</string>
+  <string name="XgramRevenue">Revenue</string>
+  <string name="XgramRevenueStars">Stars</string>
+  <string name="XgramRevenueTon">TON</string>
+  <string name="XgramRevenueAvailable">Available to withdraw</string>
+  <string name="XgramRevenueBalance">Current balance</string>
+  <string name="XgramRevenueTotal">Earned in all</string>
+  <string name="XgramRevenueWithdraw">Withdraw</string>
+  <string name="XgramRevenueWithdrawInfo">On Fragment, after your two-step verification password</string>
+  <string name="XgramRevenueWithdrawOff">Withdrawals aren\'t available for this channel yet</string>
+  <string name="XgramRevenueWithdrawIn">You can withdraw again in %1$s</string>
+  <string name="XgramRevenueNone">No revenue information for this channel</string>
+  <string name="XgramRevenueNeedPassword">Set a two-step verification password first (Settings › Privacy and Security)</string>
+  <string name="XgramRevenueInfo">Stars come from paid posts, paid reactions and subscriptions; TON from ads shown in the channel.</string>
+  <string name="XgramMiniAppLocationAsk">Allow %1$s to see your location?</string>
+  <string name="XgramMiniAppLocationAllow">Allow</string>
+  <string name="XgramMiniAppLocationDeny">Don\'t allow</string>
 </resources>

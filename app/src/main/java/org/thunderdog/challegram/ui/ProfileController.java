@@ -783,6 +783,10 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       ids.append(R.id.more_btn_viewStats);
       strings.append(R.string.Stats);
     }
+    if (supergroupFull != null && (supergroupFull.canGetRevenueStatistics || supergroupFull.canGetStarRevenueStatistics)) {
+      ids.append(R.id.btn_xgramRevenue); // XGram: the channel's earnings (Stars and TON) and withdrawals
+      strings.append(R.string.XgramRevenue);
+    }
 
     if (supergroupFull != null && (mode == Mode.CHANNEL || mode == Mode.SUPERGROUP)) {
       ids.append(R.id.btn_xgramBoost); // XGram: boost the channel or group, like official Telegram
@@ -1013,6 +1017,8 @@ public class ProfileController extends ViewController<ProfileController.Args> im
           }
         } else if (id == R.id.btn_xgramBoost) {
           com.fahadali.xgram.chats.XgramBoosts.open(this, getChatId());
+        } else if (id == R.id.btn_xgramRevenue) {
+          navigateTo(com.fahadali.xgram.compose.XgramComposeController.create(context, tdlib, com.fahadali.xgram.compose.XgramPage.CHANNEL_REVENUE, 0, Long.toString(getChatId())));
         } else if (id == R.id.more_btn_viewStats) {
           openStats();
         } else if (id == R.id.more_btn_editDescription) {
