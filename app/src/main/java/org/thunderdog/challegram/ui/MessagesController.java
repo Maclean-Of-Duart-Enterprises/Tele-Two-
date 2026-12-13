@@ -12707,7 +12707,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
         return;
       }
       if (xgramLongMode == 2) {
-        TdApi.InputMessageContent file = com.fahadali.xgram.chats.XgramLongText.asFile(msg, xgramLongTextName != null ? xgramLongTextName : com.fahadali.xgram.chats.XgramLongText.fileName(msg));
+        // As typed: no Markdown in a file (|| would become a spoiler and vanish)
+        TdApi.FormattedText typed = inputView != null && inputView.getText().length() > 0 ? inputView.getOutputText(false) : msg;
+        TdApi.InputMessageContent file = com.fahadali.xgram.chats.XgramLongText.asFile(typed, xgramLongTextName != null ? xgramLongTextName : com.fahadali.xgram.chats.XgramLongText.fileName(msg));
         if (file != null) {
           functions = new ArrayList<>();
           functions.add(new TdApi.SendMessage(chatId, topicId, replyTo, finalSendOptions, null, file));
