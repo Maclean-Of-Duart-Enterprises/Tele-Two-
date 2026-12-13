@@ -588,9 +588,6 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.getToggler().setRadioEnabled(settings.blockContentCapture(), isUpdate);
         } else if (id == R.id.btn_xgramPreferIpv6) {
           view.getToggler().setRadioEnabled(settings.preferIpv6(), isUpdate);
-        } else if (id == R.id.btn_xgramUnifiedPush) {
-          view.getToggler().setRadioEnabled(settings.unifiedPush(), isUpdate);
-          view.setData(com.fahadali.xgram.push.XgramUnifiedPush.subtitle());
         } else if (id == R.id.btn_xgramDownloadBoost) {
           view.getToggler().setRadioEnabled(settings.downloadBoost(), isUpdate);
         } else if (id == R.id.btn_xgramForwardSender) {
@@ -1283,9 +1280,6 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, R.id.btn_xgramProxyRulesInfo, 0, XgramSettingDeps.proxyRulesInfo()));
     items.add(header(R.string.XgramHeaderConnection));
     addRows(items, toggle(R.id.btn_xgramPreferIpv6, R.string.XgramPreferIpv6, R.string.XgramPreferIpv6Sub));
-    items.add(header(R.string.XgramHeaderPush));
-    addRows(items, toggle(R.id.btn_xgramUnifiedPush, R.string.XgramUnifiedPush, R.string.XgramUnifiedPushSub));
-    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, R.id.btn_xgramUnifiedPushInfo, 0, R.string.XgramUnifiedPushInfo));
   }
 
   private static CharSequence downloadBoostInfo () {
@@ -2036,9 +2030,6 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramPreferIpv6) {
       settings.setPreferIpv6(adapter.toggleView(v));
-      return;
-    } else if (id == R.id.btn_xgramUnifiedPush) {
-      com.fahadali.xgram.push.XgramUnifiedPush.toggle(this, !settings.unifiedPush(), () -> adapter.updateValuedSettingById(R.id.btn_xgramUnifiedPush));
       return;
     } else if (id == R.id.btn_xgramDownloadBoost) {
       settings.setDownloadBoost(adapter.toggleView(v));

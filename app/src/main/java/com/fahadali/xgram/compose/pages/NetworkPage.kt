@@ -15,9 +15,7 @@ import androidx.compose.runtime.Composable
 import com.fahadali.xgram.XgramDownloadBoost
 import com.fahadali.xgram.XgramSettingDeps
 import com.fahadali.xgram.XgramSettings
-import com.fahadali.xgram.compose.LocalXgramHost
 import com.fahadali.xgram.compose.ui.SettingsPage
-import com.fahadali.xgram.push.XgramUnifiedPush
 import com.fahadali.xgram.compose.ui.s
 import com.fahadali.xgram.compose.ui.str
 import org.thunderdog.challegram.R
@@ -28,7 +26,6 @@ import org.thunderdog.challegram.R
  */
 @Composable
 fun NetworkPage() {
-  val host = LocalXgramHost.current
   SettingsPage(title = str(R.string.XgramNetwork)) {
     val settings = XgramSettings.instance()
 
@@ -75,13 +72,5 @@ fun NetworkPage() {
         settings.setPreferIpv6(it)
       }
     }
-
-    header(R.string.XgramHeaderPush)
-    group {
-      switch(R.id.btn_xgramUnifiedPush, s(R.string.XgramUnifiedPush), XgramUnifiedPush.subtitle(), checked = settings.unifiedPush()) {
-        XgramUnifiedPush.toggle(host.controller, it) { host.changed() }
-      }
-    }
-    description(R.string.XgramUnifiedPushInfo)
   }
 }
