@@ -987,6 +987,21 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
       icons.append(R.drawable.baseline_link_24);
     }
 
+    // XGram: a suggested post in the channel's direct messages: the admin approves or declines it
+    TdApi.SuggestedPostInfo xgramSuggested = msg.getMessage().suggestedPostInfo;
+    if (!isMore && xgramSuggested != null && xgramSuggested.state instanceof TdApi.SuggestedPostStatePending) {
+      if (xgramSuggested.canBeApproved) {
+        ids.append(R.id.btn_xgramSuggestedApprove);
+        strings.append(R.string.XgramSuggestedApprove);
+        icons.append(R.drawable.baseline_check_24);
+      }
+      if (xgramSuggested.canBeDeclined) {
+        ids.append(R.id.btn_xgramSuggestedDecline);
+        strings.append(R.string.XgramSuggestedDecline);
+        icons.append(R.drawable.baseline_close_24);
+      }
+    }
+
     // XGram: ghost mode, mark the chat read on the server up to this message.
     if (!isMore && !msg.isSponsoredMessage() && !msg.isOutgoing() && isSent && msg.getMessage().id != 0 &&
       com.fahadali.xgram.ghost.XgramGhost.dontReadMessages(msg.tdlib(), msg.getChatId())) {

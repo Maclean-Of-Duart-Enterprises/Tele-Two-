@@ -6824,6 +6824,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
         return true;
       } else if (com.fahadali.xgram.chats.XgramMessageActions.handle(this, selectedMessage, id)) { // XGram
         return true;
+      } else if (id == R.id.btn_xgramSuggestedApprove || id == R.id.btn_xgramSuggestedDecline) { // XGram: suggested posts
+        com.fahadali.xgram.chats.XgramSuggestedPosts.act(this, selectedMessage.getMessage(), id == R.id.btn_xgramSuggestedApprove);
+        return true;
       } else if (id == R.id.btn_xgramReadUpToHere) { // XGram: ghost mode
         com.fahadali.xgram.ghost.XgramGhost.readUpTo(tdlib, selectedMessage.getMessage(), selectedMessage.getBiggestId());
         return true;

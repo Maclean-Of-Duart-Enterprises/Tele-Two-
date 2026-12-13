@@ -1092,4 +1092,11 @@
   <string name="XgramGiftTransferHint">Username to send it to</string>
   <string name="XgramGiftTransferConfirm">Transfer this gift to %1$s?</string>
   <string name="XgramGiftTransferred">Gift transferred</string>
+  <string name="XgramSuggestedPost">Approve or decline (suggested posts)</string>
+  <string name="XgramSuggestedApprove">Approve post</string>
+  <string name="XgramSuggestedDecline">Decline post</string>
+  <string name="XgramSuggestedApproveConfirm">Publish this suggested post in the channel?</string>
+  <string name="XgramSuggestedDeclineHint">Reason (optional)</string>
+  <string name="XgramSuggestedApproved">Post approved</string>
+  <string name="XgramSuggestedDeclined">Post declined</string>
 </resources>
