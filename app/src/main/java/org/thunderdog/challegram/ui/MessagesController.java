@@ -3917,7 +3917,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       TdApi.SecretChat secretChat = tdlib.chatToSecretChat(chat.id);
       TdApi.Supergroup supergroup = tdlib.chatToSupergroup(chat.id);
       boolean joinSupergroupToSendMessages = messageThread == null || supergroup != null && supergroup.joinToSendMessages;
-      if (canSendMessageToUser != null && canSendMessageToUser.getConstructor() != TdApi.CanSendMessageToUserResultOk.CONSTRUCTOR) {
+      if (canSendMessageToUser != null && canSendMessageToUser.getConstructor() != TdApi.CanSendMessageToUserResultOk.CONSTRUCTOR
+        && canSendMessageToUser.getConstructor() != TdApi.CanSendMessageToUserResultUserHasPaidMessages.CONSTRUCTOR) { // XGram: paying lets you write (XgramPaidMessages)
         switch (canSendMessageToUser.getConstructor()) {
           case TdApi.CanSendMessageToUserResultOk.CONSTRUCTOR:
             throw new IllegalStateException(); // unreachable
@@ -10574,6 +10575,14 @@ public class MessagesController extends ViewController<MessagesController.Argume
     } else if (!StringUtils.isEmpty(customCaptionPlaceholder)) {
       return customCaptionPlaceholder;
     }
+    // XGram: who charges Stars for each message
+    long xgramStars = chat != null ? com.fahadali.xgram.chats.XgramPaidMessages.starsPerMessage(tdlib, chat.id) : 0;
+    if (canSendMessageToUser instanceof TdApi.CanSendMessageToUserResultUserHasPaidMessages) {
+      xgramStars = ((TdApi.CanSendMessageToUserResultUserHasPaidMessages) canSendMessageToUser).outgoingPaidMessageStarCount;
+    }
+    if (xgramStars > 0) {
+      return Lang.getString(R.string.XgramPaidPlaceholder, xgramStars);
+    }
     return null;
   }
 
@@ -12639,6 +12648,23 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private int xgramLongTextMode; // XGram: 0 ask, 1 in parts, 2 as a file (the next sendText only)
+  private boolean xgramPaidConfirmed; // XGram: the next sendText was paid for (XgramPaidMessages)
+
+  /** XGram: Stars per message here (who charges for messages), 0 when free. */
+  private long xgramPaidStars () {
+    if (chat == null) {
+      return 0;
+    }
+    if (canSendMessageToUser instanceof TdApi.CanSendMessageToUserResultUserHasPaidMessages) {
+      return ((TdApi.CanSendMessageToUserResultUserHasPaidMessages) canSendMessageToUser).outgoingPaidMessageStarCount;
+    }
+    return com.fahadali.xgram.chats.XgramPaidMessages.starsPerMessage(tdlib, chat.id);
+  }
+
+  /** XGram: a message came back unpaid (XgramPaidMessages). */
+  public void xgramOnSendFailed (TdApi.Message message) {
+    com.fahadali.xgram.chats.XgramPaidMessages.onSendFailed(this, message);
+  }
   private String xgramLongTextName; // XGram: the file name picked for it
 
   @SuppressWarnings("unchecked")
@@ -12691,6 +12717,18 @@ public class MessagesController extends ViewController<MessagesController.Argume
       forceUpdateOrderOfInstalledStickerSets
     ));
     List<TdApi.Function<?>> functions = (List<TdApi.Function<?>>) (List<?>) TD.sendMessageText(chatId, topicId, replyTo, finalSendOptions, content, tdlib.maxMessageTextLength());
+    // XGram: who charges Stars: ask before paying (unless told not to), then each part carries its price. A long text
+    // first gets its own question (parts or a file); the price is asked below, once the parts are known.
+    final long xgramStars = xgramPaidStars();
+    final boolean xgramLongText = functions.size() > 1 && clearInput && content.getConstructor() == TdApi.InputMessageText.CONSTRUCTOR;
+    if (xgramStars > 0 && finalSendOptions.schedulingState == null && !xgramLongText && !xgramPaidConfirmed && com.fahadali.xgram.chats.XgramPaidMessages.asksBeforeSending(chatId)) {
+      long total = com.fahadali.xgram.chats.XgramPaidMessages.totalFor(functions, xgramStars);
+      com.fahadali.xgram.chats.XgramPaidMessages.confirm(this, chatId, total, (int) (total / xgramStars), () -> {
+        xgramPaidConfirmed = true;
+        sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
+      });
+      return;
+    }
     // XGram: too long for one message: ask whether to send it in parts or as one file
     final int xgramLongMode = xgramLongTextMode;
     xgramLongTextMode = 0;
@@ -12717,6 +12755,24 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
     }
     xgramEffectOnFirstOnly(functions); // XGram: a long text split in parts plays its effect once
+    if (xgramStars > 0 && finalSendOptions.schedulingState == null) {
+      if (!xgramPaidConfirmed && com.fahadali.xgram.chats.XgramPaidMessages.asksBeforeSending(chatId)) {
+        // Came back from the long-text question: now the price
+        final List<TdApi.Function<?>> xgramPending = functions;
+        long total = com.fahadali.xgram.chats.XgramPaidMessages.totalFor(xgramPending, xgramStars);
+        final int xgramMode = xgramLongMode;
+        final String xgramName = xgramLongTextName;
+        com.fahadali.xgram.chats.XgramPaidMessages.confirm(this, chatId, total, (int) (total / xgramStars), () -> {
+          xgramPaidConfirmed = true;
+          xgramLongTextMode = xgramMode;
+          xgramLongTextName = xgramName;
+          sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
+        });
+        return;
+      }
+      xgramPaidConfirmed = false;
+      com.fahadali.xgram.chats.XgramPaidMessages.applyStars(functions, xgramStars);
+    }
 
     if (showSlowModeRestriction(sendButton != null ? sendButton : inputView, finalSendOptions)) {
       return;
@@ -15317,7 +15373,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private void checkCanSendMessagesToUser (boolean allowRemote) {
     if (chat != null && TD.isPrivateChat(chat.type) && !inPreviewMode && !isInForceTouchMode()) {
       TdApi.User user = tdlib.chatUser(chat);
-      if (user != null && user.restrictsNewChats) {
+      if (user != null && (user.restrictsNewChats || user.paidMessageStarCount > 0)) { // XGram: also who charges Stars
         long userId = user.id;
         tdlib.send(new TdApi.CanSendMessageToUser(userId, true), (localCanSendMessageToUser, error) -> {
           if (localCanSendMessageToUser != null) {
@@ -15342,6 +15398,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       if (getChatId() == ChatId.fromUserId(userId) && !Td.equalsTo(this.canSendMessageToUser, result)) {
         this.canSendMessageToUser = result;
         updateBottomBar(true);
+        updateInputHint(); // XGram: "Message for ⭐ N"
       }
     });
   }

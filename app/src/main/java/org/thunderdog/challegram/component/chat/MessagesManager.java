@@ -4418,6 +4418,11 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
 
   @Override
   public void onMessageSendFailed (final TdApi.Message message, final long oldMessageId, TdApi.Error error) {
+    tdlib.ui().post(() -> {
+      if (loader.getChatId() == message.chatId) {
+        controller.xgramOnSendFailed(message); // XGram: unpaid in a chat that charges Stars: offer to pay and send
+      }
+    });
     int sentMessageIndex = indexOfSentMessage(message.chatId, oldMessageId);
     if (sentMessageIndex != -1) {
       sentMessages.set(sentMessageIndex, message);

@@ -345,4 +345,6 @@
   <item type="id" name="btn_xgramStoryDuration" />
   <item type="id" name="btn_xgramStoryKeep" />
   <item type="id" name="btn_xgramStoryProtect" />
+  <item type="id" name="btn_xgramPaidSend" />
+  <item type="id" name="btn_xgramPaidSendNoAsk" />
 </resources>

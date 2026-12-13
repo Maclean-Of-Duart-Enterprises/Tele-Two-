@@ -1027,4 +1027,8 @@
   <string name="XgramStoryTooManyActive">You have too many stories up right now</string>
   <string name="XgramStoryLimitReached">You\'ve reached the story limit for now; try again later</string>
   <string name="XgramStoryCantPost">Stories can\'t be posted here right now</string>
+  <string name="XgramPaidPlaceholder">Message for ⭐ %1$d</string>
+  <string name="XgramPaidConfirm">%1$s charges Stars for messages. Send %2$d for ⭐ %3$d?</string>
+  <string name="XgramPaidSend">Pay ⭐ %1$d and send</string>
+  <string name="XgramPaidSendNoAsk">Pay and don\'t ask again in this chat</string>
 </resources>
