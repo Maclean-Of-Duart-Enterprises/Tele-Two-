@@ -1076,4 +1076,20 @@
   <string name="XgramStickerPackCount">%1$d stickers</string>
   <string name="XgramStickerPackOpen">Open the pack</string>
   <string name="XgramStickerPackAdd">Add photos</string>
+  <string name="XgramGiftShow">Show on my profile</string>
+  <string name="XgramGiftHide">Hide from my profile</string>
+  <string name="XgramGiftShown">Shown on your profile</string>
+  <string name="XgramGiftHidden">Hidden from your profile</string>
+  <string name="XgramGiftSell">Convert to ⭐ %1$d</string>
+  <string name="XgramGiftSellConfirm">Convert this gift to ⭐ %1$d? The gift goes away.</string>
+  <string name="XgramGiftSold">Converted to Stars</string>
+  <string name="XgramGiftUpgrade">Upgrade for ⭐ %1$d</string>
+  <string name="XgramGiftUpgradeFree">Upgrade (already paid)</string>
+  <string name="XgramGiftUpgradeConfirm">Upgrade this gift to a unique collectible?</string>
+  <string name="XgramGiftUpgraded">Gift upgraded</string>
+  <string name="XgramGiftTransfer">Transfer</string>
+  <string name="XgramGiftTransferPaid">Transfer for ⭐ %1$d</string>
+  <string name="XgramGiftTransferHint">Username to send it to</string>
+  <string name="XgramGiftTransferConfirm">Transfer this gift to %1$s?</string>
+  <string name="XgramGiftTransferred">Gift transferred</string>
 </resources>

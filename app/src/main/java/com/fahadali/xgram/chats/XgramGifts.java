@@ -122,7 +122,90 @@ public final class XgramGifts {
       ids[received.gifts.length] = R.id.btn_cancel;
       titles[received.gifts.length] = Lang.getString(R.string.Cancel);
       icons[received.gifts.length] = R.drawable.baseline_close_24;
-      c.showOptions(Lang.getString(R.string.XgramGiftsReceived, ownerName, received.totalCount), ids, titles, null, icons, (itemView, id) -> true);
+      final boolean mine = c.tdlib().isSelfSender(owner);
+      c.showOptions(Lang.getString(R.string.XgramGiftsReceived, ownerName, received.totalCount), ids, titles, null, icons, (itemView, id) -> {
+        if (mine && id >= 1 && id <= received.gifts.length) {
+          manage(c, received.gifts[id - 1], () -> showReceived(c, owner, ownerName));
+        }
+        return true;
+      });
     }));
+  }
+
+  // XGram: your own gifts: show or hide on the profile, convert to Stars, upgrade, transfer
+
+  private static final int MANAGE_SAVE = 1, MANAGE_SELL = 2, MANAGE_UPGRADE = 3, MANAGE_TRANSFER = 4;
+
+  private static void manage (ViewController<?> c, TdApi.ReceivedGift gift, Runnable reopen) {
+    final me.vkryl.core.collection.IntList ids = new me.vkryl.core.collection.IntList(4);
+    final java.util.ArrayList<String> titles = new java.util.ArrayList<>();
+    final me.vkryl.core.collection.IntList icons = new me.vkryl.core.collection.IntList(4);
+    ids.append(MANAGE_SAVE);
+    titles.add(Lang.getString(gift.isSaved ? R.string.XgramGiftHide : R.string.XgramGiftShow));
+    icons.append(gift.isSaved ? R.drawable.baseline_eye_off_24 : R.drawable.baseline_visibility_24);
+    final TdApi.Gift regular = gift.gift instanceof TdApi.SentGiftRegular ? ((TdApi.SentGiftRegular) gift.gift).gift : null;
+    if (regular != null && gift.sellStarCount > 0 && !gift.wasRefunded) {
+      ids.append(MANAGE_SELL);
+      titles.add(Lang.getString(R.string.XgramGiftSell, gift.sellStarCount));
+      icons.append(R.drawable.baseline_premium_star_24);
+    }
+    final long upgradeCost = gift.prepaidUpgradeStarCount > 0 ? 0 : (regular != null ? regular.upgradeStarCount : 0);
+    final String upgradeTitle = upgradeCost > 0 ? Lang.getString(R.string.XgramGiftUpgrade, upgradeCost) : Lang.getString(R.string.XgramGiftUpgradeFree);
+    if (gift.canBeUpgraded) {
+      ids.append(MANAGE_UPGRADE);
+      titles.add(upgradeTitle);
+      icons.append(R.drawable.baseline_auto_awesome_24);
+    }
+    if (gift.canBeTransferred) {
+      ids.append(MANAGE_TRANSFER);
+      titles.add(gift.transferStarCount > 0 ? Lang.getString(R.string.XgramGiftTransferPaid, gift.transferStarCount) : Lang.getString(R.string.XgramGiftTransfer));
+      icons.append(R.drawable.baseline_forward_24);
+    }
+    final String id = gift.receivedGiftId;
+    c.showOptions(null, ids.get(), titles.toArray(new String[0]), null, icons.get(), (v, which) -> {
+      if (which == MANAGE_SAVE) {
+        c.tdlib().send(new TdApi.ToggleGiftIsSaved(id, !gift.isSaved), (ok, error) -> done(c, error, gift.isSaved ? R.string.XgramGiftHidden : R.string.XgramGiftShown, reopen));
+      } else if (which == MANAGE_SELL) {
+        c.showConfirm(Lang.getString(R.string.XgramGiftSellConfirm, gift.sellStarCount), Lang.getString(R.string.XgramGiftSell, gift.sellStarCount), () ->
+          c.tdlib().send(new TdApi.SellGift("", id), (ok, error) -> done(c, error, R.string.XgramGiftSold, reopen)));
+      } else if (which == MANAGE_UPGRADE) {
+        c.showConfirm(Lang.getString(R.string.XgramGiftUpgradeConfirm), upgradeTitle, () ->
+          c.tdlib().send(new TdApi.UpgradeGift("", id, true, upgradeCost), (result, error) -> done(c, error, R.string.XgramGiftUpgraded, reopen)));
+      } else if (which == MANAGE_TRANSFER) {
+        c.openInputAlert(Lang.getString(R.string.XgramGiftTransfer), Lang.getString(R.string.XgramGiftTransferHint), R.string.Continue, R.string.Cancel, null, (inputView, result) -> {
+          String username = result.trim();
+          while (username.startsWith("@")) {
+            username = username.substring(1);
+          }
+          if (username.isEmpty()) {
+            return false;
+          }
+          c.tdlib().send(new TdApi.SearchPublicChat(username), (chat, error) -> UI.post(() -> {
+            if (error != null) {
+              UI.showError(error);
+              return;
+            }
+            TdApi.MessageSender to = c.tdlib().isUserChat(chat) ? new TdApi.MessageSenderUser(c.tdlib().chatUserId(chat.id)) : new TdApi.MessageSenderChat(chat.id);
+            c.showConfirm(Lang.getString(R.string.XgramGiftTransferConfirm, chat.title), Lang.getString(R.string.XgramGiftTransfer), () ->
+              c.tdlib().send(new TdApi.TransferGift("", id, to, gift.transferStarCount), (ok, transferError) -> done(c, transferError, R.string.XgramGiftTransferred, null)));
+          }));
+          return true;
+        }, true);
+      }
+      return true;
+    });
+  }
+
+  private static void done (ViewController<?> c, @androidx.annotation.Nullable TdApi.Error error, int okText, @androidx.annotation.Nullable Runnable reopen) {
+    UI.post(() -> {
+      if (error != null) {
+        UI.showError(error);
+        return;
+      }
+      UI.showToast(okText, android.widget.Toast.LENGTH_SHORT);
+      if (reopen != null && !c.isDestroyed()) {
+        reopen.run();
+      }
+    });
   }
 }
