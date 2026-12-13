@@ -52,7 +52,11 @@ class XgramUnifiedPushService : PushService() {
     val context = applicationContext
     Thread({
       try {
-        PushProcessor(context).processPush(pushId, payload, sentTime, 0)
+        if (payload == null) {
+          PushProcessor(context).processSyncPush(pushId, sentTime)
+        } else {
+          PushProcessor(context).processPush(pushId, payload, sentTime, 0)
+        }
       } catch (t: Throwable) {
         PushManagerBridge.error("UnifiedPush: processing failed", t)
       }
@@ -60,11 +64,11 @@ class XgramUnifiedPushService : PushService() {
   }
 
   /**
-   * What TDLib reads: Firebase's JSON with the encrypted "p" field. What Telegram's simple push posts isn't documented,
-   * so each likely shape is tried (the JSON itself, the body as the "p" text in base64url or base64, the raw bytes
-   * encoded) and the first one TDLib can read is used; the safety log says which (no content).
+   * What TDLib reads (Firebase's JSON with the encrypted "p" field), or null for a push with nothing to read. Telegram's
+   * simple push is a bare "version=..." ping (18 bytes on the owner's phone): the app then syncs, as after a push it
+   * couldn't read. A body that does look like a payload is tried in each likely shape.
    */
-  private fun payloadOf(content: ByteArray, decrypted: Boolean): String {
+  private fun payloadOf(content: ByteArray, decrypted: Boolean): String? {
     val text = String(content, Charsets.UTF_8).trim()
     val candidates = ArrayList<Pair<String, String>>()
     if (text.startsWith("{")) {
@@ -81,16 +85,20 @@ class XgramUnifiedPushService : PushService() {
       candidates.add("text" to JSONObject().put("p", text).toString())
       candidates.add("text-urlsafe" to JSONObject().put("p", toUrlSafe(text)).toString())
     }
-    candidates.add("bytes" to JSONObject().put("p", android.util.Base64.encodeToString(content, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)).toString())
+    // A bare "version=..." (or other short) ping has nothing to read: sync instead
+    if (!text.startsWith("{") && content.size < 64) {
+      TDLib.Tag.notifications("UnifiedPush: ping of %d bytes, syncing", content.size)
+      return null
+    }
     for ((form, payload) in candidates) {
       try {
         Client.execute(TdApi.GetPushReceiverId(payload))
-        Log.w(Log.TAG_FCM, "UnifiedPush: push of %d bytes read as %s", content.size, form)
+        TDLib.Tag.notifications("UnifiedPush: push of %d bytes read as %s", content.size, form)
         return payload
       } catch (_: Throwable) { }
     }
-    Log.w(Log.TAG_FCM, "UnifiedPush: push of %d bytes not readable (starts with %s, decrypted: %s)", content.size, describeStart(text), decrypted)
-    return candidates.last().second
+    Log.w(Log.TAG_FCM, "UnifiedPush: push of %d bytes not readable (starts with %s, decrypted: %s), syncing", content.size, describeStart(text), decrypted)
+    return null
   }
 
   private fun toUrlSafe(value: String): String =

@@ -79,6 +79,16 @@ public class PushProcessor {
     }
   }
 
+  // XGram: a push with nothing to read (UnifiedPush): every account syncs and shows what came
+  public void processSyncPush (long pushId, long sentTime) {
+    boolean wasReceivingPushMessages = Settings.instance().isReceivingPushMessages();
+    Settings.instance().trackPushMessageReceived(sentTime, System.currentTimeMillis(), 0);
+    if (wasReceivingPushMessages != Settings.instance().isReceivingPushMessages()) {
+      SyncHelper.updatePeriodicSync(context);
+    }
+    TdlibManager.instanceForAccountId(TdlibAccount.NO_ID).runWithWakeLock(manager -> processPush(manager, pushId, org.thunderdog.challegram.telegram.Tdlib.XGRAM_SYNC_ONLY, TdlibAccount.NO_ID));
+  }
+
   public void processPush (long pushId, String payload, long sentTime, int ttl) {
     boolean wasReceivingPushMessages = Settings.instance().isReceivingPushMessages();
     Settings.instance().trackPushMessageReceived(sentTime, System.currentTimeMillis(), ttl);

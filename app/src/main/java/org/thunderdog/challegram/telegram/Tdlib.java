@@ -6963,8 +6963,24 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     return true;
   }
 
+  // XGram: a push that only says "something new" (UnifiedPush/simple push): sync, then show what came
+  public static final String XGRAM_SYNC_ONLY = "xgram:sync-only";
+
   void processPushOrSync (long pushId, String payload, @Nullable Runnable after) {
     TDLib.Tag.notifications(pushId, accountId, "Started processing push notification, hasAfter:%b", after != null);
+    if (XGRAM_SYNC_ONLY.equals(payload)) {
+      setHasUnprocessedPushes(true);
+      sync(pushId, () -> {
+        setHasUnprocessedPushes(false);
+        incrementNotificationReferenceCount();
+        notifications().releaseTdlibReference(() -> {
+          if (after != null) {
+            awaitClose(after, false);
+          }
+        });
+      }, true, false);
+      return;
+    }
     incrementNotificationReferenceCount();
     send(new TdApi.ProcessPushNotification(payload), (ok, error) -> {
       Runnable notificationChecker = () -> {
