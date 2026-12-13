@@ -113,6 +113,13 @@ public final class XgramUnifiedPush {
     return Lang.getString(R.string.XgramUnifiedPushSub);
   }
 
+  /** For the logs: which app the pushes come through. */
+  public static String describe () {
+    Context context = AppContext.get();
+    String saved = savedDistributor(context);
+    return "UnifiedPush via " + (saved != null ? appName(context, saved) + " (" + saved + ")" : "no app");
+  }
+
   // Token step
 
   /** Asks the distributor for the address; the answer comes to XgramUnifiedPushService. */

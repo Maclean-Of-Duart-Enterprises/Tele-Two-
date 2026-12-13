@@ -29,6 +29,10 @@ import tgx.bridge.PushManagerBridge
  * which go through the same processing as Firebase's.
  */
 class XgramUnifiedPushService : PushService() {
+  private companion object {
+    val BASE64URL = Regex("^[A-Za-z0-9_\\-=]+$")
+  }
+
   override fun onNewEndpoint(endpoint: PushEndpoint, instance: String) {
     AppContext.init(applicationContext)
     val url = endpoint.url
@@ -43,9 +47,7 @@ class XgramUnifiedPushService : PushService() {
 
   override fun onMessage(message: PushMessage, instance: String) {
     AppContext.init(applicationContext)
-    val body = String(message.content, Charsets.UTF_8).trim()
-    // Telegram posts the payload Firebase would carry; a bare value is the encrypted "p" field
-    val payload = if (body.startsWith("{")) body else JSONObject().put("p", body).toString()
+    val payload = payloadOf(message.content)
     val sentTime = System.currentTimeMillis()
     val pushId = Settings.instance().newPushId()
     val context = applicationContext
@@ -56,6 +58,27 @@ class XgramUnifiedPushService : PushService() {
         PushManagerBridge.error("UnifiedPush: processing failed", t)
       }
     }, "XgramUnifiedPush").start()
+  }
+
+  /**
+   * What TDLib reads: Firebase's JSON with the encrypted "p" field. Telegram's simple push posts either that JSON,
+   * the "p" value as text (base64url) or the encrypted bytes themselves (base64url-encoded here).
+   */
+  private fun payloadOf(content: ByteArray): String {
+    val text = String(content, Charsets.UTF_8).trim()
+    val form: String
+    val payload = if (text.startsWith("{")) {
+      form = "json"
+      text
+    } else if (text.isNotEmpty() && BASE64URL.matches(text)) {
+      form = "text"
+      JSONObject().put("p", text).toString()
+    } else {
+      form = "bytes"
+      JSONObject().put("p", android.util.Base64.encodeToString(content, android.util.Base64.URL_SAFE or android.util.Base64.NO_WRAP or android.util.Base64.NO_PADDING)).toString()
+    }
+    TDLib.Tag.notifications("UnifiedPush: push of %d bytes (%s)", content.size, form)
+    return payload
   }
 
   override fun onRegistrationFailed(reason: FailedReason, instance: String) {

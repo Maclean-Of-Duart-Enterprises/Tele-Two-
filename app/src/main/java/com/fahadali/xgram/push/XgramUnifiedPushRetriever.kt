@@ -17,6 +17,9 @@ import tgx.bridge.TokenRetrieverListener
 
 /** Telegram X's token step for UnifiedPush: the push address comes from the distributor app (see XgramUnifiedPush). */
 class XgramUnifiedPushRetriever : DeviceTokenRetriever("unifiedpush") {
+  override val configuration: String
+    get() = XgramUnifiedPush.describe()
+
   override fun isAvailable(context: Context): Boolean =
     XgramUnifiedPush.hasDistributor(context)
 
