@@ -1018,7 +1018,16 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
     return null;
   }
 
+  /** XGram: a header color the page itself asks for (a mini app), 0 for the theme's. */
+  protected int xgramCustomHeaderColor () {
+    return 0;
+  }
+
   protected final int getHeaderColor () {
+    int xgramCustom = xgramCustomHeaderColor();
+    if (xgramCustom != 0) {
+      return xgramCustom;
+    }
     int color = Theme.getColor(getHeaderColorId());
     return xgramDrawsOwnAppBar() ? me.vkryl.core.ColorUtils.color(0, color) : color; // XGram: the header fades out over a Compose page
   }

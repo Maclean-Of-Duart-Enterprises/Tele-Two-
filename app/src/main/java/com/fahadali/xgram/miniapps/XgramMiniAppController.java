@@ -65,7 +65,9 @@ import me.vkryl.android.widget.FrameLayoutFix;
  * (window.TelegramWebviewProxy.postEvent from the page, window.Telegram.WebView.receiveEvent back). Covers what mini
  * apps commonly use: ready/close/expand, theme and viewport, the main and secondary buttons, the back button, popups,
  * links (web and t.me), haptics, clipboard, closing confirmation, write access, sending data to the bot (keyboard
- * buttons) and the bot's custom methods (Cloud Storage). What isn't supported answers as Telegram does when a feature
+ * buttons), the bot's custom methods (Cloud Storage), the mini app's own colors (header, background, bottom bar) and
+ * Settings button, storage on the phone (device and secure), sharing your phone number, payments (Stars right here,
+ * others on Telegram's payment page) and file downloads. What isn't supported answers as Telegram does when a feature
  * is missing, so the page carries on.
  */
 public class XgramMiniAppController extends ViewController<XgramMiniAppController.Args> implements Menu, MoreDelegate {
@@ -97,7 +99,8 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
   private DoubleHeaderView headerCell;
   private LinearLayout bottomBar;
   private TextView mainButton, secondaryButton;
-  private boolean backButtonVisible, needCloseConfirmation, dataSent;
+  private boolean backButtonVisible, needCloseConfirmation, dataSent, settingsButtonVisible;
+  private int customHeaderColor;
 
   @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
   @Override
@@ -207,13 +210,20 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
   @Override
   public void onMenuItemPressed (int id, View view) {
     if (id == R.id.menu_btn_more) {
-      showMore(new int[] {R.id.btn_xgramMiniReload, R.id.btn_xgramMiniBrowser}, new String[] {Lang.getString(R.string.XgramMiniAppReload), Lang.getString(R.string.OpenInExternalApp)}, 0);
+      if (settingsButtonVisible) {
+        // The mini app's own Settings first, as in official Telegram
+        showMore(new int[] {R.id.btn_xgramMiniSettings, R.id.btn_xgramMiniReload, R.id.btn_xgramMiniBrowser}, new String[] {Lang.getString(R.string.Settings), Lang.getString(R.string.XgramMiniAppReload), Lang.getString(R.string.OpenInExternalApp)}, 0);
+      } else {
+        showMore(new int[] {R.id.btn_xgramMiniReload, R.id.btn_xgramMiniBrowser}, new String[] {Lang.getString(R.string.XgramMiniAppReload), Lang.getString(R.string.OpenInExternalApp)}, 0);
+      }
     }
   }
 
   @Override
   public void onMoreItemPressed (int id) {
-    if (id == R.id.btn_xgramMiniReload) {
+    if (id == R.id.btn_xgramMiniSettings) {
+      sendEvent("settings_button_pressed", null);
+    } else if (id == R.id.btn_xgramMiniReload) {
       if (webView != null) {
         webView.reload();
       }
@@ -350,9 +360,26 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
         needCloseConfirmation = data.optBoolean("need_confirmation");
         break;
       case "web_app_set_header_color":
-      case "web_app_set_background_color":
-      case "web_app_set_bottom_bar_color":
+        setHeaderColor(colorOf(data));
+        break;
+      case "web_app_set_background_color": {
+        int color = colorOf(data);
+        if (color != 0 && webView != null) {
+          webView.setBackgroundColor(color);
+          ((View) webView.getParent()).setBackgroundColor(color);
+        }
+        break;
+      }
+      case "web_app_set_bottom_bar_color": {
+        int color = colorOf(data);
+        if (color != 0 && bottomBar != null) {
+          bottomBar.setBackgroundColor(color);
+        }
+        break;
+      }
       case "web_app_setup_settings_button":
+        settingsButtonVisible = data.optBoolean("is_visible");
+        break;
       case "web_app_setup_swipe_behavior":
       case "web_app_toggle_orientation_lock":
         break;
@@ -399,14 +426,16 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
         requestWriteAccess();
         break;
       case "web_app_request_phone":
-        sendEvent("phone_requested", new JSONObject().put("status", "cancelled"));
+        requestPhone();
         break;
       case "web_app_invoke_custom_method":
         invokeCustomMethod(data);
         break;
       case "web_app_open_invoice":
-        sendEvent("invoice_closed", new JSONObject().put("slug", data.optString("slug")).put("status", "failed"));
-        UI.showToast(R.string.XgramMiniAppNoPayments, Toast.LENGTH_SHORT);
+        openInvoice(data.optString("slug"));
+        break;
+      case "web_app_request_file_download":
+        requestDownload(data.optString("url"), data.optString("file_name"));
         break;
       case "web_app_request_fullscreen":
         sendEvent("fullscreen_failed", new JSONObject().put("error", "UNSUPPORTED"));
@@ -430,17 +459,217 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
       case "web_app_device_storage_save_key":
       case "web_app_device_storage_get_key":
       case "web_app_device_storage_clear":
-        sendEvent("device_storage_failed", new JSONObject().put("req_id", data.optString("req_id")).put("error", "UNSUPPORTED"));
+        deviceStorage(type, data, false);
         break;
       case "web_app_secure_storage_save_key":
       case "web_app_secure_storage_get_key":
       case "web_app_secure_storage_restore_key":
       case "web_app_secure_storage_clear":
-        sendEvent("secure_storage_failed", new JSONObject().put("req_id", data.optString("req_id")).put("error", "UNSUPPORTED"));
+        deviceStorage(type, data, true);
         break;
       default:
         break;
     }
+  }
+
+  // Colors the mini app asks for
+
+  /** A "#rrggbb" color, or one of the theme's keys (bg_color, secondary_bg_color...); 0 when none. */
+  private int colorOf (JSONObject data) {
+    try {
+      String key = data.optString("color_key");
+      if (!TextUtils.isEmpty(key)) {
+        String value = themeParams().optString(key);
+        if (!TextUtils.isEmpty(value)) {
+          return 0xff000000 | android.graphics.Color.parseColor(value);
+        }
+      }
+      String color = data.optString("color");
+      if (!TextUtils.isEmpty(color)) {
+        return 0xff000000 | android.graphics.Color.parseColor(color);
+      }
+    } catch (Throwable ignored) { }
+    return 0;
+  }
+
+  @Override
+  protected int xgramCustomHeaderColor () {
+    return customHeaderColor;
+  }
+
+  /** Readable on the mini app's header: dark on light colors, white on dark ones. */
+  private int headerContentColor () {
+    double luminance = androidx.core.graphics.ColorUtils.calculateLuminance(customHeaderColor);
+    return luminance > 0.5 ? 0xff1c1b1f : 0xffffffff;
+  }
+
+  @Override
+  protected int getHeaderIconColor () {
+    return customHeaderColor != 0 ? headerContentColor() : super.getHeaderIconColor();
+  }
+
+  private void setHeaderColor (int color) {
+    if (color == 0 || color == customHeaderColor) {
+      return;
+    }
+    customHeaderColor = color;
+    if (headerCell != null) {
+      int content = headerContentColor();
+      headerCell.setTextColors(content, androidx.core.graphics.ColorUtils.setAlphaComponent(content, 0xb0));
+    }
+    if (context().navigation() != null && context().navigation().getHeaderView() != null && context().navigation().getCurrentStackItem() == this) {
+      context().navigation().getHeaderView().resetColors(this, null);
+    }
+  }
+
+  // Storage on this phone (per account and bot)
+
+  private void deviceStorage (String type, JSONObject data, boolean secure) throws Exception {
+    String reqId = data.optString("req_id");
+    String prefix = secure ? "secure_storage_" : "device_storage_";
+    android.content.SharedPreferences prefs = context().getSharedPreferences(
+      "xgram_miniapp_" + (secure ? "secure_" : "") + tdlib.id() + "_" + getArgumentsStrict().botUserId, Context.MODE_PRIVATE);
+    String key = data.optString("key");
+    if (type.endsWith("_save_key")) {
+      if (data.isNull("value")) {
+        prefs.edit().remove(key).apply();
+      } else {
+        prefs.edit().putString(key, data.optString("value")).apply();
+      }
+      sendEvent(prefix + "key_saved", new JSONObject().put("req_id", reqId));
+    } else if (type.endsWith("_get_key")) {
+      String value = prefs.getString(key, null);
+      JSONObject result = new JSONObject().put("req_id", reqId).put("value", value != null ? value : JSONObject.NULL);
+      if (secure) {
+        result.put("can_restore", false);
+      }
+      sendEvent(prefix + "key_received", result);
+    } else if (type.endsWith("_restore_key")) {
+      sendEvent(prefix + "failed", new JSONObject().put("req_id", reqId).put("error", "RESTORE_UNAVAILABLE"));
+    } else if (type.endsWith("_clear")) {
+      prefs.edit().clear().apply();
+      sendEvent(prefix + "cleared", new JSONObject().put("req_id", reqId));
+    }
+  }
+
+  // Your phone number, when the mini app asks
+
+  private void requestPhone () {
+    String bot = tdlib.cache().userDisplayName(getArgumentsStrict().botUserId, false, false);
+    showOptions(Lang.getString(R.string.XgramMiniAppSharePhone, bot),
+      new int[] {R.id.btn_xgramMiniSharePhone, R.id.btn_cancel},
+      new String[] {Lang.getString(R.string.XgramMiniAppSharePhoneYes), Lang.getString(R.string.Cancel)},
+      new int[] {OptionColor.BLUE, OptionColor.NORMAL},
+      new int[] {R.drawable.baseline_phone_24, R.drawable.baseline_cancel_24}, (v, id) -> {
+        if (id == R.id.btn_xgramMiniSharePhone) {
+          tdlib.send(new TdApi.SharePhoneNumber(getArgumentsStrict().botUserId), (ok, error) -> UI.post(() -> {
+            try {
+              sendEvent("phone_requested", new JSONObject().put("status", error == null ? "sent" : "cancelled"));
+            } catch (Throwable ignored) { }
+          }));
+        } else {
+          try {
+            sendEvent("phone_requested", new JSONObject().put("status", "cancelled"));
+          } catch (Throwable ignored) { }
+        }
+        return true;
+      });
+  }
+
+  // Payments: Stars right here (after asking), anything else on Telegram's payment page
+
+  private void openInvoice (String slug) {
+    if (TextUtils.isEmpty(slug)) {
+      return;
+    }
+    TdApi.InputInvoice invoice = new TdApi.InputInvoiceName(slug);
+    tdlib.send(new TdApi.GetPaymentForm(invoice, null), (form, error) -> UI.post(() -> {
+      if (isDestroyed()) {
+        return;
+      }
+      if (error != null || form == null) {
+        invoiceClosed(slug, "failed");
+        if (error != null) {
+          UI.showError(error);
+        }
+        return;
+      }
+      if (form.type instanceof TdApi.PaymentFormTypeStars) {
+        long stars = ((TdApi.PaymentFormTypeStars) form.type).starCount;
+        String title = form.productInfo != null ? form.productInfo.title : "";
+        showOptions(Lang.getString(R.string.XgramMiniAppPayStars, title, stars),
+          new int[] {R.id.btn_xgramMiniPay, R.id.btn_cancel},
+          new String[] {Lang.getString(R.string.XgramMiniAppPayStarsYes, stars), Lang.getString(R.string.Cancel)},
+          new int[] {OptionColor.BLUE, OptionColor.NORMAL},
+          new int[] {R.drawable.baseline_premium_star_24, R.drawable.baseline_cancel_24}, (v, id) -> {
+            if (id == R.id.btn_xgramMiniPay) {
+              tdlib.send(new TdApi.SendPaymentForm(invoice, form.id, "", "", null, 0), (result, payError) -> UI.post(() -> {
+                if (payError != null) {
+                  UI.showError(payError);
+                  invoiceClosed(slug, "failed");
+                } else {
+                  invoiceClosed(slug, result != null && result.success ? "paid" : "pending");
+                }
+              }));
+            } else {
+              invoiceClosed(slug, "cancelled");
+            }
+            return true;
+          });
+      } else if (form.type instanceof TdApi.PaymentFormTypeRegular && ((TdApi.PaymentFormTypeRegular) form.type).paymentProvider instanceof TdApi.PaymentProviderOther) {
+        tdlib.ui().openUrl(this, ((TdApi.PaymentProviderOther) ((TdApi.PaymentFormTypeRegular) form.type).paymentProvider).url, null);
+        invoiceClosed(slug, "pending");
+      } else {
+        UI.showToast(R.string.XgramMiniAppNoPayments, Toast.LENGTH_SHORT);
+        invoiceClosed(slug, "failed");
+      }
+    }));
+  }
+
+  private void invoiceClosed (String slug, String status) {
+    try {
+      sendEvent("invoice_closed", new JSONObject().put("slug", slug).put("status", status));
+    } catch (Throwable ignored) { }
+  }
+
+  // Files the mini app offers to download
+
+  private void requestDownload (String url, String fileName) {
+    if (TextUtils.isEmpty(url) || !(url.startsWith("https://") || url.startsWith("http://"))) {
+      fileDownload("cancelled");
+      return;
+    }
+    String name = TextUtils.isEmpty(fileName) ? Uri.parse(url).getLastPathSegment() : fileName;
+    final String safeName = (name == null ? "download" : name).replaceAll("[\\\\/:*?\"<>|]", "_");
+    showOptions(Lang.getString(R.string.XgramMiniAppDownload, safeName),
+      new int[] {R.id.btn_xgramMiniDownload, R.id.btn_cancel},
+      new String[] {Lang.getString(R.string.SaveToDownloads), Lang.getString(R.string.Cancel)},
+      new int[] {OptionColor.BLUE, OptionColor.NORMAL},
+      new int[] {R.drawable.baseline_file_download_24, R.drawable.baseline_cancel_24}, (v, id) -> {
+        if (id == R.id.btn_xgramMiniDownload) {
+          try {
+            android.app.DownloadManager manager = (android.app.DownloadManager) context().getSystemService(Context.DOWNLOAD_SERVICE);
+            android.app.DownloadManager.Request request = new android.app.DownloadManager.Request(Uri.parse(url))
+              .setTitle(safeName)
+              .setNotificationVisibility(android.app.DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+              .setDestinationInExternalPublicDir(android.os.Environment.DIRECTORY_DOWNLOADS, safeName);
+            manager.enqueue(request);
+            fileDownload("downloading");
+          } catch (Throwable t) {
+            UI.showToast(R.string.XgramMiniAppDownloadFailed, Toast.LENGTH_SHORT);
+            fileDownload("cancelled");
+          }
+        } else {
+          fileDownload("cancelled");
+        }
+        return true;
+      });
+  }
+
+  private void fileDownload (String status) {
+    try {
+      sendEvent("file_download_requested", new JSONObject().put("status", status));
+    } catch (Throwable ignored) { }
   }
 
   // Theme and viewport

@@ -1038,4 +1038,10 @@
   <string name="XgramStarsBuyHow">How to pay for ⭐ %1$d</string>
   <string name="XgramStarsBuyNoForm">Telegram didn\'t offer a way to pay here. You can buy Stars on Fragment instead.</string>
   <string name="XgramStarsBuyCardOnly">Telegram only offers its in-app card form for this, which XGram doesn\'t have yet. You can buy Stars on Fragment instead.</string>
+  <string name="XgramMiniAppSharePhone">%1$s wants your phone number</string>
+  <string name="XgramMiniAppSharePhoneYes">Share my phone number</string>
+  <string name="XgramMiniAppPayStars">Pay for %1$s: ⭐ %2$d</string>
+  <string name="XgramMiniAppPayStarsYes">Pay ⭐ %1$d</string>
+  <string name="XgramMiniAppDownload">Download %1$s?</string>
+  <string name="XgramMiniAppDownloadFailed">Couldn\'t start the download</string>
 </resources>

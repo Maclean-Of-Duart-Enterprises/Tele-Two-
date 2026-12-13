@@ -350,4 +350,8 @@
   <item type="id" name="btn_xgramStarsBuyPack" />
   <item type="id" name="btn_xgramStarsBuyMore" />
   <item type="id" name="btn_xgramStarsFragment" />
+  <item type="id" name="btn_xgramMiniSettings" />
+  <item type="id" name="btn_xgramMiniSharePhone" />
+  <item type="id" name="btn_xgramMiniPay" />
+  <item type="id" name="btn_xgramMiniDownload" />
 </resources>
