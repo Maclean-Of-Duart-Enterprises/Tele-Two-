@@ -33,6 +33,8 @@ import org.thunderdog.challegram.config.Config;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.loader.AvatarReceiver;
 import org.thunderdog.challegram.loader.ComplexReceiver;
+import org.thunderdog.challegram.loader.ImageFile;
+import org.thunderdog.challegram.loader.ImageReceiver;
 import org.thunderdog.challegram.loader.Receiver;
 import org.thunderdog.challegram.navigation.TooltipOverlayView;
 import org.thunderdog.challegram.telegram.Tdlib;
@@ -475,6 +477,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
       setTexts();
       setButton(false);
     }
+    xgramMeasureMedia(maxWidth);
     if (questionText != null) {
       questionText.prepare(maxWidth);
     }
@@ -507,6 +510,9 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
   @Override
   public boolean filterKey (int receiverType, Receiver receiver, long key) {
+    if (key == XGRAM_MEDIA_KEY && xgramMediaHeight > 0) {
+      return true;
+    }
     if (recentVoters != null) {
       for (ListAnimator.Entry<SenderEntry> recentVoter : recentVoters) {
         if (Td.getSenderId(recentVoter.item.senderId) == key) {
@@ -519,7 +525,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
   @Override
   public boolean needComplexReceiver () {
-    return !getPoll().isAnonymous;
+    return !getPoll().isAnonymous || xgramPollMedia() != null;
   }
 
   @Override
@@ -531,11 +537,28 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
         receiver.requestMessageSender(tdlib, entry.item.senderId, AvatarReceiver.Options.NONE);
       }
     }
+    ImageFile image = xgramMediaImage(new int[2]);
+    if (image != null) {
+      image.setScaleType(ImageFile.CENTER_CROP);
+      image.setSize(Screen.dp(320f));
+      complexReceiver.getImageReceiver(XGRAM_MEDIA_KEY).requestFile(image);
+    }
     complexReceiver.clearReceivers(this);
   }
 
   @Override
   protected void drawContent (MessageView view, Canvas c, int startX, int startY, int maxWidth, ComplexReceiver receiver) {
+    if (xgramMediaHeight > 0) {
+      ImageReceiver image = receiver.getImageReceiver(XGRAM_MEDIA_KEY);
+      image.setRadius(Screen.dp(12f));
+      image.setBounds(startX, startY, startX + xgramMediaWidth, startY + xgramMediaHeight);
+      if (image.needPlaceholder()) {
+        android.graphics.RectF rect = Paints.getRectF();
+        rect.set(startX, startY, startX + xgramMediaWidth, startY + xgramMediaHeight);
+        c.drawRoundRect(rect, Screen.dp(12f), Screen.dp(12f), Paints.fillingPaint(Theme.placeholderColor()));
+      }
+      image.draw(c);
+    }
     drawContent(view, c, startX, startY, maxWidth);
 
     // First, draw question
@@ -567,7 +590,66 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
   }
 
   private int getQuestionTitleHeight () {
-    return questionText != null ? questionText.getHeight() + Screen.dp(5f) : 0;
+    return (questionText != null ? questionText.getHeight() + Screen.dp(5f) : 0) + xgramMediaBlockHeight();
+  }
+
+  // XGram: the poll's photo (or a video's / GIF's cover) above the question
+
+  private static final long XGRAM_MEDIA_KEY = Long.MIN_VALUE + 7;
+  private int xgramMediaWidth, xgramMediaHeight;
+
+  private int xgramMediaBlockHeight () {
+    return xgramMediaHeight > 0 ? xgramMediaHeight + Screen.dp(10f) : 0;
+  }
+
+  private @Nullable TdApi.PollMedia xgramPollMedia () {
+    return msg.content instanceof TdApi.MessagePoll ? ((TdApi.MessagePoll) msg.content).media : null;
+  }
+
+  /** The picture to show and its size: {width, height}, or null for media without one (a link, a place, a file…). */
+  private @Nullable ImageFile xgramMediaImage (int[] size) {
+    TdApi.PollMedia media = xgramPollMedia();
+    if (media == null) {
+      return null;
+    }
+    switch (media.getConstructor()) {
+      case TdApi.PollMediaPhoto.CONSTRUCTOR: {
+        TdApi.PhotoSize photoSize = TD.findClosest(((TdApi.PollMediaPhoto) media).photo, 1280, 1280);
+        if (photoSize == null) {
+          return null;
+        }
+        size[0] = photoSize.width; size[1] = photoSize.height;
+        return new ImageFile(tdlib, photoSize.photo);
+      }
+      case TdApi.PollMediaVideo.CONSTRUCTOR: {
+        TdApi.PollMediaVideo video = (TdApi.PollMediaVideo) media;
+        TdApi.PhotoSize cover = video.cover != null ? TD.findClosest(video.cover, 1280, 1280) : null;
+        if (cover != null) {
+          size[0] = cover.width; size[1] = cover.height;
+          return new ImageFile(tdlib, cover.photo);
+        }
+        size[0] = video.video.width; size[1] = video.video.height;
+        return TD.toImageFile(tdlib, video.video.thumbnail);
+      }
+      case TdApi.PollMediaAnimation.CONSTRUCTOR: {
+        TdApi.Animation animation = ((TdApi.PollMediaAnimation) media).animation;
+        size[0] = animation.width; size[1] = animation.height;
+        return TD.toImageFile(tdlib, animation.thumbnail);
+      }
+    }
+    return null;
+  }
+
+  private void xgramMeasureMedia (int maxWidth) {
+    int[] size = new int[2];
+    ImageFile image = xgramMediaImage(size);
+    if (image == null) {
+      xgramMediaWidth = xgramMediaHeight = 0;
+      return;
+    }
+    xgramMediaWidth = maxWidth;
+    float ratio = size[0] > 0 && size[1] > 0 ? (float) size[1] / size[0] : .75f;
+    xgramMediaHeight = Math.max(Screen.dp(96f), Math.min(Screen.dp(320f), (int) (maxWidth * ratio)));
   }
 
   private int getConfettiCenterY (int optionId) {
@@ -640,7 +722,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
     // First, draw question
     if (questionText != null) {
-      questionText.draw(c, startX, startX + maxWidth, 0, startY, null, alpha, view.getTextMediaReceiver());
+      questionText.draw(c, startX, startX + maxWidth, 0, startY + xgramMediaBlockHeight(), null, alpha, view.getTextMediaReceiver());
       startY += getQuestionTitleHeight();
     }
 
@@ -1636,7 +1718,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
       }
       explanationPopup = buildContentHint(view, (targetView, outRect) -> {
         if (questionText != null) {
-          outRect.set(0, 0, questionText.getWidth(), questionText.getHeight());
+          outRect.set(0, xgramMediaBlockHeight(), questionText.getWidth(), xgramMediaBlockHeight() + questionText.getHeight());
         } else {
           outRect.setEmpty();
         }
