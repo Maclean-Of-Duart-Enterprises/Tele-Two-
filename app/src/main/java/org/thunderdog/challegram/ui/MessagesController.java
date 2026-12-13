@@ -13437,6 +13437,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     // TODO check RightId.SEND_PHOTOS / RightId.SEND_VIDEOS
 
+    final long xgramPaidStars = asFiles ? 0 : xgramPaidMediaStars; // XGram: "Set a price" from the attach sheet
+    xgramPaidMediaStars = 0;
+
     final long chatId = chat.id;
     ReplyInfo replyInfo = obtainReplyTo();
     TdApi.InputMessageReplyTo replyTo = replyInfo != null ? replyInfo.toInputMessageReply() : null;
@@ -13542,7 +13545,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
         i++;
       }
       // XGram: the GIFs made of edits go after an album, each its own message (an album has photos and videos only)
-      List<TdApi.Function<?>> functions = com.fahadali.xgram.editor.XgramAnimatedEdit.toFunctions(chatId, topicId, replyTo, finalSendOptions, inputContent, needGroupMedia);
+      final TdApi.InputMessageContent[] xgramContent = xgramPaidStars > 0 ? com.fahadali.xgram.chats.XgramPaidMedia.wrap(inputContent, xgramPaidStars) : inputContent;
+      List<TdApi.Function<?>> functions = com.fahadali.xgram.editor.XgramAnimatedEdit.toFunctions(chatId, topicId, replyTo, finalSendOptions, xgramContent, needGroupMedia);
       com.fahadali.xgram.chats.XgramUndoSend.flushBefore(tdlib, chatId); // XGram: what waits goes first
       for (TdApi.Function<?> function : functions) {
         tdlib.client().send(function, com.fahadali.xgram.editor.XgramAnimatedEdit.wrapHandler(tdlib, function, tdlib.messageHandler())); // XGram: notes a GIF's message
@@ -13554,6 +13558,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     return true;
   }
+
+  /** XGram: the Stars price for the next photos and videos sent from the attach sheet (0: free). */
+  public long xgramPaidMediaStars;
 
   /** XGram: sendPhotosAndVideosCompressed with a cut-out among the photos (com.fahadali.xgram.editor.XgramCutoutExport). */
   private void xgramSendCutout (final ImageGalleryFile[] files, final boolean needGroupMedia, final TdApi.MessageSendOptions sendOptions, final boolean disableMarkdown, final boolean showCaptionAboveMedia, final boolean hasSpoiler) {

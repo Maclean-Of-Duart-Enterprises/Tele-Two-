@@ -2169,6 +2169,9 @@ public class MediaLayout extends FrameLayoutFix implements
       if (items == null)
         items = new ArrayList<>();
       getCurrentController().addCustomItems(button, items);
+      if (getCurrentController() instanceof MediaBottomGalleryController && com.fahadali.xgram.chats.XgramPaidMedia.canSend(tdlib(), getTargetChatId())) {
+        items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramPaidMedia, Lang.getString(R.string.XgramPaidMediaItem), R.drawable.baseline_star_24)); // XGram: paid media
+      }
       if (chat != null && chat.messageSenderId != null) {
         items.add(0, MediaLayout.createHapticSenderItem(tdlib(), chat));
       }
@@ -2185,6 +2188,14 @@ public class MediaLayout extends FrameLayoutFix implements
         pickDateOrProceed((sendOptions, disableMarkdown) ->
           getCurrentController().onMultiSendPress(button, sendOptions, false)
         );
+      } else if (menuItemId == R.id.btn_xgramPaidMedia) {
+        if (target != null) {
+          final MessagesController owner = target;
+          com.fahadali.xgram.chats.XgramPaidMedia.askPrice(owner, stars -> {
+            owner.xgramPaidMediaStars = stars;
+            getCurrentController().onMultiSendPress(button, Td.newSendOptions(), false);
+          });
+        }
       } else if (menuItemId == R.id.btn_sendOnceOnline) {
         getCurrentController().onMultiSendPress(button, Td.newSendOptions(new TdApi.MessageSchedulingStateSendWhenOnline()), false);
       } else if (menuItemId == R.id.btn_sendScheduled) {
@@ -2630,6 +2641,9 @@ public class MediaLayout extends FrameLayoutFix implements
         if (items == null)
           items = new ArrayList<>();
         getCurrentController().addCustomItems(sendButton, items);
+        if (getCurrentController() instanceof MediaBottomGalleryController && com.fahadali.xgram.chats.XgramPaidMedia.canSend(tdlib(), getTargetChatId())) {
+          items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramPaidMedia, Lang.getString(R.string.XgramPaidMediaItem), R.drawable.baseline_star_24)); // XGram: paid media
+        }
         if (chat != null && chat.messageSenderId != null) {
           items.add(0, MediaLayout.createHapticSenderItem(tdlib(), chat));
         }
@@ -2646,6 +2660,14 @@ public class MediaLayout extends FrameLayoutFix implements
           pickDateOrProceed((sendOptions, disableMarkdown) ->
             getCurrentController().onMultiSendPress(sendButton, sendOptions, false)
           );
+        } else if (menuItemId == R.id.btn_xgramPaidMedia) {
+          if (target != null) {
+            final MessagesController owner = target;
+            com.fahadali.xgram.chats.XgramPaidMedia.askPrice(owner, stars -> {
+              owner.xgramPaidMediaStars = stars;
+              getCurrentController().onMultiSendPress(sendButton, Td.newSendOptions(), false);
+            });
+          }
         } else if (menuItemId == R.id.btn_sendOnceOnline) {
           getCurrentController().onMultiSendPress(sendButton, Td.newSendOptions(new TdApi.MessageSchedulingStateSendWhenOnline()), false);
         } else if (menuItemId == R.id.btn_sendScheduled) {
