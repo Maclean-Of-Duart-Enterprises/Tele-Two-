@@ -481,7 +481,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
     if (questionText != null) {
       questionText.prepare(maxWidth);
     }
-    int optionWidth = maxWidth - Screen.dp(34f);
+    int optionWidth = maxWidth - Screen.dp(34f) - (xgramOptionsHaveMedia() ? Screen.dp(XGRAM_THUMB + 8f) : 0); // XGram: room for the answers' pictures
     for (OptionEntry option : this.options) {
       if (option.text != null) {
         option.text.prepare(optionWidth);
@@ -510,7 +510,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
   @Override
   public boolean filterKey (int receiverType, Receiver receiver, long key) {
-    if (key == XGRAM_MEDIA_KEY && xgramMediaHeight > 0) {
+    if ((key == XGRAM_MEDIA_KEY && xgramMediaHeight > 0) || (key > XGRAM_MEDIA_KEY && key <= XGRAM_MEDIA_KEY + state.poll.options.length)) {
       return true;
     }
     if (recentVoters != null) {
@@ -525,7 +525,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
   @Override
   public boolean needComplexReceiver () {
-    return !getPoll().isAnonymous || xgramPollMedia() != null;
+    return !getPoll().isAnonymous || xgramPollMedia() != null || xgramOptionsHaveMedia();
   }
 
   @Override
@@ -542,6 +542,15 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
       image.setScaleType(ImageFile.CENTER_CROP);
       image.setSize(Screen.dp(320f));
       complexReceiver.getImageReceiver(XGRAM_MEDIA_KEY).requestFile(image);
+    }
+    TdApi.PollOption[] pollOptions = state.poll.options;
+    for (int i = 0; i < pollOptions.length; i++) {
+      ImageFile thumb = xgramMediaImage(pollOptions[i].media, new int[2]);
+      if (thumb != null) {
+        thumb.setScaleType(ImageFile.CENTER_CROP);
+        thumb.setSize(Screen.dp(XGRAM_THUMB));
+        complexReceiver.getImageReceiver(XGRAM_MEDIA_KEY + 1 + i).requestFile(thumb);
+      }
     }
     complexReceiver.clearReceivers(this);
   }
@@ -560,6 +569,29 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
       image.draw(c);
     }
     drawContent(view, c, startX, startY, maxWidth);
+    if (options != null && displayOrder != null) {
+      // XGram: the answers' pictures, at the end of each answer
+      int y = startY + getQuestionTitleHeight() + Screen.dp(18f);
+      int thumb = Screen.dp(XGRAM_THUMB);
+      for (int i = 0; i < options.length; i++) {
+        final int optionId = findOptionId(i, displayOrder);
+        int optionHeight = getOptionHeight(options[optionId].text);
+        if (optionId < state.poll.options.length && xgramMediaImage(state.poll.options[optionId].media, new int[2]) != null) {
+          ImageReceiver r = receiver.getImageReceiver(XGRAM_MEDIA_KEY + 1 + optionId);
+          int top = y + Math.max(0, (Math.min(optionHeight, Screen.dp(46f)) - thumb) / 2);
+          int right = startX + maxWidth;
+          r.setRadius(Screen.dp(8f));
+          r.setBounds(right - thumb, top, right, top + thumb);
+          if (r.needPlaceholder()) {
+            android.graphics.RectF rect = Paints.getRectF();
+            rect.set(right - thumb, top, right, top + thumb);
+            c.drawRoundRect(rect, Screen.dp(8f), Screen.dp(8f), Paints.fillingPaint(Theme.placeholderColor()));
+          }
+          r.draw(c);
+        }
+        y += optionHeight;
+      }
+    }
 
     // First, draw question
     startY += getQuestionTitleHeight();
@@ -596,6 +628,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
   // XGram: the poll's photo (or a video's / GIF's cover) above the question
 
   private static final long XGRAM_MEDIA_KEY = Long.MIN_VALUE + 7;
+  private static final float XGRAM_THUMB = 36f;
   private int xgramMediaWidth, xgramMediaHeight;
 
   private int xgramMediaBlockHeight () {
@@ -608,7 +641,50 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
   /** The picture to show and its size: {width, height}, or null for media without one (a link, a place, a file…). */
   private @Nullable ImageFile xgramMediaImage (int[] size) {
+    return xgramMediaImage(tdlib, xgramPollMedia(), size);
+  }
+
+  private @Nullable ImageFile xgramMediaImage (@Nullable TdApi.PollMedia media, int[] size) {
+    return xgramMediaImage(tdlib, media, size);
+  }
+
+  private boolean xgramOptionsHaveMedia () {
+    for (TdApi.PollOption option : state.poll.options) {
+      if (xgramMediaImage(option.media, new int[2]) != null) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private static final int XGRAM_HIGHLIGHT_MEDIA = -100;
+
+  /** Opens the poll's photo, video or GIF in the media viewer. */
+  private void xgramOpenMedia () {
     TdApi.PollMedia media = xgramPollMedia();
+    if (media == null) {
+      return;
+    }
+    org.thunderdog.challegram.mediaview.data.MediaItem item = null;
+    switch (media.getConstructor()) {
+      case TdApi.PollMediaPhoto.CONSTRUCTOR:
+        item = org.thunderdog.challegram.mediaview.data.MediaItem.valueOf(context(), tdlib, ((TdApi.PollMediaPhoto) media).photo, null);
+        break;
+      case TdApi.PollMediaVideo.CONSTRUCTOR: {
+        TdApi.PollMediaVideo video = (TdApi.PollMediaVideo) media;
+        item = org.thunderdog.challegram.mediaview.data.MediaItem.valueOf(context(), tdlib, video.video, video.alternativeVideos, video.cover, null);
+        break;
+      }
+      case TdApi.PollMediaAnimation.CONSTRUCTOR:
+        item = org.thunderdog.challegram.mediaview.data.MediaItem.valueOf(context(), tdlib, ((TdApi.PollMediaAnimation) media).animation, null);
+        break;
+    }
+    if (item != null) {
+      org.thunderdog.challegram.mediaview.MediaViewController.openFromMedia(controller(), item, null, false);
+    }
+  }
+
+  private static @Nullable ImageFile xgramMediaImage (org.thunderdog.challegram.telegram.Tdlib tdlib, @Nullable TdApi.PollMedia media, int[] size) {
     if (media == null) {
       return null;
     }
@@ -1645,6 +1721,10 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
     if (x < 0 || y < 0 || x > maxWidth || isNotSent()) {
       return false;
     }
+    if (xgramMediaHeight > 0 && y < xgramMediaHeight) {
+      clickOptionId = XGRAM_HIGHLIGHT_MEDIA; // XGram: the poll's picture opens in the viewer
+      return true;
+    }
 
     int startY = getQuestionTitleHeight();
     if (explanationDrawable != null && getHintVisibility() > 0f) {
@@ -1728,6 +1808,11 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
 
   @Override
   public void onClickAt (View view, float x, float y) {
+    if (clickOptionId == XGRAM_HIGHLIGHT_MEDIA) {
+      clickOptionId = HIGHLIGHT_NONE;
+      xgramOpenMedia();
+      return;
+    }
     if (clickOptionId != HIGHLIGHT_NONE) {
       if (clickOptionId == HIGHLIGHT_EXPLANATION) {
         showExplanation(view);
