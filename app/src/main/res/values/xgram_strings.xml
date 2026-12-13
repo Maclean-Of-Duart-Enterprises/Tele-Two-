@@ -1060,4 +1060,20 @@
   <string name="XgramStoryDeleteConfirm">Delete this story?</string>
   <string name="XgramStoryDeleted">Story deleted</string>
   <string name="XgramPaid">Paid</string>
+  <string name="XgramStickerPacksMine">My sticker packs</string>
+  <string name="XgramStickerPacksNone">You haven\'t made any sticker packs yet.</string>
+  <string name="XgramStickerPacksInfo">Photos become stickers (512 px). Anyone with the link can add your packs.</string>
+  <string name="XgramStickerPackNew">Create a new pack</string>
+  <string name="XgramStickerPackNewSub">Name it, pick photos and an emoji</string>
+  <string name="XgramStickerPackTitleHint">Pack name</string>
+  <string name="XgramStickerPackEmoji">Emoji for these stickers</string>
+  <string name="XgramStickerPackEmojiHint">The emoji people type to find them</string>
+  <string name="XgramStickerPackPreparing">Making stickers from your photos…</string>
+  <string name="XgramStickerPackMaking">Creating your pack…</string>
+  <string name="XgramStickerPackMade">Your sticker pack is ready</string>
+  <string name="XgramStickerPackAdding">Adding the stickers…</string>
+  <string name="XgramStickerPackAdded">Added %1$d stickers</string>
+  <string name="XgramStickerPackCount">%1$d stickers</string>
+  <string name="XgramStickerPackOpen">Open the pack</string>
+  <string name="XgramStickerPackAdd">Add photos</string>
 </resources>
