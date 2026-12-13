@@ -44,7 +44,7 @@ import java.io.File;
 import java.io.FileOutputStream;
 
 /**
- * Posting a story: pick a photo, then the New story page (where it goes, caption, who sees it, how long, keep on the
+ * Posting a story: pick a photo or a video (re-encoded by XgramStoryVideo), then the New story page (where it goes, caption, who sees it, how long, keep on the
  * profile, no saving) and Post. The photo is fitted into the 1080x1920 frame Telegram wants, over a darkened, blurred
  * copy of itself. Telegram says when it's up (or why not).
  */
@@ -57,7 +57,9 @@ public final class XgramStoryPost {
 
   /** The story being made (one at a time); the New story page reads and changes it. */
   public static final class Draft {
-    public String photoPath;
+    public String photoPath; // the photo, or a video's preview frame
+    public @Nullable String videoPath;
+    public double videoDuration;
     public long[] chatIds = new long[0];
     public long chatId;
     public int privacy = PRIVACY_EVERYONE;
@@ -92,12 +94,37 @@ public final class XgramStoryPost {
   }
 
   private static void pick (BaseActivity activity, Tdlib tdlib, long[] chatIds) {
-    Intent intent = new Intent(MediaStore.ACTION_PICK_IMAGES).setType("image/*");
+    Intent intent = new Intent(MediaStore.ACTION_PICK_IMAGES); // photos and videos
     activity.putActivityResultHandler(REQUEST_PICK, (requestCode, resultCode, data) -> {
       if (resultCode != Activity.RESULT_OK || data == null || data.getData() == null) {
         return;
       }
       Uri uri = data.getData();
+      String mime = null;
+      try {
+        mime = activity.getContentResolver().getType(uri);
+      } catch (Throwable ignored) { }
+      if (mime != null && mime.startsWith("video/")) {
+        // A video: re-encoded the way Telegram wants story videos, then the page
+        UI.showToast(R.string.XgramStoryPreparingVideo, Toast.LENGTH_LONG);
+        XgramStoryVideo.convert(activity, uri, (videoPath, duration, previewPath) -> UI.post(() -> {
+          if (videoPath == null || previewPath == null) {
+            UI.showToast(R.string.XgramStoryVideoError, Toast.LENGTH_LONG);
+            return;
+          }
+          Draft d = new Draft();
+          d.photoPath = previewPath;
+          d.videoPath = videoPath;
+          d.videoDuration = duration;
+          d.chatIds = chatIds;
+          d.chatId = chatIds[0]; // My story
+          draft = d;
+          if (activity.navigation() != null) {
+            activity.navigation().navigateTo(XgramComposeController.create(activity, tdlib, XgramPage.STORY_POST));
+          }
+        }));
+        return;
+      }
       UI.showToast(R.string.XgramStoryPreparing, Toast.LENGTH_SHORT);
       new Thread(() -> {
         String path = render(activity, uri);
@@ -213,7 +240,9 @@ public final class XgramStoryPost {
         privacy = new TdApi.StoryPrivacySettingsEveryone(new long[0]);
       }
       int period = tdlib.hasPremium() ? d.activePeriod : 86400;
-      TdApi.InputStoryContent content = new TdApi.InputStoryContentPhoto(new TdApi.InputFileLocal(d.photoPath), new int[0]);
+      TdApi.InputStoryContent content = d.videoPath != null ?
+        new TdApi.InputStoryContentVideo(new TdApi.InputFileLocal(d.videoPath), new int[0], d.videoDuration, 0.0, false) :
+        new TdApi.InputStoryContentPhoto(new TdApi.InputFileLocal(d.photoPath), new int[0]);
       tdlib.send(new TdApi.PostStory(d.chatId, content, new TdApi.InputStoryAreas(new TdApi.InputStoryArea[0]), caption, null, privacy, new int[0], period, null, d.keepOnProfile, d.protectContent), (story, postError) -> UI.post(() -> {
         if (postError != null) {
           UI.showToast(TD.toErrorString(postError), Toast.LENGTH_LONG);

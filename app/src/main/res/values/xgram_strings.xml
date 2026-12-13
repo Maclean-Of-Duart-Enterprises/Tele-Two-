@@ -1044,4 +1044,6 @@
   <string name="XgramMiniAppPayStarsYes">Pay ⭐ %1$d</string>
   <string name="XgramMiniAppDownload">Download %1$s?</string>
   <string name="XgramMiniAppDownloadFailed">Couldn\'t start the download</string>
+  <string name="XgramStoryPreparingVideo">Getting the video ready… This can take a moment</string>
+  <string name="XgramStoryVideoError">Couldn\'t prepare that video</string>
 </resources>

@@ -264,6 +264,8 @@ androidx-media-exoplayer-hls-lollipop = { module = "androidx.media3:media3-exopl
 androidx-media-exoplayer-hls-latest = { module = "androidx.media3:media3-exoplayer-hls", version.ref = "androidx-media-latest" }
 
 androidx-media-inspector-latest = { module = "androidx.media3:media3-inspector", version.ref = "androidx-media-latest" }
+androidx-media-transformer-latest = { module = "androidx.media3:media3-transformer", version.ref = "androidx-media-latest" }
+androidx-media-effect-latest = { module = "androidx.media3:media3-effect", version.ref = "androidx-media-latest" }
 
 androidx-media-transformer-legacy = { module = "androidx.media3:media3-transformer", version.ref = "androidx-media-legacy" }
 androidx-media-transformer-lollipop = { module = "androidx.media3:media3-transformer", version.ref = "androidx-media-lollipop" }
