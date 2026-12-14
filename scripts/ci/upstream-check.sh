@@ -32,8 +32,32 @@ report() {
 tgx=$(report TGX-Android/Telegram-X "$tgx_mark" 15 || true)
 td=$(report TGX-Android/tdlib "$td_mark" 5 || true)
 
-if [[ -z "$tgx" && -z "$td" ]]; then
-  log "Nothing new in Telegram X or TDLib since the last sync."
+# Other Telegram clients XGram takes ideas from ("fork <owner/repo> <newest release tag reviewed>" lines):
+# their releases after the marker, with the start of each changelog
+fork_releases() {
+  local repo=$1 mark=$2
+  local json
+  json=$(gh api "repos/$repo/releases?per_page=10") || { warn "Could not list the releases of $repo."; return 1; }
+  jq -r --arg mark "$mark" '
+    (map(.tag_name) | index($mark)) as $i
+    | (if $i == null then .[:3] else .[:$i] end)
+    | reverse[]
+    | "• " + (.name // .tag_name) + " (" + .tag_name + ")\n"
+      + ((.body // "") | gsub("\r"; "") | split("\n") | map(select(test("^\\s*$") | not)) | .[:12] | join("\n") | .[0:700])
+  ' <<< "$json"
+}
+
+forks=""
+while read -r kind repo mark; do
+  [[ "$kind" == "fork" && -n "$repo" && -n "$mark" ]] || continue
+  new=$(fork_releases "$repo" "$mark" || true)
+  if [[ -n "$new" ]]; then
+    forks+=$'\n\n'"$repo: new since $mark"$'\n'"$new"
+  fi
+done < "$markers"
+
+if [[ -z "$tgx" && -z "$td" && -z "$forks" ]]; then
+  log "Nothing new in Telegram X, TDLib or the tracked clients since the last check."
   exit 0
 fi
 
@@ -48,6 +72,9 @@ fi
 if [[ -n "$td" ]]; then
   td_count=$(head -n 1 <<< "$td")
   text+=$'\n\n'"TDLib builds: $td_count new commits:"$'\n'"$(tail -n +2 <<< "$td")"
+fi
+if [[ -n "$forks" ]]; then
+  text+=$'\n\n'"Other clients (ideas to take, nothing is copied by itself):$forks"
 fi
 text+=$'\n\n'"Nothing was merged. Ask Claude to \"sync upstream\" to review and take them in."
 printf '%s\n' "$text"
