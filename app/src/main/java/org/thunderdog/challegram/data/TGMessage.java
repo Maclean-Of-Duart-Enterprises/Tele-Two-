@@ -9245,6 +9245,7 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   }
 
   public static TGMessage valueOf (MessagesManager context, TdApi.Message msg) {
+    com.fahadali.xgram.chats.XgramZalgo.clean(msg.content); // XGram: Clean up glitchy text
     return valueOf(context, msg, msg.content);
   }
 
