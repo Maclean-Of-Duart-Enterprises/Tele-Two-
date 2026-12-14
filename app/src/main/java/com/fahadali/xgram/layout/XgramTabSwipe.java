@@ -120,6 +120,14 @@ public final class XgramTabSwipe {
         }
         final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
         paging = toolbar != null && toolbar.beginTabDrag(dx < 0f ? 1 : -1);
+        if (!paging && dx > 0f) {
+          // No tab before this one (the first tab, as the chat list's first folder): the side menu, as there
+          final org.thunderdog.challegram.navigation.DrawerController drawer = context.getDrawer();
+          if (drawer != null && !drawer.isVisible() && drawer.xgramSwipeEnabled() && drawer.prepare()) {
+            drawer.open(0f);
+            return true; // the rest of this gesture is nobody's
+          }
+        }
         if (!paging) {
           this.view = view; // no tab that way: the screen alone, rubber banded
           view.animate().cancel();

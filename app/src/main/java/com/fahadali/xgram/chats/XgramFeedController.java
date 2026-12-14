@@ -850,7 +850,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
     HeaderView (Context context) {
       super(context);
-      int side = Screen.dp(12f);
+      int side = Screen.dp(8f);
       setPadding(side, 0, side, 0);
       interests = circle(context, android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL, R.string.XgramFeedInterests, v -> openInterests());
       size = circle(context, android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL, R.string.XgramFeedExpand, v -> setCompact(!compact));
@@ -912,13 +912,6 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         views[i].setTextColor(selected[i] ? selectedText : text);
         views[i].setBackground(ripple(selectedText, selected[i] ? pill(selectedFill, 20f) : null, false));
       }
-      // A fade from the page color, so the list scrolling under the bar stays out of the buttons' way
-      int background = Theme.getColor(getRecyclerBackground());
-      android.graphics.drawable.GradientDrawable fade = new android.graphics.drawable.GradientDrawable(
-        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
-        new int[] {background, background, background & 0x00ffffff}
-      );
-      setBackground(fade);
     }
   }
 
@@ -1142,7 +1135,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       }
       float target = refreshing ? 1f : Math.min(1f, pullDistance / pullThreshold());
       shown = pullDistance > 0 || refreshing ? target : Math.max(0f, shown - .12f);
-      setTranslationY(Screen.dp(BAR_HEIGHT) + Screen.dp(64f) - Screen.dp(40f) + (Screen.dp(40f) + Screen.dp(12f)) * shown);
+      setTranslationY(Screen.dp(64f) - Screen.dp(40f) + (Screen.dp(40f) + Screen.dp(12f)) * shown);
       setAlpha(shown);
       invalidate();
       removeCallbacks(syncNext);
@@ -1414,8 +1407,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       android.widget.FrameLayout frame = (android.widget.FrameLayout) root;
       pull = new PullView(context);
       frame.addView(pull, new android.widget.FrameLayout.LayoutParams(Screen.dp(40f), Screen.dp(40f), android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL));
-      header = new HeaderView(context);
-      frame.addView(header, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(BAR_HEIGHT), android.view.Gravity.TOP));
+      if (header == null) {
+        header = new HeaderView(context);
+      }
     }
     return root;
   }
@@ -1424,9 +1418,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
     live.add(this);
     compact = org.thunderdog.challegram.unsorted.Settings.instance().pmc().getBoolean(KEY_COMPACT, true);
-    // The list starts under the floating bar and scrolls beneath it
-    recyclerView.setPadding(recyclerView.getPaddingLeft(), Screen.dp(BAR_HEIGHT), recyclerView.getPaddingRight(), recyclerView.getPaddingBottom());
-    recyclerView.setClipToPadding(false);
+    if (header != null) {
+      header.update(); // made for the app bar before the saved choice was read
+    }
     recyclerView.addOnItemTouchListener(pullListener);
     recyclerView.setAdapter(adapter);
     recyclerView.setItemAnimator(null);
@@ -1444,6 +1438,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     });
     int saved = org.thunderdog.challegram.unsorted.Settings.instance().pmc().getInt(KEY_MODE, MODE_FOR_YOU);
     mode = saved == MODE_FOLLOWING ? MODE_FOLLOWING : MODE_FOR_YOU;
+    if (header != null) {
+      header.update();
+    }
     loadMore();
   }
 
@@ -1492,7 +1489,24 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   @Override
   protected int getRecyclerBackground () {
-    return ColorId.background;
+    return ColorId.filling; // as the chat list's
+  }
+
+  /**
+   * The app bar is the Feed's own row, as the chat list's is its folders and buttons: Interests, For you | Following
+   * and compact/full in it, no title (and so no large title in Expressive design).
+   */
+  @Override
+  public View getCustomHeaderCell () {
+    if (header == null) {
+      header = new HeaderView(context());
+    }
+    org.thunderdog.challegram.navigation.NavigationController navigation = navigationController();
+    org.thunderdog.challegram.navigation.HeaderView bar = navigation != null ? navigation.getHeaderView() : context.navigation() != null ? context.navigation().getHeaderView() : null;
+    FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, org.thunderdog.challegram.unsorted.Size.getHeaderPortraitSize(), android.view.Gravity.TOP);
+    params.topMargin = bar != null ? bar.getCurrentHeaderOffset() : 0;
+    header.setLayoutParams(params);
+    return header;
   }
 
   @Override
