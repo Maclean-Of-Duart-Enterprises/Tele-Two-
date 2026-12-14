@@ -329,7 +329,7 @@ private fun redeemGiftCode(host: XgramComposeHost, input: String) {
   host.tdlib.send(TdApi.CheckPremiumGiftCode(code)) { info, _ ->
     UI.post {
       if (info != null) {
-        ModernActionedLayout.showGiftCode(host.controller, code, null, info)
+        ModernActionedLayout.showGiftCode(host.controller, host.tdlib, code, null, info)
       } else {
         UI.showToast(R.string.XgramPremiumRedeemInvalid, Toast.LENGTH_SHORT)
       }
