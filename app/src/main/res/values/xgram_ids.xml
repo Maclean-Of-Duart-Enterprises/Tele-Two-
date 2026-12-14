@@ -383,4 +383,12 @@
   <item type="id" name="btn_xgramProxySub" />
   <item type="id" name="btn_xgramProxySubAdd" />
   <item type="id" name="btn_xgramProxySubUpdate" />
+  <item type="id" name="btn_xgramFeedOpenChannel" />
+  <item type="id" name="btn_xgramFeedMore" />
+  <item type="id" name="btn_xgramFeedLess" />
+  <item type="id" name="btn_xgramFeedOnlyFeed" />
+  <item type="id" name="btn_xgramFeedJoin" />
+  <item type="id" name="btn_xgramFeedHide" />
+  <item type="id" name="btn_xgramFeedInterests" />
+  <item type="id" name="btn_xgramNotSpam" />
 </resources>

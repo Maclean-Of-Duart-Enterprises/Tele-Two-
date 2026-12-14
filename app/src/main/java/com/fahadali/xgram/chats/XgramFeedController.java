@@ -54,9 +54,12 @@ import java.util.concurrent.TimeUnit;
 import me.vkryl.android.widget.FrameLayoutFix;
 
 /**
- * Feed (exteraless' local channel feed): the newest posts of every channel in the chat list, merged into one timeline,
- * newest first. Each channel is read from its own history only as far as the timeline needs it (a k-way merge), so a
- * channel that posted last month costs nothing until the feed is scrolled that far. A tap opens the post in its channel.
+ * Feed. With Telegram's News Feed (TDLib getRecommendedNewsfeed / getNewsfeed) it has two sides: "For you", posts
+ * recommended from all of Telegram by the interests the user picks, and "Following", the newest posts of every joined
+ * channel (also the ones hidden from the chat list). Where the server's feed isn't available, "Following" is built
+ * locally (exteraless' channel feed): the channels of the chat list merged into one timeline, newest first, each read
+ * only as far as the timeline needs it (a k-way merge). A tap opens the post in its channel; a long press has
+ * "Not interested", "More like this", hiding the channel and showing it only in the feed.
  */
 public final class XgramFeedController extends RecyclerViewController<Void> {
   public XgramFeedController (Context context, Tdlib tdlib) {
@@ -73,7 +76,254 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     return Lang.getString(R.string.XgramFeed);
   }
 
-  // Sources: one per channel
+  /** TDLib's read place of a feed moved (another device read it). The list keeps its own scroll. */
+  public static void onReadPosition (Tdlib tdlib, TdApi.UpdateNewsfeedReadPosition update) { }
+
+  // Modes
+
+  private static final int MODE_FOR_YOU = 0, MODE_FOLLOWING = 1, MODE_SEARCH = 2;
+  private static final String KEY_MODE = "xgram_feed_mode";
+
+  private int mode = MODE_FOR_YOU;
+  private @Nullable String query;
+  /** Bumped on every switch: answers for an older mode are dropped. */
+  private int generation;
+  /** The server's feed failed for "Following": the local merge is used. */
+  private boolean localFollowing;
+  private @Nullable String errorText;
+
+  private static final class Item {
+    final TdApi.Message message;
+    final @Nullable TdApi.NewsfeedRecommendation recommendation;
+    final boolean interests;
+
+    Item (TdApi.Message message, @Nullable TdApi.NewsfeedRecommendation recommendation) {
+      this.message = message;
+      this.recommendation = recommendation;
+      this.interests = false;
+    }
+
+    Item () {
+      this.message = null;
+      this.recommendation = null;
+      this.interests = true;
+    }
+  }
+
+  private final List<Item> posts = new ArrayList<>();
+  private final java.util.HashSet<String> seen = new java.util.HashSet<>();
+  private boolean loading, finished;
+
+  private static String keyOf (TdApi.Message message) {
+    return message.chatId + "_" + message.id;
+  }
+
+  private boolean addPost (TdApi.Message message, @Nullable TdApi.NewsfeedRecommendation recommendation) {
+    if (message == null || !isPost(message) || !seen.add(keyOf(message))) {
+      return false;
+    }
+    posts.add(new Item(message, recommendation));
+    return true;
+  }
+
+  private void switchMode (int mode, @Nullable String query) {
+    this.mode = mode;
+    this.query = query;
+    if (mode != MODE_SEARCH) {
+      org.thunderdog.challegram.unsorted.Settings.instance().pmc().putInt(KEY_MODE, mode);
+    }
+    generation++;
+    posts.clear();
+    seen.clear();
+    sources.clear();
+    sourcesReady = false;
+    finished = false;
+    loading = false;
+    pumping = false;
+    pendingFetches = 0;
+    errorText = null;
+    serverFrom = null;
+    if (header != null) {
+      header.update();
+    }
+    adapter.notifyDataSetChanged();
+    loadMore();
+  }
+
+  private void loadMore () {
+    if (finished || loading) {
+      return;
+    }
+    switch (mode) {
+      case MODE_FOR_YOU:
+        loadRecommended(posts.isEmpty());
+        break;
+      case MODE_SEARCH:
+        loadSearch();
+        break;
+      default:
+        if (localFollowing) {
+          if (!sourcesReady) {
+            loadSources();
+          } else {
+            wanted = posts.size() + PAGE;
+            pump();
+          }
+        } else {
+          loadServerFollowing();
+        }
+        break;
+    }
+  }
+
+  private void onError (int gen, TdApi.Error error) {
+    if (gen != generation || isDestroyed()) {
+      return;
+    }
+    loading = false;
+    finished = true;
+    String message = error != null ? error.message : "";
+    if (message != null && message.toUpperCase(java.util.Locale.ROOT).contains("PREMIUM")) {
+      errorText = Lang.getString(R.string.XgramFeedNeedPremium);
+    } else {
+      errorText = Lang.getString(R.string.XgramFeedUnavailable);
+    }
+    adapter.notifyDataSetChanged();
+  }
+
+  private void addRecommendations (TdApi.NewsfeedRecommendations result) {
+    for (TdApi.NewsfeedItem item : result.items) {
+      switch (item.getConstructor()) {
+        case TdApi.NewsfeedItemMessage.CONSTRUCTOR: {
+          TdApi.NewsfeedItemMessage m = (TdApi.NewsfeedItemMessage) item;
+          addPost(m.message, new TdApi.NewsfeedRecommendation(result.recommendationId, m.recommendationRank));
+          break;
+        }
+        case TdApi.NewsfeedItemMessageAlbum.CONSTRUCTOR: {
+          TdApi.NewsfeedItemMessageAlbum album = (TdApi.NewsfeedItemMessageAlbum) item;
+          if (album.messages.length > 0) {
+            // The part with the caption stands for the album
+            int index = 0;
+            for (int i = 0; i < album.messages.length; i++) {
+              if (!TextUtils.isEmpty(TD.getTextFromMessageSpoilerless(album.messages[i]))) {
+                index = i;
+                break;
+              }
+            }
+            addPost(album.messages[index], new TdApi.NewsfeedRecommendation(result.recommendationId, album.firstRecommendationRank + index));
+          }
+          break;
+        }
+        case TdApi.NewsfeedItemInterestCategories.CONSTRUCTOR: {
+          boolean has = false;
+          for (Item existing : posts) {
+            has |= existing.interests;
+          }
+          if (!has) {
+            posts.add(new Item());
+          }
+          break;
+        }
+      }
+    }
+  }
+
+  private void loadRecommended (boolean refresh) {
+    loading = true;
+    final int gen = generation;
+    final int before = posts.size();
+    tdlib.send(new TdApi.GetRecommendedNewsfeed(30, refresh), (result, error) -> UI.post(() -> {
+      if (gen != generation || isDestroyed()) {
+        return;
+      }
+      if (error != null) {
+        onError(gen, error);
+        return;
+      }
+      loading = false;
+      addRecommendations(result);
+      if (posts.size() == before) {
+        finished = true;
+      }
+      adapter.notifyDataSetChanged();
+    }));
+  }
+
+  private void loadSearch () {
+    if (TextUtils.isEmpty(query)) {
+      finished = true;
+      return;
+    }
+    loading = true;
+    final int gen = generation;
+    tdlib.send(new TdApi.SearchRecommendedNewsfeed(query, 100), (result, error) -> UI.post(() -> {
+      if (gen != generation || isDestroyed()) {
+        return;
+      }
+      if (error != null) {
+        onError(gen, error);
+        return;
+      }
+      loading = false;
+      finished = true;
+      addRecommendations(result);
+      adapter.notifyDataSetChanged();
+    }));
+  }
+
+  private @Nullable TdApi.NewsfeedPosition serverFrom;
+
+  private void loadServerFollowing () {
+    loading = true;
+    final int gen = generation;
+    final boolean first = serverFrom == null;
+    tdlib.send(new TdApi.GetNewsfeed(0, serverFrom, false, 0, 40), (result, error) -> UI.post(() -> {
+      if (gen != generation || isDestroyed()) {
+        return;
+      }
+      loading = false;
+      if (error != null) {
+        if (first) {
+          // No server feed for this account: the channels of the chat list, merged here
+          localFollowing = true;
+          loadMore();
+        } else {
+          finished = true;
+          adapter.notifyDataSetChanged();
+        }
+        return;
+      }
+      if (result.messages == null || result.messages.length == 0) {
+        finished = true;
+      } else {
+        TdApi.Message last = null;
+        long lastAlbum = 0;
+        for (TdApi.Message message : result.messages) {
+          if (message == null) {
+            continue;
+          }
+          last = message;
+          if (message.mediaAlbumId != 0 && message.mediaAlbumId == lastAlbum) {
+            continue;
+          }
+          lastAlbum = message.mediaAlbumId;
+          addPost(message, null);
+        }
+        if (last == null || (serverFrom != null && last.chatId == serverFrom.chatId && last.id == serverFrom.messageId)) {
+          finished = true;
+        } else {
+          serverFrom = new TdApi.NewsfeedPosition(last.date, last.chatId, last.id);
+        }
+        if (first && !posts.isEmpty()) {
+          TdApi.Message newest = posts.get(0).message;
+          tdlib.send(new TdApi.ReadNewsfeed(0, new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id)), (ok, error) -> { });
+        }
+      }
+      adapter.notifyDataSetChanged();
+    }));
+  }
+
+  // Local "Following": one source per channel of the chat list
 
   private static final class Source {
     final long chatId;
@@ -91,22 +341,24 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   }
 
   private final List<Source> sources = new ArrayList<>();
-  private final List<TdApi.Message> posts = new ArrayList<>();
-  private boolean sourcesReady, pumping, finished;
+  private boolean sourcesReady, pumping;
   private int wanted;
 
   private static final int PAGE = 20, FETCH = 20;
 
   private void loadSources () {
+    loading = true;
+    final int gen = generation;
     final List<TdApi.Chat> found = new ArrayList<>();
     tdlib.getAllChats(new TdApi.ChatListMain(), chat -> {
       synchronized (found) {
         found.add(chat);
       }
     }, done -> UI.post(() -> {
-      if (isDestroyed()) {
+      if (isDestroyed() || gen != generation) {
         return;
       }
+      loading = false;
       synchronized (found) {
         for (TdApi.Chat chat : found) {
           if (tdlib.isChannel(chat.id) && chat.lastMessage != null) {
@@ -115,16 +367,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         }
       }
       sourcesReady = true;
-      loadMore();
+      wanted = posts.size() + PAGE;
+      pump();
     }), false);
-  }
-
-  private void loadMore () {
-    if (!sourcesReady || finished) {
-      return;
-    }
-    wanted = posts.size() + PAGE;
-    pump();
   }
 
   /** Takes posts, newest first, until the page is full; reads a channel's history only when its turn may have come. */
@@ -174,9 +419,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           continue;
         }
         best.lastAlbumId = message.mediaAlbumId;
-        if (isPost(message)) {
-          posts.add(message);
-        }
+        addPost(message, null);
       }
     } finally {
       pumping = false;
@@ -210,6 +453,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   private int pendingFetches;
 
   private void fetch (List<Source> need) {
+    final int gen = generation;
     for (Source source : need) {
       if (source.loading) {
         continue;
@@ -218,11 +462,11 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       pendingFetches++;
       final Source s = source;
       tdlib.send(new TdApi.GetChatHistory(s.chatId, s.nextFromId, 0, FETCH, false), (result, error) -> UI.post(() -> {
-        s.loading = false;
-        pendingFetches--;
-        if (isDestroyed()) {
+        if (isDestroyed() || gen != generation) {
           return;
         }
+        s.loading = false;
+        pendingFetches--;
         if (result == null || result.messages == null || result.messages.length == 0) {
           s.exhausted = true;
         } else {
@@ -249,9 +493,249 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
   }
 
+  private boolean isBusy () {
+    return loading || pumping || pendingFetches > 0;
+  }
+
+  // Actions
+
+  private void onPostClick (Item item) {
+    TdApi.Message message = item.message;
+    if (mode != MODE_FOLLOWING || item.recommendation != null) {
+      tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, message.id, new TdApi.NewsfeedActionOpenMessage(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
+    }
+    tdlib.ui().openMessage(this, message, null);
+  }
+
+  private void onPostLongPress (Item item) {
+    final TdApi.Message message = item.message;
+    final boolean recommended = item.recommendation != null;
+    final boolean joined = tdlib.chatStatus(message.chatId) != null && TD.isMember(tdlib.chatStatus(message.chatId), false);
+    TdApi.Supergroup supergroup = tdlib.chatToSupergroup(message.chatId);
+    final boolean hidden = supergroup != null && supergroup.isHiddenFromChatLists;
+    java.util.ArrayList<Integer> idList = new java.util.ArrayList<>();
+    java.util.ArrayList<String> titles = new java.util.ArrayList<>();
+    java.util.ArrayList<Integer> icons = new java.util.ArrayList<>();
+    java.util.ArrayList<Integer> colors = new java.util.ArrayList<>();
+    idList.add(R.id.btn_xgramFeedOpenChannel); titles.add(Lang.getString(R.string.XgramFeedOpenChannel)); icons.add(R.drawable.baseline_forum_24); colors.add(OptionColor.NORMAL);
+    if (recommended) {
+      idList.add(R.id.btn_xgramFeedMore); titles.add(Lang.getString(R.string.XgramFeedMoreLikeThis)); icons.add(R.drawable.baseline_favorite_24); colors.add(OptionColor.NORMAL);
+      idList.add(R.id.btn_xgramFeedLess); titles.add(Lang.getString(R.string.XgramFeedNotInterested)); icons.add(R.drawable.baseline_remove_circle_24); colors.add(OptionColor.NORMAL);
+    }
+    if (joined) {
+      idList.add(R.id.btn_xgramFeedOnlyFeed); titles.add(Lang.getString(hidden ? R.string.XgramFeedShowInChats : R.string.XgramFeedOnlyInFeed)); icons.add(hidden ? R.drawable.baseline_visibility_24 : R.drawable.baseline_eye_off_24); colors.add(OptionColor.NORMAL);
+    } else {
+      idList.add(R.id.btn_xgramFeedJoin); titles.add(Lang.getString(R.string.XgramFeedJoinOnlyFeed)); icons.add(R.drawable.baseline_article_24); colors.add(OptionColor.NORMAL);
+    }
+    idList.add(R.id.btn_xgramFeedHide); titles.add(Lang.getString(R.string.XgramFeedHideChannel)); icons.add(R.drawable.baseline_block_24); colors.add(OptionColor.RED);
+    int[] idArray = new int[idList.size()], iconArray = new int[idList.size()], colorArray = new int[idList.size()];
+    for (int i = 0; i < idArray.length; i++) {
+      idArray[i] = idList.get(i);
+      iconArray[i] = icons.get(i);
+      colorArray[i] = colors.get(i);
+    }
+    showOptions(tdlib.chatTitle(message.chatId), idArray, titles.toArray(new String[0]), colorArray, iconArray, (v, id) -> {
+      if (id == R.id.btn_xgramFeedOpenChannel) {
+        tdlib.ui().openChat(this, message.chatId, null);
+      } else if (id == R.id.btn_xgramFeedMore || id == R.id.btn_xgramFeedLess) {
+        boolean interesting = id == R.id.btn_xgramFeedMore;
+        tdlib.send(new TdApi.SetNewsfeedMessageInterest(message.chatId, message.id, interesting), tdlib.typedOkHandler());
+        UI.showToast(interesting ? R.string.XgramFeedNotedMore : R.string.XgramFeedNotedLess, android.widget.Toast.LENGTH_SHORT);
+        if (!interesting) {
+          removeWhere(other -> other.message != null && other.message.chatId == message.chatId && other.message.id == message.id);
+        }
+      } else if (id == R.id.btn_xgramFeedOnlyFeed) {
+        tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, !hidden), (ok, error) -> {
+          if (error != null) {
+            UI.showError(error);
+          } else {
+            UI.showToast(hidden ? R.string.XgramFeedShownInChats : R.string.XgramFeedHiddenFromChats, android.widget.Toast.LENGTH_SHORT);
+          }
+        });
+      } else if (id == R.id.btn_xgramFeedJoin) {
+        tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, true), (ok, error) -> {
+          if (error != null) {
+            UI.showError(error);
+          } else {
+            UI.showToast(R.string.XgramFeedJoined, android.widget.Toast.LENGTH_SHORT);
+          }
+        });
+      } else if (id == R.id.btn_xgramFeedHide) {
+        tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, 0, new TdApi.NewsfeedActionHideChat(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
+        removeWhere(other -> other.message != null && other.message.chatId == message.chatId);
+      }
+      return true;
+    });
+  }
+
+  private interface ItemFilter {
+    boolean matches (Item item);
+  }
+
+  private void removeWhere (ItemFilter filter) {
+    boolean changed = false;
+    for (int i = posts.size() - 1; i >= 0; i--) {
+      if (filter.matches(posts.get(i))) {
+        posts.remove(i);
+        changed = true;
+      }
+    }
+    if (changed) {
+      adapter.notifyDataSetChanged();
+    }
+  }
+
+  private static final int CATEGORY_ID_BASE = 4_100_000;
+
+  /** The interests sheet: Telegram's categories, as checkboxes; saved with Done, then For you refreshes. */
+  private void openInterests () {
+    tdlib.send(new TdApi.GetNewsfeedInterestCategories(), (result, error) -> UI.post(() -> {
+      if (isDestroyed()) {
+        return;
+      }
+      if (error != null) {
+        UI.showError(error);
+        return;
+      }
+      java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+      for (int categoryId : result.selectedCategoryIds) {
+        selected.add(categoryId);
+      }
+      final List<org.thunderdog.challegram.ui.ListItem> items = new ArrayList<>();
+      for (TdApi.NewsfeedInterestCategory category : result.categories) {
+        String title = TextUtils.isEmpty(category.emoji) ? category.title : category.emoji + "  " + category.title;
+        org.thunderdog.challegram.ui.ListItem item = new org.thunderdog.challegram.ui.ListItem(org.thunderdog.challegram.ui.ListItem.TYPE_CHECKBOX_OPTION, CATEGORY_ID_BASE + category.id, 0, title, selected.contains(category.id));
+        item.setLongId(category.id);
+        items.add(item);
+      }
+      if (items.isEmpty()) {
+        UI.showToast(R.string.XgramFeedNoInterests, android.widget.Toast.LENGTH_SHORT);
+        return;
+      }
+      org.thunderdog.challegram.navigation.SettingsWrapBuilder b = new org.thunderdog.challegram.navigation.SettingsWrapBuilder(R.id.btn_xgramFeedInterests);
+      b.xgramSetHeadline(R.id.btn_xgramFeedInterests, Lang.getString(R.string.XgramFeedInterests));
+      if (!com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
+        b.addHeaderItem(Lang.getString(R.string.XgramFeedInterests));
+      }
+      b.addHeaderItem(new org.thunderdog.challegram.ui.ListItem(org.thunderdog.challegram.ui.ListItem.TYPE_INFO, 0, 0, Lang.getString(R.string.XgramFeedInterestsInfo), false));
+      b.setRawItems(items);
+      b.setSaveStr(R.string.Done);
+      b.setCancelStr(R.string.Cancel);
+      b.setOnActionButtonClick((wrap, view, isCancel) -> {
+        if (isCancel) {
+          return false;
+        }
+        ArrayList<Integer> chosen = new ArrayList<>();
+        for (org.thunderdog.challegram.ui.ListItem item : items) {
+          if (item.isSelected()) {
+            chosen.add((int) item.getLongId());
+          }
+        }
+        int[] ids = new int[chosen.size()];
+        for (int i = 0; i < ids.length; i++) {
+          ids[i] = chosen.get(i);
+        }
+        tdlib.send(new TdApi.SetNewsfeedInterestCategories(ids), (ok, err) -> UI.post(() -> {
+          if (err != null) {
+            UI.showError(err);
+          } else if (!isDestroyed()) {
+            switchMode(MODE_FOR_YOU, null);
+          }
+        }));
+        return false;
+      });
+      showSettings(b);
+    }));
+  }
+
+  private void openSearch () {
+    openInputAlert(Lang.getString(R.string.XgramFeedSearch), Lang.getString(R.string.XgramFeedSearchHint), R.string.Search, R.string.Cancel, query, (inputView, result) -> {
+      String text = result != null ? result.trim() : "";
+      if (text.isEmpty()) {
+        return false;
+      }
+      switchMode(MODE_SEARCH, text);
+      return true;
+    }, true);
+  }
+
+  // Header: For you · Following · Interests · Search
+
+  private @Nullable HeaderView header;
+
+  private final class HeaderView extends android.widget.HorizontalScrollView {
+    private final android.widget.TextView forYou, following, interests, search;
+
+    HeaderView (Context context) {
+      super(context);
+      setHorizontalScrollBarEnabled(false);
+      android.widget.LinearLayout row = new android.widget.LinearLayout(context);
+      row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      int side = Screen.dp(10f);
+      row.setPadding(side, Screen.dp(8f), side, Screen.dp(4f));
+      forYou = chip(context, row, R.string.XgramFeedForYou, v -> switchMode(MODE_FOR_YOU, null)); // again: fresh recommendations
+      following = chip(context, row, R.string.XgramFeedFollowing, v -> { if (mode != MODE_FOLLOWING) switchMode(MODE_FOLLOWING, null); });
+      interests = chip(context, row, R.string.XgramFeedInterests, v -> openInterests());
+      search = chip(context, row, R.string.Search, v -> openSearch());
+      addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+      update();
+    }
+
+    private android.widget.TextView chip (Context context, android.widget.LinearLayout row, int stringRes, View.OnClickListener listener) {
+      android.widget.TextView chip = new android.widget.TextView(context);
+      chip.setText(Lang.getString(stringRes));
+      chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f);
+      chip.setTypeface(Fonts.getRobotoMedium());
+      chip.setGravity(android.view.Gravity.CENTER);
+      chip.setSingleLine(true);
+      int h = Screen.dp(16f);
+      chip.setPadding(h, 0, h, 0);
+      chip.setOnClickListener(listener);
+      org.thunderdog.challegram.tool.Views.setClickable(chip);
+      android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(36f));
+      params.rightMargin = Screen.dp(8f);
+      row.addView(chip, params);
+      return chip;
+    }
+
+    void update () {
+      style(forYou, mode == MODE_FOR_YOU);
+      style(following, mode == MODE_FOLLOWING);
+      style(interests, false);
+      style(search, mode == MODE_SEARCH);
+      if (mode == MODE_SEARCH && query != null) {
+        search.setText(query);
+      } else {
+        search.setText(Lang.getString(R.string.Search));
+      }
+    }
+
+    private void style (android.widget.TextView chip, boolean selected) {
+      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+      int fill, text, stroke;
+      if (m3e) {
+        fill = selected ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : 0;
+        text = com.fahadali.xgram.appearance.XgramExpressive.color(selected ? com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER : com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT);
+        stroke = selected ? 0 : com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.OUTLINE_VARIANT);
+      } else {
+        fill = selected ? Theme.getColor(ColorId.fillingPressed) : 0;
+        text = Theme.getColor(selected ? ColorId.text : ColorId.textLight);
+        stroke = selected ? 0 : Theme.getColor(ColorId.separator);
+      }
+      android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+      bg.setCornerRadius(Screen.dp(m3e ? 18f : 8f));
+      bg.setColor(fill);
+      if (stroke != 0) {
+        bg.setStroke(Math.max(1, Screen.dp(1f)), stroke);
+      }
+      chip.setBackground(bg);
+      chip.setTextColor(text);
+    }
+  }
+
   // List
 
-  private static final int TYPE_POST = 0, TYPE_FOOTER = 1;
+  private static final int TYPE_POST = 0, TYPE_FOOTER = 1, TYPE_HEADER = 2, TYPE_INTERESTS = 3;
 
   private final RecyclerView.Adapter<RecyclerView.ViewHolder> adapter = new RecyclerView.Adapter<RecyclerView.ViewHolder>() {
     @NonNull
@@ -261,15 +745,33 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       if (viewType == TYPE_POST) {
         PostView post = new PostView(parent.getContext(), tdlib);
         post.setOnClickListener(v -> {
-          TdApi.Message message = ((PostView) v).message;
-          if (message != null) {
-            tdlib.ui().openMessage(XgramFeedController.this, message, null);
+          Item item = ((PostView) v).item;
+          if (item != null) {
+            onPostClick(item);
           }
         });
+        post.setOnLongClickListener(v -> {
+          Item item = ((PostView) v).item;
+          if (item != null) {
+            onPostLongPress(item);
+            return true;
+          }
+          return false;
+        });
         view = post;
+      } else if (viewType == TYPE_HEADER) {
+        header = new HeaderView(parent.getContext());
+        view = header;
+      } else if (viewType == TYPE_INTERESTS) {
+        FooterView card = new FooterView(parent.getContext());
+        card.setText(Lang.getString(R.string.XgramFeedPickInterests));
+        card.setTextColor(Theme.getColor(ColorId.textLink));
+        card.setPadding(Screen.dp(24f), Screen.dp(18f), Screen.dp(24f), Screen.dp(18f));
+        card.setOnClickListener(v -> openInterests());
+        org.thunderdog.challegram.tool.Views.setClickable(card);
+        view = card;
       } else {
-        FooterView footer = new FooterView(parent.getContext());
-        view = footer;
+        view = new FooterView(parent.getContext());
       }
       view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
       return new RecyclerView.ViewHolder(view) { };
@@ -278,21 +780,40 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     @Override
     public void onBindViewHolder (@NonNull RecyclerView.ViewHolder holder, int position) {
       if (holder.itemView instanceof PostView) {
-        ((PostView) holder.itemView).setMessage(posts.get(position));
-      } else if (holder.itemView instanceof FooterView) {
-        ((FooterView) holder.itemView).setText(!sourcesReady || !finished ? Lang.getString(R.string.LoadingMessages) :
-          posts.isEmpty() ? Lang.getString(R.string.XgramFeedEmpty) : Lang.getString(R.string.XgramFeedEnd));
+        Item item = posts.get(position - 1);
+        ((PostView) holder.itemView).setMessage(item);
+      } else if (holder.itemView instanceof HeaderView) {
+        ((HeaderView) holder.itemView).update();
+      } else if (holder.getItemViewType() == TYPE_FOOTER) {
+        String text;
+        if (errorText != null) {
+          text = errorText;
+        } else if (!finished) {
+          text = Lang.getString(R.string.LoadingMessages);
+        } else if (posts.isEmpty()) {
+          text = Lang.getString(mode == MODE_FOR_YOU ? R.string.XgramFeedEmptyForYou : mode == MODE_SEARCH ? R.string.XgramFeedNothingFound : R.string.XgramFeedEmpty);
+        } else {
+          text = Lang.getString(mode == MODE_FOLLOWING ? R.string.XgramFeedEnd : R.string.XgramFeedEndForYou);
+        }
+        ((FooterView) holder.itemView).setText(text);
       }
     }
 
     @Override
     public int getItemViewType (int position) {
-      return position < posts.size() ? TYPE_POST : TYPE_FOOTER;
+      if (position == 0) {
+        return TYPE_HEADER;
+      }
+      int index = position - 1;
+      if (index < posts.size()) {
+        return posts.get(index).interests ? TYPE_INTERESTS : TYPE_POST;
+      }
+      return TYPE_FOOTER;
     }
 
     @Override
     public int getItemCount () {
-      return posts.size() + 1;
+      return posts.size() + 2;
     }
 
     @Override
@@ -318,7 +839,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       @Override
       public void onScrolled (@NonNull RecyclerView rv, int dx, int dy) {
         RecyclerView.LayoutManager manager = rv.getLayoutManager();
-        if (manager instanceof LinearLayoutManager && !finished && !pumping && pendingFetches == 0) {
+        if (manager instanceof LinearLayoutManager && !finished && !isBusy()) {
           int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
           if (last >= posts.size() - 5) {
             loadMore();
@@ -326,7 +847,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         }
       }
     });
-    loadSources();
+    int saved = org.thunderdog.challegram.unsorted.Settings.instance().pmc().getInt(KEY_MODE, MODE_FOR_YOU);
+    mode = saved == MODE_FOLLOWING ? MODE_FOLLOWING : MODE_FOR_YOU;
+    loadMore();
   }
 
   @Override
@@ -367,6 +890,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     private final Tdlib tdlib;
     private final AvatarReceiver avatar;
     private final ImageReceiver media;
+    @Nullable Item item;
     @Nullable TdApi.Message message;
     private String title = "", meta = "";
     private String body = "";
@@ -403,7 +927,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       media.destroy();
     }
 
-    void setMessage (TdApi.Message message) {
+    void setMessage (Item item) {
+      this.item = item;
+      final TdApi.Message message = item.message;
       this.message = message;
       TdApi.Chat chat = tdlib.chat(message.chatId);
       title = chat != null ? chat.title : tdlib.chatTitle(message.chatId);

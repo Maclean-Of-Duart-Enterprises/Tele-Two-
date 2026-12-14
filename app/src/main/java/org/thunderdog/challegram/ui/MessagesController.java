@@ -2781,6 +2781,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
       xgramOpenXDrive();
     } else if (id == R.id.btn_xgramSavedByChat) {
       navigateTo(new com.fahadali.xgram.chats.XgramSavedTopicsController(context, tdlib)); // XGram
+    } else if (id == R.id.btn_xgramNotSpam) {
+      if (chat != null) {
+        final long chatId = chat.id;
+        tdlib.send(new TdApi.MarkChatAsNotSpam(chatId), (ok, error) -> {
+          if (error != null) {
+            UI.showError(error);
+          } else {
+            UI.showToast(R.string.XgramNotSpamDone, Toast.LENGTH_SHORT);
+          }
+        });
+      }
     } else if (id == R.id.btn_xgramOpenCommunity) {
       com.fahadali.xgram.chats.XgramCommunityController.open(this, com.fahadali.xgram.chats.XgramCommunityController.communityOf(tdlib, chat));
     } else if (id == R.id.btn_xgramTopicsLayout) {
@@ -5436,6 +5447,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
       // XGram: back to the topic list after "View as messages" (here or in another Telegram app, it's synced).
       ids.append(R.id.btn_xgramViewAsTopics);
       strings.append(R.string.XgramViewAsTopics);
+    }
+
+    if (!inPreviewMode && chat.isMarkedAsSpam) {
+      ids.append(R.id.btn_xgramNotSpam); // XGram: Telegram flagged this chat as spam
+      strings.append(R.string.XgramNotSpam);
     }
 
     if (!inPreviewMode && com.fahadali.xgram.chats.XgramCommunityController.communityOf(tdlib, chat) != 0) {

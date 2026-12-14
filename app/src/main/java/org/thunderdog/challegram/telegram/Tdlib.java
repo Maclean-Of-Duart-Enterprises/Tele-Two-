@@ -11429,6 +11429,21 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       case TdApi.UpdateTonWalletTonConnectSession.CONSTRUCTOR:
       case TdApi.UpdateTonWalletTonConnectSessionDisconnectRequired.CONSTRUCTOR:
         break;
+      case TdApi.UpdateChatIsMarkedAsSpam.CONSTRUCTOR: { // XGram: TDLib ba53e6a
+        TdApi.UpdateChatIsMarkedAsSpam spam = (TdApi.UpdateChatIsMarkedAsSpam) update;
+        synchronized (dataLock) {
+          final TdApi.Chat chat = chats.get(spam.chatId);
+          if (chat != null) {
+            chat.isMarkedAsSpam = spam.isMarkedAsSpam;
+          }
+        }
+        break;
+      }
+      case TdApi.UpdateNewsfeedReadPosition.CONSTRUCTOR: // XGram: the News Feed keeps its own place
+        com.fahadali.xgram.chats.XgramFeedController.onReadPosition(this, (TdApi.UpdateNewsfeedReadPosition) update);
+        break;
+      case TdApi.UpdateNewBotProfileWidgetQuery.CONSTRUCTOR: // Only for bots
+        break;
       case TdApi.UpdateSpeechRecognitionInFile.CONSTRUCTOR: // XGram: voice typing's partial text
         com.fahadali.xgram.chats.XgramDictation.onPartialText((TdApi.UpdateSpeechRecognitionInFile) update);
         break;

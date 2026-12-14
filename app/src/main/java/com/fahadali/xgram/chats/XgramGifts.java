@@ -56,7 +56,8 @@ public final class XgramGifts {
         TdApi.AvailableGift available = forSale.get(i);
         ids[i] = i + 1;
         String name = available.title != null && !available.title.isEmpty() ? available.title + " " : "";
-        titles[i] = emojiOf(available.gift) + "  " + name + "· " + Strings.buildCounter(available.gift.starCount) + " ⭐";
+        titles[i] = emojiOf(available.gift) + "  " + name + "· " + Strings.buildCounter(available.gift.starCount) + " ⭐" +
+          (available.gift.isNew ? "  · " + Lang.getString(R.string.XgramGiftNew) : ""); // XGram: Telegram's "new" tag
         icons[i] = R.drawable.baseline_gift_outline_24;
       }
       ids[forSale.size()] = R.id.btn_cancel;
