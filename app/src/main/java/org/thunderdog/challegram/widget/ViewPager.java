@@ -127,6 +127,22 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
     raw.recycle();
   }
 
+  /** A child took this gesture (requestDisallowInterceptTouchEvent): a one-page swipe on leaves it alone. */
+  private boolean xgramChildClaimed;
+
+  @Override
+  public void requestDisallowInterceptTouchEvent (boolean disallowIntercept) {
+    if (disallowIntercept) {
+      xgramChildClaimed = true;
+    }
+    super.requestDisallowInterceptTouchEvent(disallowIntercept);
+  }
+
+  private boolean xgramSinglePage () {
+    androidx.viewpager.widget.PagerAdapter adapter = getAdapter();
+    return adapter != null && adapter.getCount() == 1;
+  }
+
   /** On the last page, at rest (not between two pages). */
   private boolean xgramOnLastPage () {
     androidx.viewpager.widget.PagerAdapter adapter = getAdapter();
@@ -142,7 +158,9 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
           listener.xgramEndPastEnd(0f, 0f, true); // the last gesture's end never came: back to the chat list
         }
         xgramPastEndActive = false;
-        xgramPastEndTracking = pagingEnabled && !org.thunderdog.challegram.core.Lang.rtl() && xgramOnLastPage() && listener.xgramCanSwipePastEnd();
+        xgramChildClaimed = false;
+        // One page only (no folders, or folders hidden): the pager has nothing to drag, so the swipe on is ours alone
+        xgramPastEndTracking = (pagingEnabled || xgramSinglePage()) && !org.thunderdog.challegram.core.Lang.rtl() && xgramOnLastPage() && listener.xgramCanSwipePastEnd();
         xgramPastEndX = ev.getRawX();
         xgramPastEndY = ev.getRawY();
         if (xgramPastEndVelocity != null) {
@@ -177,7 +195,17 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
           xgramPastEndTracking = false; // back to the pages before: the pager's
           return false;
         }
-        if (-dx <= slop || Math.abs(dy) > -dx / 2f || !xgramDragging) {
+        if (xgramSinglePage()) {
+          // No drag of the pager's own to wait for: a clearly sideways move (twice the slop) that no child claimed
+          // (a chat row's swipe action, a sideways list) goes on to the next tab
+          if (xgramChildClaimed) {
+            xgramPastEndTracking = false;
+            return false;
+          }
+          if (-dx <= slop * 2 || Math.abs(dy) > -dx / 2f) {
+            return false;
+          }
+        } else if (-dx <= slop || Math.abs(dy) > -dx / 2f || !xgramDragging) {
           return false; // not yet the pager's own drag (a child's, such as a sideways list, keeps it)
         }
         xgramPastEndTracking = false;

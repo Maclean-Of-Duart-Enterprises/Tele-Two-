@@ -45,6 +45,8 @@ public final class XgramTabSwipe {
   private boolean listening, swiping;
   /** The drag moves the two screens (the toolbar's tab pager); else the screen alone, rubber banded. */
   private boolean paging;
+  /** The screen moves between its own pages (ViewController#xgramInnerSwipeBegin): no tab switch in this gesture. */
+  private boolean inner;
   private float startX, startY;
   @Nullable private ViewController<?> screen;
 
@@ -76,6 +78,12 @@ public final class XgramTabSwipe {
           velocity.addMovement(e);
         }
         if (swiping) {
+          if (inner) {
+            if (screen != null) {
+              screen.xgramInnerSwipeMove(e.getX() - startX);
+            }
+            return true;
+          }
           if (paging) {
             final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
             if (toolbar != null) {
@@ -106,6 +114,10 @@ public final class XgramTabSwipe {
         listening = false;
         swiping = true;
         startX = e.getX(); // the screens start moving where the slop ends: no jump
+        if (screen.xgramInnerSwipeBegin(dx < 0f ? 1 : -1)) {
+          inner = true; // its own pages first (the Feed's For you and Following)
+          return true;
+        }
         final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
         paging = toolbar != null && toolbar.beginTabDrag(dx < 0f ? 1 : -1);
         if (!paging) {
@@ -117,6 +129,7 @@ public final class XgramTabSwipe {
       }
       case MotionEvent.ACTION_POINTER_DOWN: {
         if (swiping) {
+          endInner(e.getX() - startX, 0f, true);
           endPaging(e.getX() - startX, true);
           end(true); // a second finger: the screen goes back, the rest of this gesture is nobody's
           listening = false;
@@ -135,6 +148,7 @@ public final class XgramTabSwipe {
           velocity.computeCurrentVelocity(1000);
           vx = velocity.getXVelocity();
         }
+        endInner(e.getX() - startX, vx, false);
         if (paging) {
           final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
           if (toolbar != null) {
@@ -147,6 +161,7 @@ public final class XgramTabSwipe {
       }
       case MotionEvent.ACTION_CANCEL: {
         final boolean was = swiping;
+        endInner(e.getX() - startX, 0f, true);
         endPaging(e.getX() - startX, true);
         end(true);
         return was;
@@ -157,8 +172,20 @@ public final class XgramTabSwipe {
 
   /** The gesture was taken away (NavigationGestureController#onCancel): a drag goes back. */
   public void cancel () {
+    endInner(0f, 0f, true);
     endPaging(0f, true);
     end(true);
+  }
+
+  /** A swipe between the screen's own pages ends (it settles on one of them). */
+  private void endInner (float dx, float vx, boolean cancel) {
+    if (inner) {
+      inner = false;
+      final ViewController<?> screen = this.screen;
+      if (screen != null && !screen.isDestroyed()) {
+        screen.xgramInnerSwipeEnd(dx, vx, cancel);
+      }
+    }
   }
 
   /** The pager's drag ends where it is ({@code cancel}: back to the screen it started on). */
@@ -190,7 +217,7 @@ public final class XgramTabSwipe {
     }
     this.view = null;
     this.screen = null;
-    listening = swiping = paging = false;
+    listening = swiping = paging = inner = false;
     if (velocity != null) {
       velocity.recycle();
       velocity = null;

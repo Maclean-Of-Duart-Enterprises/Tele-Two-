@@ -984,6 +984,68 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
   }
 
+  // Sideways: For you and Following are the Feed's two pages; a swipe moves between them before it goes to the next
+  // tab (XgramTabSwipe asks here first). The list follows the finger, then slides over to the other page.
+
+  private int innerTarget = -1;
+
+  @Override
+  public boolean xgramInnerSwipeBegin (int step) {
+    int target = -1;
+    if (step > 0 && mode == MODE_FOR_YOU) {
+      target = MODE_FOLLOWING;
+    } else if (step < 0 && (mode == MODE_FOLLOWING || mode == MODE_SEARCH)) {
+      target = MODE_FOR_YOU;
+    }
+    if (target == -1 || getRecyclerView() == null) {
+      return false;
+    }
+    innerTarget = target;
+    getRecyclerView().animate().cancel();
+    return true;
+  }
+
+  @Override
+  public void xgramInnerSwipeMove (float dx) {
+    RecyclerView list = getRecyclerView();
+    if (list == null || innerTarget == -1) {
+      return;
+    }
+    // Only towards the other page; the other way it barely moves
+    boolean toNext = innerTarget == MODE_FOLLOWING;
+    float allowed = toNext ? Math.min(0f, dx) : Math.max(0f, dx);
+    list.setTranslationX(allowed);
+    list.setAlpha(1f - Math.min(.6f, Math.abs(allowed) / Math.max(1f, list.getWidth())));
+  }
+
+  @Override
+  public void xgramInnerSwipeEnd (float dx, float vx, boolean cancel) {
+    final RecyclerView list = getRecyclerView();
+    final int target = innerTarget;
+    innerTarget = -1;
+    if (list == null || target == -1) {
+      return;
+    }
+    final boolean toNext = target == MODE_FOLLOWING;
+    final float width = Math.max(1f, list.getWidth());
+    final float moved = toNext ? -dx : dx;
+    final float speed = toNext ? -vx : vx;
+    final boolean go = !cancel && (moved > width * .25f || (speed > Screen.dp(400f) && moved > Screen.dp(24f)));
+    if (!go) {
+      list.animate().translationX(0f).alpha(1f).setDuration(180L).setInterpolator(me.vkryl.android.AnimatorUtils.DECELERATE_INTERPOLATOR).start();
+      return;
+    }
+    com.fahadali.xgram.XgramHaptics.segmentTick(list);
+    list.animate().translationX(toNext ? -width : width).alpha(0f).setDuration(140L).setInterpolator(me.vkryl.android.AnimatorUtils.ACCELERATE_INTERPOLATOR).withEndAction(() -> {
+      if (isDestroyed()) {
+        return;
+      }
+      switchMode(target, null);
+      list.setTranslationX(toNext ? width * .3f : -width * .3f);
+      list.animate().translationX(0f).alpha(1f).setDuration(220L).setInterpolator(me.vkryl.android.AnimatorUtils.DECELERATE_INTERPOLATOR).start();
+    }).start();
+  }
+
   // Pull to refresh: dragging down at the top of the list shows a circle with an arrow; let go past it and the feed
   // loads again, the arrow spinning until the first posts are in.
 

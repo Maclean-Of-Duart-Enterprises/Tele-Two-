@@ -1082,6 +1082,21 @@ public abstract class ViewController<T> implements Future<View>, ThemeChangeList
    * XGram: a system back gesture this screen plays itself (a state inside it, like a Compose page's open folder),
    * with its progress; null: none now, back goes as usual. Asked when a predictive back gesture starts.
    */
+  /**
+   * XGram M3E: a sideways swipe on this tab screen may first move between its own pages (the Feed's For you and
+   * Following) before it goes to the next tab. {@code step} 1: towards the next (finger to the left), -1: back.
+   * True: this screen takes the swipe (then gets its moves and its end).
+   */
+  public boolean xgramInnerSwipeBegin (int step) {
+    return false;
+  }
+
+  /** The finger moved {@code dx} (px) since a swipe {@link #xgramInnerSwipeBegin} took began. */
+  public void xgramInnerSwipeMove (float dx) { }
+
+  /** The swipe ended: {@code vx} its speed (px/s); {@code cancel}: it goes back. */
+  public void xgramInnerSwipeEnd (float dx, float vx, boolean cancel) { }
+
   @Nullable
   public SystemBackEventListener xgramInPageBack () {
     return null;

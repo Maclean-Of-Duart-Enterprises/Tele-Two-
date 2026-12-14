@@ -68,9 +68,25 @@ public final class XgramWhatsNewController extends RecyclerViewController<Void> 
 
   public static final int OPEN_NONE = 0, OPEN_SETTINGS = 1, OPEN_HISTORY = 2, OPEN_BOOKMARKS = 3, OPEN_SAVED_BY_CHAT = 4,
     OPEN_ICONS = 5, OPEN_FILTERS = 6, OPEN_GHOST = 8, OPEN_APPEARANCE = 9, OPEN_PRIVACY = 10, OPEN_THEMES = 11, OPEN_ACTIVITY = 12,
-    OPEN_UNDO_SEND = 13, OPEN_CHECK_IN = 14, OPEN_LATER = 15;
+    OPEN_UNDO_SEND = 13, OPEN_CHECK_IN = 14, OPEN_LATER = 15, OPEN_FEED = 16;
 
   public static final Entry[] ENTRIES = {
+    // Newest first (December 2026)
+    new Entry(R.drawable.baseline_article_24, R.string.XgramNewFeed, R.string.XgramNewFeedInfo, OPEN_FEED),
+    new Entry(R.drawable.baseline_eye_off_24, R.string.XgramNewHiddenChats, R.string.XgramNewHiddenChatsInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_mic_24, R.string.XgramNewVoiceToText, R.string.XgramNewVoiceToTextInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_vpn_key_24, R.string.XgramNewPasskeys, R.string.XgramNewPasskeysInfo, OPEN_PRIVACY),
+    new Entry(R.drawable.baseline_security_24, R.string.XgramNewProxies, R.string.XgramNewProxiesInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_image_24, R.string.XgramNewHd, R.string.XgramNewHdInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_code_24, R.string.XgramNewCode, R.string.XgramNewCodeInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_camera_alt_24, R.string.XgramNewStories, R.string.XgramNewStoriesInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_translate_24, R.string.XgramNewTranslators, R.string.XgramNewTranslatorsInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_notifications_active_24, R.string.XgramNewUnifiedPush, R.string.XgramNewUnifiedPushInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_gift_outline_24, R.string.XgramNewStars, R.string.XgramNewStarsInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_apps_24, R.string.XgramNewMiniApps, R.string.XgramNewMiniAppsInfo, OPEN_NONE),
+    new Entry(R.drawable.deproko_baseline_insert_sticker_24, R.string.XgramNewStickerPacks, R.string.XgramNewStickerPacksInfo, OPEN_NONE),
+    new Entry(R.drawable.baseline_auto_delete_24, R.string.XgramNewViewOnce, R.string.XgramNewViewOnceInfo, OPEN_HISTORY),
+    new Entry(R.drawable.baseline_ghost_24, R.string.XgramNewGhostMore, R.string.XgramNewGhostMoreInfo, OPEN_GHOST),
     new Entry(R.drawable.baseline_notifications_24, R.string.XgramNewActivity, R.string.XgramNewActivityInfo, OPEN_ACTIVITY, R.drawable.outline_notifications_24),
     new Entry(R.drawable.baseline_undo_24, R.string.XgramUndoSend, R.string.XgramNewUndoSendInfo, OPEN_UNDO_SEND),
     new Entry(R.drawable.baseline_location_on_24, R.string.XgramCheckIn, R.string.XgramNewCheckInInfo, OPEN_CHECK_IN),
@@ -144,6 +160,9 @@ public final class XgramWhatsNewController extends RecyclerViewController<Void> 
     switch (((Entry) ((ListItem) tag).getData()).action) {
       case OPEN_ACTIVITY:
         com.fahadali.xgram.activity.XgramActivity.open(this);
+        break;
+      case OPEN_FEED:
+        navigateTo(new com.fahadali.xgram.chats.XgramFeedController(context, tdlib));
         break;
       case OPEN_UNDO_SEND:
         com.fahadali.xgram.update.XgramFeature.UNDO_SEND.open(this);

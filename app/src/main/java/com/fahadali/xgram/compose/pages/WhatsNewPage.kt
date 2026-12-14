@@ -74,6 +74,7 @@ private fun openEntry(host: XgramComposeHost, action: Int) {
   val tdlib = host.tdlib
   when (action) {
     XgramWhatsNewController.OPEN_ACTIVITY -> com.fahadali.xgram.activity.XgramActivity.open(host.controller)
+    XgramWhatsNewController.OPEN_FEED -> host.open(com.fahadali.xgram.chats.XgramFeedController(activity, tdlib))
     XgramWhatsNewController.OPEN_UNDO_SEND -> host.openPage(XgramPage.MESSAGES, R.id.btn_xgramUndoSend)
     XgramWhatsNewController.OPEN_CHECK_IN -> host.openPage(XgramPage.ACTIVITY, R.id.btn_xgramCheckInTimer) // it starts from a chat's menu
     XgramWhatsNewController.OPEN_LATER -> host.open(XgramLaterController(activity, tdlib))
