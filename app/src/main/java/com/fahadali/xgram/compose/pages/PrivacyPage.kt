@@ -48,7 +48,7 @@ fun PrivacyPage() {
       group {
         switch(
           R.id.btn_xgramGhostThisAccount, s(R.string.XgramGhostThisAccount),
-          str(R.string.XgramGhostThisAccountSub, host.tdlib.accountName()),
+          s(R.string.XgramGhostThisAccountSub, host.tdlib.accountName()),
           checked = XgramGhost.isOnFor(host.tdlib.id())
         ) {
           XgramGhost.setOnFor(host.tdlib.id(), it)
