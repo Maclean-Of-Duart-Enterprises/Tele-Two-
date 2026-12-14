@@ -76,6 +76,7 @@
   <item type="id" name="btn_xgramHistorySaveEdits" />
   <item type="id" name="btn_xgramHistorySaveMedia" />
   <item type="id" name="btn_xgramHistoryRedDeleted" />
+  <item type="id" name="btn_xgramHistoryFadeDeleted" />
   <item type="id" name="btn_xgramTwoPane" />
   <item type="id" name="btn_xgramHideFab" />
   <item type="id" name="btn_xgramSendMenuTests" />
@@ -138,6 +139,12 @@
   <item type="id" name="btn_xgramSilentVideoGif" />
   <item type="id" name="btn_xgramPhotosHd" />
   <item type="id" name="btn_xgramStayOnSend" />
+  <item type="id" name="btn_xgramZalgoFilter" />
+  <item type="id" name="btn_xgramGhostAskStories" />
+  <item type="id" name="btn_xgramStoryGhost" />
+  <item type="id" name="btn_xgramStoryNormal" />
+  <item type="id" name="btn_xgramHideListEmojiStatus" />
+  <item type="id" name="btn_xgramGhostThisAccount" />
   <item type="id" name="btn_xgramSpoilerNoBlur" />
   <item type="id" name="btn_xgramTrKey" />
   <item type="id" name="btn_xgramTrModel" />

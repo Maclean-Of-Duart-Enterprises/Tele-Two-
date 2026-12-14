@@ -431,6 +431,11 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.setData(com.fahadali.xgram.appearance.XgramIconPack.name(com.fahadali.xgram.appearance.XgramIconPack.current()));
         } else if (id == R.id.btn_xgramGhostMode) {
           view.getToggler().setRadioEnabled(settings.isGhostModeEnabled(), isUpdate);
+        } else if (id == R.id.btn_xgramGhostAskStories) {
+          view.getToggler().setRadioEnabled(settings.ghostAskStories(), isUpdate);
+          view.setEnabled(!settings.ghostDontReadStories());
+        } else if (id == R.id.btn_xgramGhostThisAccount) {
+          view.getToggler().setRadioEnabled(XgramGhost.isOnFor(tdlib.id()), isUpdate);
         } else if (id == R.id.btn_xgramGhostDontRead) {
           view.getToggler().setRadioEnabled(settings.ghostDontRead(), isUpdate);
         } else if (id == R.id.btn_xgramGhostReadOnSend) {
@@ -465,6 +470,9 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.getToggler().setRadioEnabled(settings.keepViewOnce(), isUpdate);
         } else if (id == R.id.btn_xgramHistoryRedDeleted) {
           view.getToggler().setRadioEnabled(settings.historyRedDeleted(), isUpdate);
+          setReason(view, XgramSettingDeps.historyRedDeletedReason());
+        } else if (id == R.id.btn_xgramHistoryFadeDeleted) {
+          view.getToggler().setRadioEnabled(settings.historyFadeDeleted(), isUpdate);
           setReason(view, XgramSettingDeps.historyRedDeletedReason());
         } else if (id == R.id.btn_xgramHideSponsored) {
           view.getToggler().setRadioEnabled(settings.hideSponsored(), isUpdate);
@@ -598,6 +606,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.getToggler().setRadioEnabled(settings.mergeCommunities(), isUpdate);
         } else if (id == R.id.btn_xgramHideBlocked) {
           view.getToggler().setRadioEnabled(settings.hideBlocked(), isUpdate);
+        } else if (id == R.id.btn_xgramZalgoFilter) {
+          view.getToggler().setRadioEnabled(settings.zalgoFilter(), isUpdate);
         } else if (id == R.id.btn_xgramDeleteForEveryone) {
           view.getToggler().setRadioEnabled(settings.deleteForEveryoneByDefault(), isUpdate);
         } else if (id == R.id.btn_xgramAiTools) {
@@ -1205,12 +1215,18 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     items.add(new ListItem(ListItem.TYPE_EMPTY_OFFSET_SMALL));
     addRows(items, toggle(R.id.btn_xgramGhostMode, R.drawable.baseline_ghost_24, R.string.XgramGhostModeToggle, R.string.XgramGhostModeSub));
     items.add(description(R.string.XgramGhostModeInfo));
+    if (XgramGhost.hasSeveralAccounts()) {
+      // Per account (AyuGram): with several accounts, ghost mode can be off for this one
+      addRows(items, new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_xgramGhostThisAccount, 0, R.string.XgramGhostThisAccount)
+        .setStringValue(Lang.getString(R.string.XgramGhostThisAccountSub, tdlib.accountName())));
+    }
     items.add(header(R.string.XgramHeaderReading));
     addRows(items,
       toggle(R.id.btn_xgramGhostDontRead, R.string.XgramGhostDontRead, R.string.XgramGhostDontReadSub),
       toggle(R.id.btn_xgramGhostReadOnSend, R.string.XgramGhostReadOnSend, R.string.XgramGhostReadOnSendSub),
       toggle(R.id.btn_xgramGhostLocalRead, R.string.XgramGhostLocalRead, R.string.XgramGhostLocalReadSub),
-      toggle(R.id.btn_xgramGhostDontReadStories, R.string.XgramGhostDontReadStories, R.string.XgramGhostDontReadStoriesSub)
+      toggle(R.id.btn_xgramGhostDontReadStories, R.string.XgramGhostDontReadStories, R.string.XgramGhostDontReadStoriesSub),
+      toggle(R.id.btn_xgramGhostAskStories, R.string.XgramGhostAskStories, R.string.XgramGhostAskStoriesSub)
     );
     items.add(header(R.string.XgramHeaderTyping));
     addRows(items,
@@ -1242,7 +1258,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     items.add(header(R.string.XgramHeaderHide));
     addRows(items,
       toggle(R.id.btn_xgramHideSponsored, R.string.XgramHideSponsored, R.string.XgramHideSponsoredSub),
-      toggle(R.id.btn_xgramHideBlocked, R.string.XgramHideBlocked, R.string.XgramHideBlockedSub)
+      toggle(R.id.btn_xgramHideBlocked, R.string.XgramHideBlocked, R.string.XgramHideBlockedSub),
+      toggle(R.id.btn_xgramZalgoFilter, R.string.XgramZalgoFilter, R.string.XgramZalgoFilterSub)
     );
     items.add(header(R.string.XgramHeaderWords));
     addRows(items, link(R.id.btn_xgramFilters, R.string.XgramWordFilters));
@@ -1265,7 +1282,10 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     );
     items.add(description(R.string.XgramHistorySettingsInfo));
     items.add(header(R.string.XgramHeaderDisplay));
-    addRows(items, toggle(R.id.btn_xgramHistoryRedDeleted, R.string.XgramHistoryRedDeleted, R.string.XgramHistoryRedDeletedSub));
+    addRows(items,
+      toggle(R.id.btn_xgramHistoryRedDeleted, R.string.XgramHistoryRedDeleted, R.string.XgramHistoryRedDeletedSub),
+      toggle(R.id.btn_xgramHistoryFadeDeleted, R.string.XgramHistoryFadeDeleted, R.string.XgramHistoryFadeDeletedSub)
+    );
     items.add(header(R.string.XgramHeaderLastSeen));
     addRows(items, toggle(R.id.btn_xgramSaveLastSeen, R.string.XgramSaveLastSeen, R.string.XgramSaveLastSeenSub));
     items.add(description(R.string.XgramLastSeenInfo));
@@ -1686,6 +1706,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     adapter.updateValuedSettingById(R.id.btn_xgramGhostReadOnSend);
     adapter.updateValuedSettingById(R.id.btn_xgramGhostLocalRead);
     adapter.updateValuedSettingById(R.id.btn_xgramGhostDontReadStories);
+    adapter.updateValuedSettingById(R.id.btn_xgramGhostAskStories);
     adapter.updateValuedSettingById(R.id.btn_xgramGhostDontType);
     adapter.updateValuedSettingById(R.id.btn_xgramGhostOffline);
     adapter.updateValuedSettingById(R.id.btn_xgramGhostTypingForStickers);
@@ -1879,7 +1900,15 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     XgramSettings settings = XgramSettings.instance();
     @IdRes int id = v.getId();
     boolean wasOffline = settings.ghostOffline();
-    if (id == R.id.btn_xgramGhostMode) {
+    if (id == R.id.btn_xgramGhostAskStories) {
+      if (!settings.ghostDontReadStories()) {
+        settings.setGhostAskStories(adapter.toggleView(v));
+      }
+      return;
+    } else if (id == R.id.btn_xgramGhostThisAccount) {
+      XgramGhost.setOnFor(tdlib.id(), adapter.toggleView(v));
+      return;
+    } else if (id == R.id.btn_xgramGhostMode) {
       settings.setGhostModeEnabled(!settings.isGhostModeEnabled());
     } else if (id == R.id.btn_xgramGhostDontRead) {
       settings.setGhostDontRead(!settings.ghostDontRead());
@@ -1915,6 +1944,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       settings.setHistorySaveDeleted(adapter.toggleView(v));
       adapter.updateValuedSettingById(R.id.btn_xgramHistorySaveMedia);
       adapter.updateValuedSettingById(R.id.btn_xgramHistoryRedDeleted);
+      adapter.updateValuedSettingById(R.id.btn_xgramHistoryFadeDeleted);
       return;
     } else if (id == R.id.btn_xgramHistorySaveMedia) {
       if (settings.historySaveDeleted()) {
@@ -1926,6 +1956,11 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramKeepViewOnce) {
       settings.setKeepViewOnce(adapter.toggleView(v));
+      return;
+    } else if (id == R.id.btn_xgramHistoryFadeDeleted) {
+      if (XgramSettingDeps.historyRedDeletedEnabled()) {
+        settings.setHistoryFadeDeleted(adapter.toggleView(v));
+      }
       return;
     } else if (id == R.id.btn_xgramHistoryRedDeleted) {
       if (XgramSettingDeps.historyRedDeletedEnabled()) {
@@ -2287,6 +2322,9 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramHideBlocked) {
       settings.setHideBlocked(adapter.toggleView(v));
+      return;
+    } else if (id == R.id.btn_xgramZalgoFilter) {
+      settings.setZalgoFilter(adapter.toggleView(v));
       return;
     } else if (id == R.id.btn_xgramForwardSender) {
       // Forwarding: how the forward sheet starts (com.fahadali.xgram.chats.XgramForwardOptions)

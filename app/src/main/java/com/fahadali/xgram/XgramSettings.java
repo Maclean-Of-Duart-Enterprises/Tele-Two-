@@ -1280,6 +1280,51 @@ public final class XgramSettings {
     return value == 1;
   }
 
+  // XGram: no Premium emoji statuses next to names in the chat list (AyuGram)
+  public static final String KEY_HIDE_LIST_EMOJI_STATUS = "xgram_hide_list_emoji_status";
+  private int hideListEmojiStatus = -1;
+
+  public boolean hideListEmojiStatus () {
+    int value = hideListEmojiStatus;
+    if (value < 0) {
+      hideListEmojiStatus = value = pmc().getBoolean(KEY_HIDE_LIST_EMOJI_STATUS, false) ? 1 : 0;
+    }
+    return value == 1;
+  }
+
+  // XGram: before opening unseen stories, ask whether to view them without being seen (AyuGram)
+  public static final String KEY_GHOST_ASK_STORIES = "xgram_ghost_ask_stories";
+
+  public boolean ghostAskStories () {
+    return pmc().getBoolean(KEY_GHOST_ASK_STORIES, false);
+  }
+
+  public void setGhostAskStories (boolean value) {
+    put(KEY_GHOST_ASK_STORIES, value);
+  }
+
+  // XGram: letters with piles of stacked marks keep only two of them (AyuGram's Zalgo filter)
+  public static final String KEY_ZALGO_FILTER = "xgram_zalgo_filter";
+  private int zalgoFilter = -1;
+
+  public boolean zalgoFilter () {
+    int value = zalgoFilter;
+    if (value < 0) {
+      zalgoFilter = value = pmc().getBoolean(KEY_ZALGO_FILTER, false) ? 1 : 0;
+    }
+    return value == 1;
+  }
+
+  public void setZalgoFilter (boolean value) {
+    zalgoFilter = value ? 1 : 0;
+    put(KEY_ZALGO_FILTER, value);
+  }
+
+  public void setHideListEmojiStatus (boolean value) {
+    hideListEmojiStatus = value ? 1 : 0;
+    put(KEY_HIDE_LIST_EMOJI_STATUS, value);
+  }
+
   public void setChatCallButtons (boolean value) {
     chatCallButtons = value ? 1 : 0;
     put(KEY_CHAT_CALL_BUTTONS, value);
@@ -2088,6 +2133,22 @@ public final class XgramSettings {
 
   public void setKeepViewOnce (boolean value) {
     put(KEY_KEEP_VIEW_ONCE, value);
+  }
+
+  // XGram: messages kept after the sender deleted them are drawn see-through (AyuGram)
+  public static final String KEY_HISTORY_FADE_DELETED = "xgram_history_fade_deleted";
+  private Boolean historyFadeDeleted;
+
+  public boolean historyFadeDeleted () {
+    if (historyFadeDeleted == null) {
+      historyFadeDeleted = pmc().getBoolean(KEY_HISTORY_FADE_DELETED, false);
+    }
+    return historyFadeDeleted;
+  }
+
+  public void setHistoryFadeDeleted (boolean value) {
+    historyFadeDeleted = value;
+    pmc().edit().putBoolean(KEY_HISTORY_FADE_DELETED, value).apply();
   }
 
   /** Draw the text of messages kept after the sender deleted them in red, besides the trash icon. */

@@ -100,6 +100,9 @@ fun ChatListPage() {
       switch(R.id.btn_xgramChatCallButtons, s(R.string.XgramChatCallButtons), s(R.string.XgramChatCallButtonsSub), checked = settings.chatCallButtons()) {
         settings.setChatCallButtons(it)
       }
+      switch(R.id.btn_xgramHideListEmojiStatus, s(R.string.XgramHideListEmojiStatus), s(R.string.XgramHideListEmojiStatusSub), checked = settings.hideListEmojiStatus()) {
+        settings.setHideListEmojiStatus(it)
+      }
     }
     group {
       // All chats leaves the tabs only while another folder has one (the first tab opens instead, with the archive row).

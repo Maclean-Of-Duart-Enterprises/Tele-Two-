@@ -95,6 +95,8 @@
   <string name="XgramShowStoriesSub">A ring around photos with new stories; tap the photo to watch them</string>
   <string name="XgramChatCallButtons">Call buttons in chats</string>
   <string name="XgramChatCallButtonsSub">Call and Video call next to ⋮ in private chats (reopen a chat to see the change)</string>
+  <string name="XgramHideListEmojiStatus">Hide Premium statuses</string>
+  <string name="XgramHideListEmojiStatusSub">No emoji statuses next to names in the chat list</string>
   <string name="XgramFullScreenCallsNever">Don\'t ask again</string>
   <!-- XGram: hidden people -->
   <string name="XgramShadowBanAdd">Hide someone by username</string>

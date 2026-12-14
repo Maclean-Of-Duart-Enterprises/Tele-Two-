@@ -43,6 +43,19 @@ fun PrivacyPage() {
     }
     description(R.string.XgramGhostModeInfo)
 
+    // Per account (AyuGram): with several accounts, ghost mode can be off for this one
+    if (XgramGhost.hasSeveralAccounts()) {
+      group {
+        switch(
+          R.id.btn_xgramGhostThisAccount, s(R.string.XgramGhostThisAccount),
+          str(R.string.XgramGhostThisAccountSub, host.tdlib.accountName()),
+          checked = XgramGhost.isOnFor(host.tdlib.id())
+        ) {
+          XgramGhost.setOnFor(host.tdlib.id(), it)
+        }
+      }
+    }
+
     // Hidden people: hide someone's messages everywhere without blocking them (also under Filters)
     group {
       link(R.id.btn_xgramShadowBanList, s(R.string.XgramShadowBanned), s(R.string.XgramShadowBanLinkSub), R.drawable.baseline_eye_off_24) {
@@ -69,6 +82,12 @@ fun PrivacyPage() {
       }
       switch(R.id.btn_xgramGhostDontReadStories, s(R.string.XgramGhostDontReadStories), s(R.string.XgramGhostDontReadStoriesSub), checked = settings.ghostDontReadStories()) {
         ghost(settings) { settings.setGhostDontReadStories(it) }
+      }
+      switch(
+        R.id.btn_xgramGhostAskStories, s(R.string.XgramGhostAskStories), s(R.string.XgramGhostAskStoriesSub),
+        checked = settings.ghostAskStories(), enabled = !settings.ghostDontReadStories()
+      ) {
+        settings.setGhostAskStories(it)
       }
     }
 

@@ -146,6 +146,11 @@
   <string name="XgramGhostReadOnSend">Mark read when sending</string>
   <string name="XgramGhostDontReadStories">Don\'t mark stories as seen</string>
   <string name="XgramGhostDontReadStoriesSub">You won\'t show up in their viewers</string>
+  <string name="XgramGhostAskStories">Ask before viewing stories</string>
+  <string name="XgramGhostAskStoriesSub">Before you open new stories, choose whether the poster sees your view</string>
+  <string name="XgramStoryGhostAsk">Let them see that you viewed these stories?</string>
+  <string name="XgramStoryGhostSecret">View without being seen</string>
+  <string name="XgramStoryGhostNormal">View normally</string>
   <string name="XgramGhostLocalRead">Clear unread locally</string>
   <string name="XgramGhostExcludeChat">Ghost mode: read normally here</string>
   <string name="XgramGhostIncludeChat">Ghost mode: use in this chat</string>
@@ -437,6 +442,8 @@
   <string name="XgramKindRound">Video message</string>
   <string name="XgramKindSticker">Sticker</string>
   <string name="XgramGhostModeInfo">Ghost mode turns on Hide read status, Hide typing and Hide online status. Channels have no read receipts and are read normally.</string>
+  <string name="XgramGhostThisAccount">Use on this account</string>
+  <string name="XgramGhostThisAccountSub">When off, %1$s reads, types and shows online as usual. Your other accounts keep ghost mode.</string>
 
   <!-- Message details -->
   <string name="XgramMessageDetails">Details</string>
@@ -745,9 +752,13 @@
   <string name="XgramBlockContentCaptureSub">Android system intelligence</string>
   <string name="XgramHideSponsoredSub">In channels</string>
   <string name="XgramHideBlockedSub">In groups</string>
+  <string name="XgramZalgoFilter">Clean up glitchy text</string>
+  <string name="XgramZalgoFilterSub">Letters with piles of stacked marks (zalgo text) keep only two, so they stop spilling over other lines</string>
   <string name="XgramHistoryViewSub">Browse by chat</string>
   <string name="XgramHistorySaveMediaSub">Of deleted messages</string>
   <string name="XgramHistoryRedDeletedSub">Otherwise a trash icon only</string>
+  <string name="XgramHistoryFadeDeleted">Fade deleted messages</string>
+  <string name="XgramHistoryFadeDeletedSub">Deleted messages show see-through, so they stand apart from the rest</string>
   <string name="XgramSaveLastSeenSub">When someone hides it</string>
   <string name="XgramLastSeenInfo">Shows when someone who hides their last seen was last online, as seen by this device.</string>
   <string name="XgramChatListFoldersInfo">Shows only the main chat list. Folders are not changed and stay on your other devices.</string>

@@ -87,6 +87,13 @@ fun HistoryPage() {
       ) {
         settings.setHistoryRedDeleted(it)
       }
+      switch(
+        R.id.btn_xgramHistoryFadeDeleted, s(R.string.XgramHistoryFadeDeleted),
+        s(if (redReason != 0) redReason else R.string.XgramHistoryFadeDeletedSub),
+        checked = settings.historyFadeDeleted(), enabled = redReason == 0
+      ) {
+        settings.setHistoryFadeDeleted(it)
+      }
     }
 
     header(R.string.XgramHeaderLastSeen)

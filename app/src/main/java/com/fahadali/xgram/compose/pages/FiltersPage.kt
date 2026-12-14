@@ -36,6 +36,9 @@ fun FiltersPage() {
       switch(R.id.btn_xgramHideBlocked, s(R.string.XgramHideBlocked), s(R.string.XgramHideBlockedSub), checked = settings.hideBlocked()) {
         settings.setHideBlocked(it)
       }
+      switch(R.id.btn_xgramZalgoFilter, s(R.string.XgramZalgoFilter), s(R.string.XgramZalgoFilterSub), checked = settings.zalgoFilter()) {
+        settings.setZalgoFilter(it)
+      }
     }
 
     header(R.string.XgramHeaderWords)
