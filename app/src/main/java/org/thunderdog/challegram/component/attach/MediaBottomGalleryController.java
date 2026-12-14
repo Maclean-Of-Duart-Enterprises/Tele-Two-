@@ -533,6 +533,26 @@ public class MediaBottomGalleryController extends MediaBottomBaseController<Medi
         );
       }));
     }
+    // XGram: one video (up to a minute) sent as a round video message, cut to its middle square
+    final List<ImageFile> xgramRoundFiles = showingFoundImages ? null : adapter.getSelectedPhotosAndVideosAsList(false);
+    final MessagesController xgramTarget = mediaLayout.getTarget();
+    if (xgramRoundFiles != null && xgramRoundFiles.size() == 1 && xgramRoundFiles.get(0) instanceof ImageGalleryFile
+      && ((ImageGalleryFile) xgramRoundFiles.get(0)).isVideo()
+      && xgramTarget != null && !xgramTarget.isSecretChat() && xgramTarget.hasSendMessagePermission(org.thunderdog.challegram.telegram.RightId.SEND_VIDEO_NOTES)) {
+      hapticItems.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramSendRound, Lang.getString(R.string.XgramSendAsRound), R.drawable.deproko_baseline_msg_video_24).setOnClickListener((view1, parentView, item) -> {
+        ImageGalleryFile video = (ImageGalleryFile) xgramRoundFiles.get(0);
+        if (video.getVideoDuration(true) > 60) {
+          UI.showToast(R.string.XgramSendAsRoundTooLong, android.widget.Toast.LENGTH_LONG);
+          return true;
+        }
+        mediaLayout.pickDateOrProceed((sendOptions, disableMarkdown) -> {
+          xgramTarget.xgramSendRound = true;
+          mediaLayout.sendPhotosOrVideos(view1, adapter.getSelectedPhotosAndVideosAsList(true), false, sendOptions, disableMarkdown, false, false);
+          xgramTarget.xgramSendRound = false;
+        });
+        return true;
+      }));
+    }
     xgramAddViewOnceItems(view, hapticItems); // XGram
     com.fahadali.xgram.chats.XgramViewOnce.dropScheduling(hapticItems, adapter.getSelectedPhotosAndVideosAsList(false)); // XGram: no scheduling for a self-destructing item
   }

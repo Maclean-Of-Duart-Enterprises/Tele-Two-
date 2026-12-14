@@ -13439,6 +13439,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     final long xgramPaidStars = asFiles ? 0 : xgramPaidMediaStars; // XGram: "Set a price" from the attach sheet
     xgramPaidMediaStars = 0;
+    final boolean xgramRound = xgramSendRound && !asFiles && files.length == 1 && files[0].isVideo(); // XGram: "Send as round video"
+    xgramSendRound = false;
 
     final long chatId = chat.id;
     ReplyInfo replyInfo = obtainReplyTo();
@@ -13483,6 +13485,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
             U.closeRetriever(retriever);
           }
 
+          if (xgramRound) {
+            xgramSquareCrop(file);
+          }
           int[] size = new int[2];
           file.getOutputSize(size);
 
@@ -13493,7 +13498,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
           boolean forceVideo = Config.USE_VIDEO_COMPRESSION && !(asFiles && VideoGenerationInfo.isEmpty(file));
           final TdApi.InputFile inputVideo = forceVideo ? VideoGenerationInfo.newFile(file.getFilePath(), file, asFiles) : TD.createInputFile(file.getFilePath(), null, fileInfo);
           TdApi.FormattedText caption = file.getCaption(true, !disableMarkdown);
-          if (asFiles && !forceVideo) {
+          if (xgramRound) {
+            int length = Math.max(1, Math.min(640, Math.min(width, height)));
+            content = tdlib.filegen().createThumbnail(new TdApi.InputMessageVideoNote(new TdApi.InputVideoNote(inputVideo, null, file.getVideoDuration(true), length), file.getSelfDestructType()), isSecretChat);
+          } else if (asFiles && !forceVideo) {
             content = tdlib.filegen().createThumbnail(TD.toInputMessageContent(file.getFilePath(), inputVideo, fileInfo, caption, showCaptionAboveMedia, hasSpoiler), isSecretChat);
           } else if (sendAsAnimation && xgramCanSendGifs && file.getSelfDestructType() == null && (files.length == 1 || !needGroupMedia)) { // XGram: never a GIF where GIFs aren't allowed (a video there)
             content = tdlib.filegen().createThumbnail(new TdApi.InputMessageAnimation(new TdApi.InputAnimation(inputVideo, null, null, file.getVideoDuration(true), width, height), caption, showCaptionAboveMedia, hasSpoiler), isSecretChat);
@@ -13561,6 +13569,30 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   /** XGram: the Stars price for the next photos and videos sent from the attach sheet (0: free). */
   public long xgramPaidMediaStars;
+  /** XGram: the next gallery send goes out as a round video message (the video's middle square). */
+  public boolean xgramSendRound;
+
+  private static void xgramSquareCrop (ImageGalleryFile file) {
+    org.thunderdog.challegram.mediaview.crop.CropState current = file.getCropState();
+    org.thunderdog.challegram.mediaview.crop.CropState state = current != null ? new org.thunderdog.challegram.mediaview.crop.CropState(current) : new org.thunderdog.challegram.mediaview.crop.CropState();
+    double l = state.getLeft(), t = state.getTop(), r = state.getRight(), b = state.getBottom();
+    int w = file.getWidthCropRotated(), h = file.getHeightCropRotated();
+    if (w <= 0 || h <= 0) {
+      return;
+    }
+    double rw = (r - l) * w, rh = (b - t) * h;
+    if (rw > rh) {
+      double cut = (rw - rh) / w / 2.0;
+      l += cut;
+      r -= cut;
+    } else if (rh > rw) {
+      double cut = (rh - rw) / h / 2.0;
+      t += cut;
+      b -= cut;
+    }
+    state.setRect(l, t, r, b);
+    file.setCropState(state);
+  }
 
   /** XGram: sendPhotosAndVideosCompressed with a cut-out among the photos (com.fahadali.xgram.editor.XgramCutoutExport). */
   private void xgramSendCutout (final ImageGalleryFile[] files, final boolean needGroupMedia, final TdApi.MessageSendOptions sendOptions, final boolean disableMarkdown, final boolean showCaptionAboveMedia, final boolean hasSpoiler) {
