@@ -286,7 +286,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       created.setInterceptor(query -> com.fahadali.xgram.ghost.XgramGhostSend.intercept(created, query)); // XGram: ghost mode sending
       tdlib.updateParameters(client);
       if (Config.NEED_ONLINE) {
-        if (tdlib.isOnline && !com.fahadali.xgram.ghost.XgramGhost.hideOnline()) { // XGram: ghost mode stays offline
+        if (tdlib.isOnline && !com.fahadali.xgram.ghost.XgramGhost.hideOnline(tdlib)) { // XGram: ghost mode stays offline
           client.send(new TdApi.SetOption("online", new TdApi.OptionValueBoolean(true)), tdlib.okHandler());
         }
       }
@@ -6899,7 +6899,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
   // XGram: ghost mode keeps the account offline even while the app is open.
   public void xgramApplyOnlineState () {
     if (Config.NEED_ONLINE) {
-      boolean online = isOnline && !com.fahadali.xgram.ghost.XgramGhost.hideOnline();
+      boolean online = isOnline && !com.fahadali.xgram.ghost.XgramGhost.hideOnline(this);
       performOptional(client -> client.send(new TdApi.SetOption("online", new TdApi.OptionValueBoolean(online)), okHandler()), null);
     }
   }

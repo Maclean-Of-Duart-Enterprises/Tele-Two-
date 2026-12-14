@@ -41,6 +41,44 @@ public final class XgramGhost {
     return XgramSettings.instance().ghostOffline();
   }
 
+  // Per account (AyuGram): ghost mode can be off for one account and on for another. On for every account by default.
+
+  private static final String ACCOUNT_OFF_PREFIX = "xgram_ghost_acc_off_";
+
+  public static boolean isOnFor (int accountId) {
+    return !org.thunderdog.challegram.unsorted.Settings.instance().pmc().getBoolean(ACCOUNT_OFF_PREFIX + accountId, false);
+  }
+
+  public static void setOnFor (int accountId, boolean on) {
+    if (on) {
+      org.thunderdog.challegram.unsorted.Settings.instance().pmc().remove(ACCOUNT_OFF_PREFIX + accountId);
+    } else {
+      org.thunderdog.challegram.unsorted.Settings.instance().pmc().putBoolean(ACCOUNT_OFF_PREFIX + accountId, true);
+    }
+    applyOnlineState();
+  }
+
+  /** More than one signed-in account: the per-account switch is worth showing. */
+  public static boolean hasSeveralAccounts () {
+    int count = 0;
+    for (TdlibAccount account : TdlibManager.instance()) {
+      if (!account.isUnauthorized() && ++count > 1) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Stay offline, for this account. */
+  public static boolean hideOnline (Tdlib tdlib) {
+    return hideOnline() && isOnFor(tdlib.id());
+  }
+
+  /** Don't mark stories as seen, for this account. */
+  public static boolean dontReadStories (Tdlib tdlib) {
+    return XgramSettings.instance().ghostDontReadStories() && isOnFor(tdlib.id());
+  }
+
   // Per chat
 
   private static final String EXCLUDED_PREFIX = "xgram_ghost_ex_";
@@ -57,6 +95,7 @@ public final class XgramGhost {
   }
 
   public static void forgetAccount (int accountId) {
+    org.thunderdog.challegram.unsorted.Settings.instance().pmc().remove(ACCOUNT_OFF_PREFIX + accountId);
     com.fahadali.xgram.XgramAccountData.removeKeys(excluded(), EXCLUDED_PREFIX + accountId + "_");
   }
 
@@ -82,11 +121,11 @@ public final class XgramGhost {
 
   /** Ghost read applies to this chat. Channels have no read receipts, so they are always read normally. */
   public static boolean dontReadMessages (Tdlib tdlib, long chatId) {
-    return dontReadMessages() && chatId != 0 && !tdlib.isChannel(chatId) && !isExcluded(tdlib, chatId);
+    return dontReadMessages() && chatId != 0 && isOnFor(tdlib.id()) && !tdlib.isChannel(chatId) && !isExcluded(tdlib, chatId);
   }
 
   public static boolean dontSendTyping (Tdlib tdlib, long chatId) {
-    return dontSendTyping() && !isExcluded(tdlib, chatId);
+    return dontSendTyping() && isOnFor(tdlib.id()) && !isExcluded(tdlib, chatId);
   }
 
   /** Whether the chat menu should offer to exclude or include the chat. */
