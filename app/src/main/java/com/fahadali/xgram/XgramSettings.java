@@ -2528,8 +2528,8 @@ public final class XgramSettings {
   }
 
   public void setNavTabOn (int dest, boolean on) {
-    if (dest <= 0 || dest == 5 || dest > 6) {
-      return; // Chats is always a tab; the profile (5) has its own setting; 6 is Activity
+    if (dest <= 0 || dest == 5 || dest > 7) {
+      return; // Chats is always a tab; the profile (5) has its own setting; 6 is Activity, 7 the Feed
     }
     int value = on ? navTabs() | (1 << dest) : navTabs() & ~(1 << dest);
     if (!pmc().contains(KEY_NAV_PROFILE)) {

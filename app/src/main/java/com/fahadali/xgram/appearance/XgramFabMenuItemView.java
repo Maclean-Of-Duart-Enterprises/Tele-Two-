@@ -66,9 +66,13 @@ public class XgramFabMenuItemView extends NoScrollTextView {
 
   public XgramFabMenuItemView (Context context) {
     super(context);
-    setSingleLine(true);
+    // One line without horizontal scrolling: setSingleLine() makes the text layout very wide, and with Arabic or
+    // Hebrew text the view then scrolls far to one side, so the label and the icon were drawn outside the pill
+    setMaxLines(1);
+    setHorizontallyScrolling(false);
     setEllipsize(TextUtils.TruncateAt.END);
-    setGravity(Gravity.CENTER_VERTICAL);
+    setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+    setTextDirection(View.TEXT_DIRECTION_FIRST_STRONG);
     setIncludeFontPadding(false);
     XgramExpressive.applyText(this, XgramExpressive.TS_TITLE_M, false);
     setMinWidth(Screen.dp(HEIGHT));
@@ -108,6 +112,7 @@ public class XgramFabMenuItemView extends NoScrollTextView {
   public void updatePaddings () {
     final int edge = Screen.dp(PADDING);
     final int iconSpace = Screen.dp(PADDING + ICON + ICON_GAP);
+    setLayoutDirection(Lang.rtl() ? View.LAYOUT_DIRECTION_RTL : View.LAYOUT_DIRECTION_LTR);
     if (Lang.rtl()) {
       setPadding(edge, 0, iconSpace, 0);
     } else {
@@ -203,8 +208,12 @@ public class XgramFabMenuItemView extends NoScrollTextView {
     clipPath.reset();
     clipPath.addRoundRect(pillRect, radius, radius, Path.Direction.CW);
     final int saveCount = c.save();
+    // The pill and the icon are placed in view coordinates; the canvas is already moved by the text's scroll
+    c.translate(getScrollX(), getScrollY());
     c.clipPath(clipPath);
+    c.translate(-getScrollX(), -getScrollY());
     super.onDraw(c);
+    c.translate(getScrollX(), getScrollY());
     if (icon != null) {
       final float size = Screen.dpf(ICON);
       final float left = Lang.rtl() ? getWidth() - Screen.dpf(PADDING) - size : Screen.dpf(PADDING);
