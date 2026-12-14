@@ -17,3 +17,10 @@
 # e3a24bd6, 205eaaaf). 42b18d5b, 56688fdd (kept XGram's chat list retries), d49d042d adapted.
 telegram-x 65d87dec04e77f9fe7307e9e7c3bb37c5cbb9364
 tdlib 64f8071961e156e74f9b200f2ed05a99a38534a1
+# Other clients to take ideas from: their newest release already reviewed. The weekly check lists releases after these.
+# AyuGram's Android app is closed source; its Desktop app carries the same features.
+fork AyuGram/AyuGramDesktop v7.2.9
+fork exteraSquad/exteraGram v13.2.2
+fork exteraless/exteraless ci-13ffa83
+fork NextAlone/Nagram 1261
+fork risin42/NagramX 1260
