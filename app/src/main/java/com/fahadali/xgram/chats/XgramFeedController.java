@@ -629,8 +629,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       scroll.setHorizontalScrollBarEnabled(false);
       android.widget.LinearLayout row = new android.widget.LinearLayout(context);
       row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-      int side = Screen.dp(10f);
-      row.setPadding(side, Screen.dp(8f), side, Screen.dp(4f));
+      // The first chip starts where the page title does; chips and the icon share one center line
+      row.setPadding(Screen.dp(16f), Screen.dp(6f), Screen.dp(8f), Screen.dp(6f));
       forYou = chip(context, row, R.string.XgramFeedForYou, v -> switchMode(MODE_FOR_YOU, null)); // again: fresh recommendations
       following = chip(context, row, R.string.XgramFeedFollowing, v -> { if (mode != MODE_FOLLOWING) switchMode(MODE_FOLLOWING, null); });
       search = chip(context, row, R.string.Search, v -> openSearch());
@@ -638,14 +638,12 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       addView(scroll, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
       // Interests: an icon beside the chips (not a chip of its own), always in reach while the chips scroll
       interests = new android.widget.ImageView(context);
-      interests.setImageResource(R.drawable.baseline_tune_24);
       interests.setScaleType(android.widget.ImageView.ScaleType.CENTER);
       interests.setContentDescription(Lang.getString(R.string.XgramFeedInterests));
       interests.setOnClickListener(v -> openInterests());
       org.thunderdog.challegram.tool.Views.setClickable(interests);
-      android.widget.LinearLayout.LayoutParams iconParams = new android.widget.LinearLayout.LayoutParams(Screen.dp(44f), Screen.dp(44f));
-      iconParams.rightMargin = Screen.dp(6f);
-      iconParams.topMargin = Screen.dp(2f);
+      android.widget.LinearLayout.LayoutParams iconParams = new android.widget.LinearLayout.LayoutParams(Screen.dp(40f), Screen.dp(40f));
+      iconParams.rightMargin = Screen.dp(12f);
       addView(interests, iconParams);
       update();
     }
@@ -671,10 +669,22 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       style(forYou, mode == MODE_FOR_YOU);
       style(following, mode == MODE_FOLLOWING);
       final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
-      interests.setColorFilter(m3e ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.icon));
+      // Expressive: a tonal icon button (filled circle) with the Line pack's outlined icon; classic: Telegram X's plain icon
+      int icon = com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_tune_24);
+      if (m3e && icon == R.drawable.baseline_tune_24) {
+        icon = R.drawable.xgl_tune;
+      }
+      interests.setImageResource(icon);
+      int iconColor = m3e ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER) : Theme.getColor(ColorId.icon);
+      interests.setColorFilter(iconColor);
+      android.graphics.drawable.GradientDrawable fill = null;
+      if (m3e) {
+        fill = new android.graphics.drawable.GradientDrawable();
+        fill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        fill.setColor(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER));
+      }
       android.graphics.drawable.ShapeDrawable mask = new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.OvalShape());
-      int pressed = m3e ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.icon);
-      interests.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((pressed & 0x00ffffff) | 0x29000000), null, mask));
+      interests.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((iconColor & 0x00ffffff) | 0x29000000), fill, mask));
       style(search, mode == MODE_SEARCH);
       if (mode == MODE_SEARCH && query != null) {
         search.setText(query);
