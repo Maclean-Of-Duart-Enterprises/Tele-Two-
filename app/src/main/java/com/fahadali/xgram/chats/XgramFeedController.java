@@ -122,14 +122,30 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   private @Nullable String errorText;
 
   private static final class Item {
-    final TdApi.Message message;
+    /** The part that stands for the post (an album's captioned part). */
+    TdApi.Message message;
     final @Nullable TdApi.NewsfeedRecommendation recommendation;
     final boolean interests;
+    /** Every part of an album, oldest first; just the message otherwise. */
+    final List<TdApi.Message> album = new ArrayList<>();
 
     Item (TdApi.Message message, @Nullable TdApi.NewsfeedRecommendation recommendation) {
       this.message = message;
       this.recommendation = recommendation;
       this.interests = false;
+      this.album.add(message);
+    }
+
+    /** Takes another part of the same album; the captioned part stands for the post. */
+    void addPart (TdApi.Message part) {
+      int index = 0;
+      while (index < album.size() && album.get(index).id < part.id) {
+        index++;
+      }
+      album.add(index, part);
+      if (TextUtils.isEmpty(TD.getTextFromMessageSpoilerless(message)) && !TextUtils.isEmpty(TD.getTextFromMessageSpoilerless(part))) {
+        message = part;
+      }
     }
 
     Item () {
@@ -150,6 +166,14 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   private boolean addPost (TdApi.Message message, @Nullable TdApi.NewsfeedRecommendation recommendation) {
     if (message == null || !isPost(message) || !seen.add(keyOf(message))) {
       return false;
+    }
+    if (message.mediaAlbumId != 0 && !posts.isEmpty()) {
+      // Following lists an album's parts one by one: they join the post before them
+      Item last = posts.get(posts.size() - 1);
+      if (!last.interests && last.message.chatId == message.chatId && last.message.mediaAlbumId == message.mediaAlbumId) {
+        last.addPart(message);
+        return true;
+      }
     }
     posts.add(new Item(message, recommendation));
     return true;
@@ -239,7 +263,14 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
                 break;
               }
             }
-            addPost(album.messages[index], new TdApi.NewsfeedRecommendation(result.recommendationId, album.firstRecommendationRank + index));
+            if (addPost(album.messages[index], new TdApi.NewsfeedRecommendation(result.recommendationId, album.firstRecommendationRank + index))) {
+              Item post = posts.get(posts.size() - 1);
+              for (int i = 0; i < album.messages.length; i++) {
+                if (i != index && seen.add(keyOf(album.messages[i]))) {
+                  post.addPart(album.messages[i]);
+                }
+              }
+            }
           }
           break;
         }
@@ -536,65 +567,203 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     tdlib.ui().openMessage(this, message, null);
   }
 
+  /**
+   * Long press: the post lifts onto a blurred, dimmed screen, with a menu under it: Interesting / Not interested side by
+   * side (recommended posts), then Share, Open channel, Show only in feed or Join, and Hide channel.
+   */
   private void onPostLongPress (Item item) {
     final TdApi.Message message = item.message;
     final boolean recommended = item.recommendation != null;
     final boolean joined = tdlib.chatStatus(message.chatId) != null && TD.isMember(tdlib.chatStatus(message.chatId), false);
     TdApi.Supergroup supergroup = tdlib.chatToSupergroup(message.chatId);
     final boolean hidden = supergroup != null && supergroup.isHiddenFromChatLists;
-    java.util.ArrayList<Integer> idList = new java.util.ArrayList<>();
-    java.util.ArrayList<String> titles = new java.util.ArrayList<>();
-    java.util.ArrayList<Integer> icons = new java.util.ArrayList<>();
-    java.util.ArrayList<Integer> colors = new java.util.ArrayList<>();
-    idList.add(R.id.btn_xgramFeedOpenChannel); titles.add(Lang.getString(R.string.XgramFeedOpenChannel)); icons.add(R.drawable.baseline_forum_24); colors.add(OptionColor.NORMAL);
-    if (recommended) {
-      idList.add(R.id.btn_xgramFeedMore); titles.add(Lang.getString(R.string.XgramFeedMoreLikeThis)); icons.add(R.drawable.baseline_favorite_24); colors.add(OptionColor.NORMAL);
-      idList.add(R.id.btn_xgramFeedLess); titles.add(Lang.getString(R.string.XgramFeedNotInterested)); icons.add(R.drawable.baseline_remove_circle_24); colors.add(OptionColor.NORMAL);
-    }
-    if (joined) {
-      idList.add(R.id.btn_xgramFeedOnlyFeed); titles.add(Lang.getString(hidden ? R.string.XgramFeedShowInChats : R.string.XgramFeedOnlyInFeed)); icons.add(hidden ? R.drawable.baseline_visibility_24 : R.drawable.baseline_eye_off_24); colors.add(OptionColor.NORMAL);
-    } else {
-      idList.add(R.id.btn_xgramFeedJoin); titles.add(Lang.getString(R.string.XgramFeedJoinOnlyFeed)); icons.add(R.drawable.baseline_article_24); colors.add(OptionColor.NORMAL);
-    }
-    idList.add(R.id.btn_xgramFeedHide); titles.add(Lang.getString(R.string.XgramFeedHideChannel)); icons.add(R.drawable.baseline_block_24); colors.add(OptionColor.RED);
-    int[] idArray = new int[idList.size()], iconArray = new int[idList.size()], colorArray = new int[idList.size()];
-    for (int i = 0; i < idArray.length; i++) {
-      idArray[i] = idList.get(i);
-      iconArray[i] = icons.get(i);
-      colorArray[i] = colors.get(i);
-    }
-    showOptions(tdlib.chatTitle(message.chatId), idArray, titles.toArray(new String[0]), colorArray, iconArray, (v, id) -> {
-      if (id == R.id.btn_xgramFeedOpenChannel) {
-        tdlib.ui().openChat(this, message.chatId, null);
-      } else if (id == R.id.btn_xgramFeedMore || id == R.id.btn_xgramFeedLess) {
-        boolean interesting = id == R.id.btn_xgramFeedMore;
-        tdlib.send(new TdApi.SetNewsfeedMessageInterest(message.chatId, message.id, interesting), tdlib.typedOkHandler());
-        UI.showToast(interesting ? R.string.XgramFeedNotedMore : R.string.XgramFeedNotedLess, android.widget.Toast.LENGTH_SHORT);
-        if (!interesting) {
-          removeWhere(other -> other.message != null && other.message.chatId == message.chatId && other.message.id == message.id);
-        }
-      } else if (id == R.id.btn_xgramFeedOnlyFeed) {
-        tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, !hidden), (ok, error) -> {
-          if (error != null) {
-            UI.showError(error);
-          } else {
-            UI.showToast(hidden ? R.string.XgramFeedShownInChats : R.string.XgramFeedHiddenFromChats, android.widget.Toast.LENGTH_SHORT);
-          }
-        });
-      } else if (id == R.id.btn_xgramFeedJoin) {
-        tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, true), (ok, error) -> {
-          if (error != null) {
-            UI.showError(error);
-          } else {
-            UI.showToast(R.string.XgramFeedJoined, android.widget.Toast.LENGTH_SHORT);
-          }
-        });
-      } else if (id == R.id.btn_xgramFeedHide) {
-        tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, 0, new TdApi.NewsfeedActionHideChat(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
-        removeWhere(other -> other.message != null && other.message.chatId == message.chatId);
+    final boolean m3e = m3e();
+    final Context ctx = context();
+
+    final android.app.Dialog dialog = new android.app.Dialog(ctx, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
+    final android.widget.FrameLayout root = new android.widget.FrameLayout(ctx);
+    root.setBackgroundColor(0x99000000);
+    root.setOnClickListener(v -> dialog.dismiss());
+
+    final int surface = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER) : Theme.getColor(ColorId.filling);
+    final int menuSurface = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER_HIGH) : Theme.getColor(ColorId.filling);
+    final int onSurface = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE) : Theme.getColor(ColorId.text);
+    final int danger = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ERROR) : Theme.getColor(ColorId.textNegative);
+
+    android.widget.LinearLayout column = new android.widget.LinearLayout(ctx);
+    column.setOrientation(android.widget.LinearLayout.VERTICAL);
+    int side = Screen.dp(16f);
+    column.setPadding(side, Screen.dp(48f), side, Screen.dp(32f));
+    column.setGravity(android.view.Gravity.CENTER_VERTICAL);
+
+    // The post, as a full post, at most about half the screen tall
+    final PostView preview = new PostView(ctx, tdlib);
+    preview.setMessage(item, false);
+    preview.setClickable(false);
+    preview.setLongClickable(false);
+    android.widget.FrameLayout card = new android.widget.FrameLayout(ctx) {
+      @Override
+      protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
+        int max = Math.round(getResources().getDisplayMetrics().heightPixels * .55f);
+        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
       }
-      return true;
+    };
+    card.setBackground(pill(surface, m3e ? 28f : 14f));
+    card.setClipToOutline(true);
+    card.addView(preview, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    card.setOnClickListener(v -> {
+      dialog.dismiss();
+      onPostClick(item);
     });
+    column.addView(card, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+
+    // The menu, under the post at its end
+    android.widget.LinearLayout menu = new android.widget.LinearLayout(ctx);
+    menu.setOrientation(android.widget.LinearLayout.VERTICAL);
+    menu.setBackground(pill(menuSurface, m3e ? 24f : 12f));
+    menu.setClipToOutline(true);
+    final android.view.View.OnClickListener[] act = new android.view.View.OnClickListener[1];
+    act[0] = v -> {
+      dialog.dismiss();
+      onPostAction(item, v.getId(), hidden);
+    };
+    if (recommended) {
+      android.widget.LinearLayout pair = new android.widget.LinearLayout(ctx);
+      pair.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      pair.addView(voteButton(ctx, R.id.btn_xgramFeedMore, R.string.XgramFeedInteresting, false, onSurface, act[0]), new android.widget.LinearLayout.LayoutParams(0, Screen.dp(84f), 1f));
+      pair.addView(voteButton(ctx, R.id.btn_xgramFeedLess, R.string.XgramFeedNotInterested, true, onSurface, act[0]), new android.widget.LinearLayout.LayoutParams(0, Screen.dp(84f), 1f));
+      menu.addView(pair, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+      View band = new View(ctx);
+      band.setBackgroundColor(m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER_HIGHEST) : Theme.getColor(ColorId.separator));
+      menu.addView(band, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)));
+    }
+    menu.addView(menuRow(ctx, R.id.btn_xgramFeedShare, lineIcon(R.drawable.baseline_share_arrow_24, R.drawable.xgl_share), R.string.Share, onSurface, act[0]));
+    menu.addView(menuRow(ctx, R.id.btn_xgramFeedOpenChannel, lineIcon(R.drawable.baseline_forum_24, 0), R.string.XgramFeedOpenChannel, onSurface, act[0]));
+    if (joined) {
+      menu.addView(menuRow(ctx, R.id.btn_xgramFeedOnlyFeed, hidden ? R.drawable.baseline_visibility_24 : R.drawable.baseline_eye_off_24, hidden ? R.string.XgramFeedShowInChats : R.string.XgramFeedOnlyInFeed, onSurface, act[0]));
+    } else {
+      menu.addView(menuRow(ctx, R.id.btn_xgramFeedJoin, R.drawable.baseline_article_24, R.string.XgramFeedJoinOnlyFeed, onSurface, act[0]));
+    }
+    menu.addView(menuRow(ctx, R.id.btn_xgramFeedHide, R.drawable.baseline_block_24, R.string.XgramFeedHideChannel, danger, act[0]));
+    menu.setClickable(true);
+    android.widget.LinearLayout.LayoutParams menuParams = new android.widget.LinearLayout.LayoutParams(Math.min(Screen.dp(320f), getResources().getDisplayMetrics().widthPixels - side * 2), ViewGroup.LayoutParams.WRAP_CONTENT);
+    menuParams.topMargin = Screen.dp(12f);
+    menuParams.gravity = android.view.Gravity.END;
+    column.addView(menu, menuParams);
+
+    android.widget.ScrollView scroll = new android.widget.ScrollView(ctx);
+    scroll.setFillViewport(true);
+    scroll.addView(column, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    column.setOnClickListener(v -> dialog.dismiss());
+    root.addView(scroll, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+
+    dialog.setContentView(root);
+    dialog.setOnShowListener(d -> preview.attach());
+    dialog.setOnDismissListener(d -> preview.destroy());
+    android.view.Window window = dialog.getWindow();
+    if (window != null) {
+      window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+      if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+        // The feed behind goes soft, like the Telegram app's
+        window.addFlags(android.view.WindowManager.LayoutParams.FLAG_BLUR_BEHIND);
+        android.view.WindowManager.LayoutParams params = window.getAttributes();
+        params.setBlurBehindRadius(Screen.dp(20f));
+        window.setAttributes(params);
+      }
+    }
+    org.thunderdog.challegram.tool.UI.hapticVibrate(root, true);
+    dialog.show();
+  }
+
+  private android.widget.TextView menuRow (Context ctx, int id, int icon, int title, int color, View.OnClickListener listener) {
+    android.widget.TextView row = new android.widget.TextView(ctx);
+    row.setId(id);
+    row.setText(Lang.getString(title));
+    row.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f);
+    row.setTypeface(Fonts.getRobotoRegular());
+    row.setTextColor(color);
+    row.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+    row.setSingleLine(true);
+    row.setEllipsize(TextUtils.TruncateAt.END);
+    int side = Screen.dp(18f);
+    row.setPadding(side, 0, side, 0);
+    android.graphics.drawable.Drawable d = Drawables.get(ctx.getResources(), icon);
+    if (d != null) {
+      d = d.mutate();
+      d.setColorFilter(new android.graphics.PorterDuffColorFilter(color, android.graphics.PorterDuff.Mode.SRC_IN));
+      d.setBounds(0, 0, Screen.dp(24f), Screen.dp(24f));
+      row.setCompoundDrawablesRelative(d, null, null, null);
+      row.setCompoundDrawablePadding(Screen.dp(18f));
+    }
+    row.setBackground(ripple(color, null, false));
+    row.setOnClickListener(listener);
+    row.setLayoutParams(new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(52f)));
+    return row;
+  }
+
+  private View voteButton (Context ctx, int id, int title, boolean down, int color, View.OnClickListener listener) {
+    android.widget.LinearLayout button = new android.widget.LinearLayout(ctx);
+    button.setId(id);
+    button.setOrientation(android.widget.LinearLayout.VERTICAL);
+    button.setGravity(android.view.Gravity.CENTER);
+    android.widget.ImageView icon = new android.widget.ImageView(ctx);
+    icon.setImageResource(lineIcon(R.drawable.baseline_thumb_up_24, R.drawable.xgl_thumb_up));
+    icon.setColorFilter(color);
+    if (down) {
+      icon.setRotation(180f); // thumb down
+    }
+    button.addView(icon, new android.widget.LinearLayout.LayoutParams(Screen.dp(28f), Screen.dp(28f)));
+    android.widget.TextView label = new android.widget.TextView(ctx);
+    label.setText(Lang.getString(title));
+    label.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f);
+    label.setTypeface(Fonts.getRobotoRegular());
+    label.setTextColor(color);
+    label.setSingleLine(true);
+    label.setEllipsize(TextUtils.TruncateAt.END);
+    android.widget.LinearLayout.LayoutParams labelParams = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    labelParams.topMargin = Screen.dp(8f);
+    button.addView(label, labelParams);
+    button.setBackground(ripple(color, null, false));
+    button.setOnClickListener(listener);
+    return button;
+  }
+
+  private void onPostAction (Item item, int id, boolean hidden) {
+    final TdApi.Message message = item.message;
+    if (id == R.id.btn_xgramFeedShare) {
+      tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, message.id, new TdApi.NewsfeedActionShareMessage(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
+      org.thunderdog.challegram.ui.ShareController share = new org.thunderdog.challegram.ui.ShareController(context, tdlib);
+      share.setArguments(new org.thunderdog.challegram.ui.ShareController.Args(item.album.toArray(new TdApi.Message[0])));
+      share.show();
+    } else if (id == R.id.btn_xgramFeedOpenChannel) {
+      tdlib.ui().openChat(this, message.chatId, null);
+    } else if (id == R.id.btn_xgramFeedMore || id == R.id.btn_xgramFeedLess) {
+      boolean interesting = id == R.id.btn_xgramFeedMore;
+      tdlib.send(new TdApi.SetNewsfeedMessageInterest(message.chatId, message.id, interesting), tdlib.typedOkHandler());
+      UI.showToast(interesting ? R.string.XgramFeedNotedMore : R.string.XgramFeedNotedLess, android.widget.Toast.LENGTH_SHORT);
+      if (!interesting) {
+        removeWhere(other -> other.message != null && other.message.chatId == message.chatId && other.message.id == message.id);
+      }
+    } else if (id == R.id.btn_xgramFeedOnlyFeed) {
+      tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, !hidden), (ok, error) -> {
+        if (error != null) {
+          UI.showError(error);
+        } else {
+          UI.showToast(hidden ? R.string.XgramFeedShownInChats : R.string.XgramFeedHiddenFromChats, android.widget.Toast.LENGTH_SHORT);
+        }
+      });
+    } else if (id == R.id.btn_xgramFeedJoin) {
+      tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, true), (ok, error) -> {
+        if (error != null) {
+          UI.showError(error);
+        } else {
+          UI.showToast(R.string.XgramFeedJoined, android.widget.Toast.LENGTH_SHORT);
+        }
+      });
+    } else if (id == R.id.btn_xgramFeedHide) {
+      tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, 0, new TdApi.NewsfeedActionHideChat(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
+      removeWhere(other -> other.message != null && other.message.chatId == message.chatId);
+    }
   }
 
   private interface ItemFilter {
@@ -1269,6 +1438,21 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     private StaticLayout bodyLayout;
     private int layoutWidth = -1;
 
+    // An album in a full post: its pictures side by side, swiped sideways
+    private final List<ImageReceiver> strip = new ArrayList<>();
+    private final List<ImageFile> stripFiles = new ArrayList<>();
+    private final List<String> stripDurations = new ArrayList<>();
+    private int[] stripWidths = new int[0];
+    private int[] stripSizes = new int[0];
+    private int stripCount;
+    private float stripScroll;
+    private final android.widget.OverScroller scroller;
+    @Nullable private android.view.VelocityTracker velocity;
+    private float downX, downY, lastX;
+    private boolean inStrip, dragging;
+    private final int touchSlop;
+    private int stripTop;
+
     private static final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), metaPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), badgePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
 
@@ -1277,6 +1461,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       this.tdlib = tdlib;
       this.avatar = new AvatarReceiver(this);
       this.media = new ImageReceiver(this, Screen.dp(10f));
+      this.scroller = new android.widget.OverScroller(context);
+      this.touchSlop = android.view.ViewConfiguration.get(context).getScaledTouchSlop();
       setWillNotDraw(false);
       org.thunderdog.challegram.tool.Views.setClickable(this);
     }
@@ -1284,16 +1470,43 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     void attach () {
       avatar.attach();
       media.attach();
+      for (ImageReceiver receiver : strip) {
+        receiver.attach();
+      }
     }
 
     void detach () {
       avatar.detach();
       media.detach();
+      for (ImageReceiver receiver : strip) {
+        receiver.detach();
+      }
     }
 
     void destroy () {
       avatar.destroy();
       media.destroy();
+      for (ImageReceiver receiver : strip) {
+        receiver.destroy();
+      }
+    }
+
+    private boolean hasStrip () {
+      return !compact && stripCount > 1;
+    }
+
+    private static final float STRIP_HEIGHT = 240f, STRIP_GAP = 6f;
+
+    private int stripContentWidth () {
+      int total = 0;
+      for (int i = 0; i < stripCount; i++) {
+        total += stripWidths[i] + (i > 0 ? Screen.dp(STRIP_GAP) : 0);
+      }
+      return total;
+    }
+
+    private float maxStripScroll () {
+      return Math.max(0, stripContentWidth() - (getWidth() - textLeft() - Screen.dp(SIDE)));
     }
 
     /** "5m", "3h", then Telegram X's short date ("yesterday", "Dec 12"). */
@@ -1333,10 +1546,54 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       }
       avatar.requestChat(tdlib, message.chatId, AvatarReceiver.Options.NONE);
       int[] size = new int[2];
-      mediaFile = mediaOf(tdlib, message.content, size);
+      // An album: every part's picture (the strip of a full post); the first one is the thumbnail
+      stripFiles.clear();
+      stripDurations.clear();
+      ArrayList<Integer> sizes = new ArrayList<>();
+      TdApi.Message first = null;
+      for (TdApi.Message part : item.album) {
+        int[] partSize = new int[2];
+        ImageFile file = mediaOf(tdlib, part.content, partSize);
+        if (file != null) {
+          if (first == null) {
+            first = part;
+          }
+          file.setScaleType(ImageFile.CENTER_CROP);
+          file.setSize(Screen.dp(STRIP_HEIGHT));
+          stripFiles.add(file);
+          stripDurations.add(part.content.getConstructor() == TdApi.MessageVideo.CONSTRUCTOR ? org.thunderdog.challegram.tool.Strings.buildDuration(((TdApi.MessageVideo) part.content).video.duration) : "");
+          sizes.add(partSize[0]);
+          sizes.add(partSize[1]);
+        }
+      }
+      stripCount = stripFiles.size();
+      stripSizes = new int[sizes.size()];
+      for (int i = 0; i < stripSizes.length; i++) {
+        stripSizes[i] = sizes.get(i);
+      }
+      stripWidths = new int[stripCount];
+      for (int i = 0; i < stripCount; i++) {
+        int w = stripSizes[i * 2], h = stripSizes[i * 2 + 1];
+        float ratio = w > 0 && h > 0 ? (float) w / h : .75f;
+        stripWidths[i] = Math.max(Screen.dp(140f), Math.min(Screen.dp(300f), Math.round(Screen.dp(STRIP_HEIGHT) * ratio)));
+      }
+      while (strip.size() < stripCount) {
+        ImageReceiver receiver = new ImageReceiver(this, Screen.dp(12f));
+        if (isAttachedToWindow()) {
+          receiver.attach();
+        }
+        strip.add(receiver);
+      }
+      for (int i = 0; i < strip.size(); i++) {
+        strip.get(i).requestFile(hasStrip() && i < stripCount ? stripFiles.get(i) : null);
+      }
+      stripScroll = 0;
+      scroller.forceFinished(true);
+      TdApi.Message pictured = first != null ? first : message;
+      mediaFile = mediaOf(tdlib, pictured.content, size);
       hasMedia = mediaFile != null;
-      isVideo = message.content.getConstructor() == TdApi.MessageVideo.CONSTRUCTOR;
-      duration = isVideo ? org.thunderdog.challegram.tool.Strings.buildDuration(((TdApi.MessageVideo) message.content).video.duration) : "";
+      isVideo = pictured.content.getConstructor() == TdApi.MessageVideo.CONSTRUCTOR;
+      duration = isVideo ? org.thunderdog.challegram.tool.Strings.buildDuration(((TdApi.MessageVideo) pictured.content).video.duration) : "";
       mediaWidth = size[0];
       mediaHeight = size[1];
       if (mediaFile != null) {
@@ -1460,7 +1717,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         if (bodyLayout != null) {
           content += Screen.dp(2f) + bodyLayout.getHeight();
         }
-        if (hasMedia) {
+        if (hasStrip()) {
+          content += Screen.dp(10f) + Screen.dp(STRIP_HEIGHT);
+        } else if (hasMedia) {
           content += Screen.dp(10f) + mediaDrawHeight(width);
         }
         height = Screen.dp(VERTICAL) * 2 + Math.max(content, Screen.dp(AVATAR));
@@ -1539,7 +1798,37 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       }
 
       // Picture
-      if (hasMedia) {
+      if (hasStrip()) {
+        stripTop = y + Screen.dp(10f);
+        final int h = Screen.dp(STRIP_HEIGHT);
+        c.save();
+        c.clipRect(0, stripTop, width, stripTop + h);
+        float offset = textLeft - stripScroll;
+        for (int i = 0; i < stripCount; i++) {
+          int w = stripWidths[i];
+          int left = Math.round(offset);
+          if (left + w > 0 && left < width) {
+            int tx = x(left, w);
+            ImageReceiver receiver = strip.get(i);
+            receiver.setBounds(tx, stripTop, tx + w, stripTop + h);
+            if (receiver.needPlaceholder()) {
+              rect.set(tx, stripTop, tx + w, stripTop + h);
+              c.drawRoundRect(rect, Screen.dp(12f), Screen.dp(12f), Paints.fillingPaint(Theme.getColor(ColorId.placeholder)));
+            }
+            receiver.draw(c);
+            String length = stripDurations.get(i);
+            if (!TextUtils.isEmpty(length)) {
+              badgePaint.setColor(0xffffffff);
+              float bw = badgePaint.measureText(length) + Screen.dp(10f), bh = Screen.dp(18f);
+              rect.set(tx + w - Screen.dp(6f) - bw, stripTop + h - Screen.dp(6f) - bh, tx + w - Screen.dp(6f), stripTop + h - Screen.dp(6f));
+              c.drawRoundRect(rect, bh / 2f, bh / 2f, Paints.fillingPaint(0x8c000000));
+              c.drawText(length, rect.left + Screen.dp(5f), rect.bottom - Screen.dp(5f), badgePaint);
+            }
+          }
+          offset += w + Screen.dp(STRIP_GAP);
+        }
+        c.restore();
+      } else if (hasMedia) {
         int mx, my, mw, mh;
         if (compact) {
           mw = mh = Screen.dp(THUMB);
@@ -1569,6 +1858,15 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           play.close();
           c.drawPath(play, Paints.fillingPaint(0xffffffff));
         }
+        if (compact && stripCount > 1) {
+          // An album: how many pictures, at the thumbnail's top end
+          String count = "1/" + stripCount;
+          badgePaint.setColor(0xffffffff);
+          float bw = badgePaint.measureText(count) + Screen.dp(10f), bh = Screen.dp(18f);
+          rect.set(mx + mw - Screen.dp(4f) - bw, my + Screen.dp(4f), mx + mw - Screen.dp(4f), my + Screen.dp(4f) + bh);
+          c.drawRoundRect(rect, bh / 2f, bh / 2f, Paints.fillingPaint(0x8c000000));
+          c.drawText(count, rect.left + Screen.dp(5f), rect.bottom - Screen.dp(5f), badgePaint);
+        }
         if (!TextUtils.isEmpty(duration)) {
           badgePaint.setColor(0xffffffff);
           float bw = badgePaint.measureText(duration) + Screen.dp(10f), bh = Screen.dp(18f);
@@ -1587,7 +1885,83 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
 
     @Override
+    public void computeScroll () {
+      if (scroller.computeScrollOffset()) {
+        stripScroll = scroller.getCurrX();
+        postInvalidateOnAnimation();
+      }
+    }
+
+    /** Sideways drags on an album strip scroll it (and fling); anything else is a tap or a long press on the post. */
+    private boolean onStripTouch (MotionEvent event) {
+      switch (event.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN:
+          downX = lastX = event.getX();
+          downY = event.getY();
+          dragging = false;
+          inStrip = hasStrip() && downY >= stripTop && downY <= stripTop + Screen.dp(STRIP_HEIGHT);
+          if (inStrip) {
+            scroller.forceFinished(true);
+            if (velocity != null) {
+              velocity.recycle();
+            }
+            velocity = android.view.VelocityTracker.obtain();
+            velocity.addMovement(event);
+          }
+          return false;
+        case MotionEvent.ACTION_MOVE:
+          if (!inStrip) {
+            return false;
+          }
+          if (velocity != null) {
+            velocity.addMovement(event);
+          }
+          if (!dragging && Math.abs(event.getX() - downX) > touchSlop && Math.abs(event.getX() - downX) > Math.abs(event.getY() - downY)) {
+            dragging = true;
+            lastX = event.getX();
+            if (getParent() != null) {
+              getParent().requestDisallowInterceptTouchEvent(true);
+            }
+            cancelLongPress();
+            MotionEvent cancel = MotionEvent.obtain(event);
+            cancel.setAction(MotionEvent.ACTION_CANCEL);
+            super.onTouchEvent(cancel);
+            cancel.recycle();
+          }
+          if (dragging) {
+            float dx = event.getX() - lastX;
+            lastX = event.getX();
+            stripScroll = Math.max(0, Math.min(maxStripScroll(), stripScroll - (Lang.rtl() ? -dx : dx)));
+            invalidate();
+            return true;
+          }
+          return false;
+        case MotionEvent.ACTION_UP:
+        case MotionEvent.ACTION_CANCEL:
+          boolean was = dragging;
+          dragging = false;
+          inStrip = false;
+          if (was && velocity != null) {
+            velocity.addMovement(event);
+            velocity.computeCurrentVelocity(1000);
+            float vx = velocity.getXVelocity() * (Lang.rtl() ? -1 : 1);
+            scroller.fling(Math.round(stripScroll), 0, Math.round(-vx), 0, 0, Math.round(maxStripScroll()), 0, 0);
+            postInvalidateOnAnimation();
+          }
+          if (velocity != null) {
+            velocity.recycle();
+            velocity = null;
+          }
+          return was;
+      }
+      return false;
+    }
+
+    @Override
     public boolean onTouchEvent (MotionEvent event) {
+      if (onStripTouch(event)) {
+        return true;
+      }
       boolean result = super.onTouchEvent(event);
       if (event.getAction() == MotionEvent.ACTION_DOWN || event.getAction() == MotionEvent.ACTION_UP || event.getAction() == MotionEvent.ACTION_CANCEL) {
         invalidate();

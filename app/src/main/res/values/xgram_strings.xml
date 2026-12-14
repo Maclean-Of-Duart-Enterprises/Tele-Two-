@@ -1180,6 +1180,7 @@
   <string name="XgramFeedFoldersInfo">Following shows the channels of the folder you pick.</string>
   <string name="XgramFeedInterestsHint">Posts on these topics appear in For you.</string>
   <string name="XgramFeedWhatInterests">What are you interested in?</string>
+  <string name="XgramFeedInteresting">Interesting</string>
   <string name="XgramFeedExpand">Show full posts</string>
   <string name="XgramFeedCompact">Show compact posts</string>
   <string name="XgramFeedSearchHint">Topic or words</string>
