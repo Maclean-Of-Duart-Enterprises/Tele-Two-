@@ -1063,7 +1063,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       final int iconColor = getHeaderIconColor();
       menu.setImageResource(R.drawable.xgram_menu_24);
       // As the chat list's: no ☰ while the rail stands in for the side menu, or the navigation bar's option hides it
-      boolean noMenu = com.fahadali.xgram.layout.XgramTwoPane.isRailShown(context) || com.fahadali.xgram.XgramSettings.instance().navHideDrawer();
+      boolean noMenu = !xgramIsBarTab() || com.fahadali.xgram.layout.XgramTwoPane.isRailShown(context) || com.fahadali.xgram.XgramSettings.instance().navHideDrawer();
       menu.setVisibility(noMenu ? View.GONE : View.VISIBLE);
       interests.setImageResource(lineIcon(R.drawable.baseline_tune_24, R.drawable.xgl_tune));
       size.setImageResource(compact ? R.drawable.xgram_feed_expand : R.drawable.xgram_feed_compact);
@@ -1082,6 +1082,19 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         views[i].setBackground(ripple(selectedText, selected[i] ? pill(selectedFill, 20f) : null, false));
       }
     }
+  }
+
+  /**
+   * A rail destination (the Fold open: the rail stands for the tabs) and a tab screen of the navigation bar have no
+   * back arrow, as Activity and the chat list; opened from the side menu on one pane it is an ordinary screen with one.
+   */
+  @Override
+  protected int getBackButton () {
+    return com.fahadali.xgram.layout.XgramTwoPane.isRailShown(context) ? org.thunderdog.challegram.navigation.BackHeaderButton.TYPE_NONE : org.thunderdog.challegram.navigation.BackHeaderButton.TYPE_BACK;
+  }
+
+  private boolean hasBackArrow () {
+    return !xgramIsBarTab() && getBackButton() != org.thunderdog.challegram.navigation.BackHeaderButton.TYPE_NONE;
   }
 
   /** The side menu opens over the Feed as over the chat list (the drawer only opens for a screen that uses it). */
@@ -2051,7 +2064,10 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     org.thunderdog.challegram.navigation.HeaderView bar = navigation != null ? navigation.getHeaderView() : context.navigation() != null ? context.navigation().getHeaderView() : null;
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, org.thunderdog.challegram.unsorted.Size.getHeaderPortraitSize(), android.view.Gravity.TOP);
     params.topMargin = bar != null ? bar.getCurrentHeaderOffset() : 0;
+    // Opened as an ordinary screen (from the side menu, one pane) the app bar has its back arrow: the row starts after it
+    params.setMarginStart(hasBackArrow() ? Screen.dp(56f) : 0);
     header.setLayoutParams(params);
+    header.update(); // the ☰ follows where the screen is (tab, rail destination or ordinary screen)
     return header;
   }
 
