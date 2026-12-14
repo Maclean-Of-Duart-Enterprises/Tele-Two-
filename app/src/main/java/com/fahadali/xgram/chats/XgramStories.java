@@ -204,6 +204,28 @@ public final class XgramStories {
   }
 
   private static void show (ViewController<?> c, long chatId, @Nullable TdApi.ChatActiveStories active, TdApi.Story[] stories) {
+    // XGram: Ghost mode › Ask before viewing stories (AyuGram): when views are sent, offer to look without being seen
+    boolean anyUnseen = false;
+    for (TdApi.Story story : stories) {
+      if (story != null && (active == null || story.id > active.maxReadStoryId)) {
+        anyUnseen = true;
+        break;
+      }
+    }
+    if (anyUnseen && com.fahadali.xgram.XgramSettings.instance().ghostAskStories() && !com.fahadali.xgram.ghost.XgramGhost.dontReadStories(c.tdlib())
+      && !c.tdlib().isSelfChat(chatId) && stories.length > 0 && !stories[0].canBeDeleted) {
+      c.showOptions(Lang.getString(R.string.XgramStoryGhostAsk), new int[] {R.id.btn_xgramStoryGhost, R.id.btn_xgramStoryNormal},
+        new String[] {Lang.getString(R.string.XgramStoryGhostSecret), Lang.getString(R.string.XgramStoryGhostNormal)}, null,
+        new int[] {R.drawable.baseline_ghost_24, R.drawable.baseline_visibility_24}, (itemView, id) -> {
+          showNow(c, chatId, active, stories, id == R.id.btn_xgramStoryGhost);
+          return true;
+        });
+      return;
+    }
+    showNow(c, chatId, active, stories, false);
+  }
+
+  private static void showNow (ViewController<?> c, long chatId, @Nullable TdApi.ChatActiveStories active, TdApi.Story[] stories, boolean secret) {
     final ArrayList<MediaItem> items = new ArrayList<>();
     final java.util.IdentityHashMap<MediaItem, TdApi.Story> storyOf = new java.util.IdentityHashMap<>();
     int startIndex = 0;
@@ -229,7 +251,7 @@ public final class XgramStories {
     final java.util.Set<Integer> seen = new java.util.HashSet<>();
     final me.vkryl.core.lambda.RunnableData<MediaItem> markSeen = item -> {
       final TdApi.Story story = storyOf.get(item);
-      if (story == null || !seen.add(story.id) || com.fahadali.xgram.XgramSettings.instance().ghostDontReadStories()) {
+      if (secret || story == null || !seen.add(story.id) || com.fahadali.xgram.ghost.XgramGhost.dontReadStories(c.tdlib())) {
         return;
       }
       c.tdlib().send(new TdApi.OpenStory(chatId, story.id), (ok, error) -> { });
