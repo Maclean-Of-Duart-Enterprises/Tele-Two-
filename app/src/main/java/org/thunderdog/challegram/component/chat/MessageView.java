@@ -456,7 +456,13 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
     if (xgramHovered && msg != null) {
       com.fahadali.xgram.layout.XgramPointer.drawMessageHover(this, c, msg); // XGram: mouse hover
     }
+    // XGram: messages kept after the sender deleted them, see-through (Saved deleted messages › Fade deleted messages)
+    final boolean xgramFade = msg.xgramIsDeleted() && com.fahadali.xgram.XgramSettingDeps.historyRedDeletedEnabled() && com.fahadali.xgram.XgramSettings.instance().historyFadeDeleted();
+    final int xgramSave = xgramFade ? c.saveLayerAlpha(0, 0, getWidth(), getHeight(), 128) : -1;
     msg.draw(this, c, avatarReceiver, replyReceiver, replyTextMediaReceiver, previewReceiver, contentReceiver, gifReceiver, complexReceiver);
+    if (xgramSave != -1) {
+      c.restoreToCount(xgramSave);
+    }
   }
 
   // XGram: a mouse or trackpad pointer over the message lightly highlights its row
