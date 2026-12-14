@@ -316,7 +316,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         }
         if (first && !posts.isEmpty()) {
           TdApi.Message newest = posts.get(0).message;
-          tdlib.send(new TdApi.ReadNewsfeed(0, new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id)), (ok, error) -> { });
+          tdlib.send(new TdApi.ReadNewsfeed(0, new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id)), (ok, readError) -> { });
         }
       }
       adapter.notifyDataSetChanged();

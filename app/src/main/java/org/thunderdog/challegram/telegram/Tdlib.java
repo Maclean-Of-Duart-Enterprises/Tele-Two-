@@ -432,7 +432,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
             update.data.length + " bytes";
         }
         default: {
-          Td.assertUpdate_fdfa812a();
+          Td.assertUpdate_4f00e05e();
           break;
         }
       }
@@ -11500,7 +11500,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
         throw Td.unsupported(update);
       }
       default: {
-        Td.assertUpdate_fdfa812a();
+        Td.assertUpdate_4f00e05e();
         throw Td.unsupported(update);
       }
     }
