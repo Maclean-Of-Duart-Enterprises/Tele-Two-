@@ -1447,6 +1447,49 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     loadMore();
   }
 
+  // Colors: the bar, the search field, the chips and the rows take their colors when drawn or bound, so a theme or
+  // Expressive palette change (Custom to Wallpaper and back) repaints them at once; a screen kept warm off the stack
+  // catches up when it shows again.
+
+  private int paintedThemeKey;
+
+  private static int themeKey () {
+    return Theme.getColor(ColorId.background) * 31 + controlFill() * 17 + (m3e() ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : 0);
+  }
+
+  private void repaint () {
+    paintedThemeKey = themeKey();
+    if (header != null) {
+      header.update();
+    }
+    if (pull != null) {
+      pull.invalidate();
+    }
+    adapter.notifyDataSetChanged();
+  }
+
+  @Override
+  public void onThemeColorsChanged (boolean areTemp, org.thunderdog.challegram.theme.ColorState state) {
+    super.onThemeColorsChanged(areTemp, state);
+    if (paintedThemeKey != themeKey()) {
+      repaint();
+    }
+  }
+
+  @Override
+  public void onThemeChanged (org.thunderdog.challegram.theme.ThemeDelegate fromTheme, org.thunderdog.challegram.theme.ThemeDelegate toTheme) {
+    super.onThemeChanged(fromTheme, toTheme);
+    repaint();
+  }
+
+  @Override
+  public void onFocus () {
+    super.onFocus();
+    if (paintedThemeKey != themeKey()) {
+      repaint();
+    }
+  }
+
   @Override
   protected int getRecyclerBackground () {
     return ColorId.background;
