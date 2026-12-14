@@ -1894,6 +1894,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
   @Override
   public boolean onKeyDown (int keyCode, android.view.KeyEvent event) {
+    if (keyCode == KeyEvent.KEYCODE_DEL && deleteBeforeCodeBlock()) {
+      return true; // Telegram X: Backspace right after a code block leaves it
+    }
     if (controller != null) {
       switch (com.fahadali.xgram.layout.XgramKeyboard.composerKey(event, getText().length() == 0)) {
         case com.fahadali.xgram.layout.XgramKeyboard.COMPOSER_SEND: {
@@ -2628,14 +2631,6 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       }
     }
     return true;
-  }
-
-  @Override
-  public boolean onKeyDown (int keyCode, KeyEvent event) {
-    if (keyCode == KeyEvent.KEYCODE_DEL && deleteBeforeCodeBlock()) {
-      return true;
-    }
-    return super.onKeyDown(keyCode, event);
   }
 
   private InputConnection wrapCodeBlocks (@Nullable InputConnection ic) {

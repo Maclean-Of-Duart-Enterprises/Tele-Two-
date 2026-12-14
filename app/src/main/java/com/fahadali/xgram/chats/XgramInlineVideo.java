@@ -726,7 +726,7 @@ public final class XgramInlineVideo {
       chromeDelayMs = XgramAutoHide.delayMs(accessibility);
       chromeTouchMs = SystemClock.uptimeMillis();
 
-      ExoPlayer player = U.newExoPlayer(context, Config.PREFER_RENDER_EXTENSIONS);
+      ExoPlayer player = U.newExoPlayer(context, U.getExtensionMode(Config.PREFER_AUDIO_EXTENSIONS), U.getExtensionMode(Config.PREFER_VIDEO_EXTENSIONS), androidx.media3.exoplayer.mediacodec.MediaCodecSelector.DEFAULT); // the phone's decoders first, as Telegram X
       this.player = player;
       player.addListener(this);
       player.setVideoTextureView(layer.textureView);
