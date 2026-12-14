@@ -1151,4 +1151,17 @@
   <string name="XgramMiniAppBiometryOff">This mini app can\'t ask for your fingerprint.</string>
   <string name="XgramMiniAppBiometryTurnOn">Allow fingerprint</string>
   <string name="XgramMiniAppBiometryTurnOff">Stop allowing fingerprint</string>
+  <string name="XgramProxySub">Subscription link</string>
+  <string name="XgramProxySubHint">https://…</string>
+  <string name="XgramProxySubImport">Import</string>
+  <string name="XgramProxySubInfo">Subscription links add every proxy in a list at once. Update fetches them again and adds new proxies.</string>
+  <string name="XgramProxySubAdd">Add a subscription link</string>
+  <string name="XgramProxySubUpdate">Update subscriptions</string>
+  <string name="XgramProxySubRemove">Remove %1$s</string>
+  <string name="XgramProxySubRemoved">Subscription removed. Its proxies stay in the list.</string>
+  <string name="XgramProxySubLoading">Loading proxies…</string>
+  <string name="XgramProxySubBadLink">Enter a link that starts with https://</string>
+  <string name="XgramProxySubFailed">Couldn\'t load %1$s</string>
+  <string name="XgramProxySubNone">No proxies found in %1$s</string>
+  <string name="XgramProxySubDone">%1$d new proxies added, %2$d already in the list (%3$s)</string>
 </resources>

@@ -380,4 +380,7 @@
   <item type="id" name="btn_xgramSendRound" />
   <item type="id" name="btn_xgramNewStickerPack" />
   <item type="id" name="btn_xgramRevenue" />
+  <item type="id" name="btn_xgramProxySub" />
+  <item type="id" name="btn_xgramProxySubAdd" />
+  <item type="id" name="btn_xgramProxySubUpdate" />
 </resources>

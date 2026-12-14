@@ -5214,9 +5214,14 @@ public class TdlibUi extends Handler {
       ids.append(R.id.btn_proxyQr);
       strings.append(R.string.ScanQR);
     }
+    // XGram: subscription links (many proxies from one web address)
+    ids.append(R.id.btn_xgramProxySub);
+    strings.append(R.string.XgramProxySub);
 
     OptionDelegate callback = (itemView, id) -> {
-      if (id == R.id.btn_proxySocks5) {
+      if (id == R.id.btn_xgramProxySub) {
+        com.fahadali.xgram.XgramProxySubscriptions.open(c, context.tdlib());
+      } else if (id == R.id.btn_proxySocks5) {
         EditProxyController e = new EditProxyController(context.context(), context.tdlib());
         e.setArguments(new EditProxyController.Args(EditProxyController.MODE_SOCKS5));
         c.navigateTo(e);
