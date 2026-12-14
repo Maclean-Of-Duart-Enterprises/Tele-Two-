@@ -646,7 +646,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
     menu.addView(menuRow(ctx, R.id.btn_xgramFeedHide, R.drawable.baseline_block_24, R.string.XgramFeedHideChannel, danger, act[0]));
     menu.setClickable(true);
-    android.widget.LinearLayout.LayoutParams menuParams = new android.widget.LinearLayout.LayoutParams(Math.min(Screen.dp(320f), getResources().getDisplayMetrics().widthPixels - side * 2), ViewGroup.LayoutParams.WRAP_CONTENT);
+    android.widget.LinearLayout.LayoutParams menuParams = new android.widget.LinearLayout.LayoutParams(Math.min(Screen.dp(320f), ctx.getResources().getDisplayMetrics().widthPixels - side * 2), ViewGroup.LayoutParams.WRAP_CONTENT);
     menuParams.topMargin = Screen.dp(12f);
     menuParams.gravity = android.view.Gravity.END;
     column.addView(menu, menuParams);
