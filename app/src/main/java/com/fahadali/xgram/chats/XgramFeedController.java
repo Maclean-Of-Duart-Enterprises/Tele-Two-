@@ -975,6 +975,12 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
   }
 
+  /** The side menu opens over the Feed as over the chat list (the drawer only opens for a screen that uses it). */
+  @Override
+  protected boolean useDrawer () {
+    return true;
+  }
+
   /** The ☰ button (and a swipe right on For you): the side menu, as from the chat list. */
   private void openSideMenu () {
     org.thunderdog.challegram.navigation.DrawerController drawer = context.getDrawer();
