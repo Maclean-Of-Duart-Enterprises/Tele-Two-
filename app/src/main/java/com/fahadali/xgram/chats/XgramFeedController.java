@@ -932,6 +932,22 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   }
 
   @Override
+  protected void onEnterSearchMode () {
+    super.onEnterSearchMode();
+    adapter.notifyItemChanged(0); // the in-list search pill leaves while the app bar is the search field
+    updateSavePill();
+    updateNewPostsPill();
+  }
+
+  @Override
+  protected void onAfterLeaveSearchMode () {
+    super.onAfterLeaveSearchMode();
+    adapter.notifyItemChanged(0); // the search pill comes back once the flag is off
+    updateSavePill();
+    updateNewPostsPill();
+  }
+
+  @Override
   protected void onLeaveSearchMode () {
     super.onLeaveSearchMode();
     if (pendingSearch != null) {
@@ -1211,11 +1227,15 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
     @Override
     protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
-      setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), Screen.dp(64f));
+      // While searching the app bar is the search field: this pill steps out of the list (no second search bar)
+      setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), inSearchMode() ? 0 : Screen.dp(64f));
     }
 
     @Override
     protected void onDraw (Canvas c) {
+      if (inSearchMode()) {
+        return;
+      }
       final int side = Screen.dp(16f);
       rect.set(side, Screen.dp(6f), getWidth() - side, getHeight() - Screen.dp(10f));
       final float radius = rect.height() / 2f;
