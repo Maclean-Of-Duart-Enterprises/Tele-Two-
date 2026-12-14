@@ -951,11 +951,25 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     animator.setChangeDuration(getSearchTransformDuration());
     list.setItemAnimator(animator);
     adapter.notifyItemChanged(0);
+    // The list keeps its first post where it was by itself (a gap under the bar): at the top, it follows the pill
+    RecyclerView.LayoutManager manager = list.getLayoutManager();
+    if (manager instanceof LinearLayoutManager && ((LinearLayoutManager) manager).findFirstVisibleItemPosition() <= 1) {
+      ((LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
+    }
     list.postDelayed(() -> {
       if (!isDestroyed() && list.getItemAnimator() == animator && !animator.isRunning()) {
         list.setItemAnimator(null);
       }
     }, getSearchTransformDuration() + 300L);
+  }
+
+  /** The bar's tabs fade out in the first half of the search animation (in in the second half closing), so they and the search field never show on top of each other. */
+  @Override
+  protected void applySearchTransformFactor (float factor, boolean isOpening) {
+    super.applySearchTransformFactor(factor, isOpening);
+    if (header != null) {
+      header.setAlpha(1f - Math.min(1f, factor * 2f));
+    }
   }
 
   @Override
