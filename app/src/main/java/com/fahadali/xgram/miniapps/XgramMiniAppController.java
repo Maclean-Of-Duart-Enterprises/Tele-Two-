@@ -273,6 +273,13 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
     if (getArgumentsStrict().launchId != 0) {
       tdlib.send(new TdApi.CloseWebApp(getArgumentsStrict().launchId), tdlib.typedOkHandler());
     }
+    stopSensor("accelerometer", false);
+    stopSensor("gyroscope", false);
+    stopSensor("device_orientation", false);
+    if (biometrySignal != null) {
+      biometrySignal.cancel();
+      biometrySignal = null;
+    }
     if (webView != null) {
       webView.destroy();
     }
@@ -444,7 +451,19 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
         sendEvent("home_screen_checked", new JSONObject().put("status", "unsupported"));
         break;
       case "web_app_biometry_get_info":
-        sendEvent("biometry_info_received", new JSONObject().put("available", false));
+        sendBiometryInfo();
+        break;
+      case "web_app_biometry_request_access":
+        requestBiometryAccess(data.optString("reason"));
+        break;
+      case "web_app_biometry_request_auth":
+        requestBiometryAuth(data.optString("reason"));
+        break;
+      case "web_app_biometry_update_token":
+        updateBiometryToken(data);
+        break;
+      case "web_app_biometry_open_settings":
+        openBiometrySettings();
         break;
       case "web_app_check_location": {
         // XGram: location for mini apps (maps, delivery, check-ins): asked once per bot, with Android's permission
@@ -462,11 +481,14 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
         break;
       case "web_app_start_accelerometer":
       case "web_app_start_gyroscope":
-      case "web_app_start_device_orientation": {
-        String name = type.substring("web_app_start_".length());
-        sendEvent(name + "_failed", new JSONObject().put("error", "UNSUPPORTED"));
+      case "web_app_start_device_orientation":
+        startSensor(type.substring("web_app_start_".length()), data);
         break;
-      }
+      case "web_app_stop_accelerometer":
+      case "web_app_stop_gyroscope":
+      case "web_app_stop_device_orientation":
+        stopSensor(type.substring("web_app_stop_".length()), true);
+        break;
       case "web_app_device_storage_save_key":
       case "web_app_device_storage_get_key":
       case "web_app_device_storage_clear":
@@ -643,6 +665,237 @@ public class XgramMiniAppController extends ViewController<XgramMiniAppControlle
   }
 
   // Location
+
+  // XGram: fingerprint unlock for mini apps (Telegram's BiometricManager): the app asks once for access,
+  // then can keep a token that only comes back after the fingerprint prompt succeeds
+
+  private androidx.core.os.CancellationSignal biometrySignal;
+
+  private android.content.SharedPreferences biometryPrefs () {
+    return context().getSharedPreferences("xgram_miniapp_biometry_" + tdlib.id() + "_" + getArgumentsStrict().botUserId, Context.MODE_PRIVATE);
+  }
+
+  private static boolean biometryAvailable () {
+    return org.thunderdog.challegram.core.BiometricAuthentication.isAvailable();
+  }
+
+  private String biometryDeviceId () {
+    android.content.SharedPreferences prefs = context().getSharedPreferences("xgram_miniapp_biometry_device", Context.MODE_PRIVATE);
+    String id = prefs.getString("id", null);
+    if (id == null) {
+      id = java.util.UUID.randomUUID().toString().replace("-", "");
+      prefs.edit().putString("id", id).apply();
+    }
+    return id;
+  }
+
+  private void sendBiometryInfo () {
+    try {
+      android.content.SharedPreferences prefs = biometryPrefs();
+      JSONObject info = new JSONObject().put("available", biometryAvailable());
+      if (biometryAvailable()) {
+        info.put("type", Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ? "unknown" : "finger")
+          .put("access_requested", prefs.contains("granted"))
+          .put("access_granted", prefs.getBoolean("granted", false))
+          .put("token_saved", !TextUtils.isEmpty(prefs.getString("token", null)))
+          .put("device_id", biometryDeviceId());
+      }
+      sendEvent("biometry_info_received", info);
+    } catch (Throwable ignored) { }
+  }
+
+  private void requestBiometryAccess (String reason) {
+    android.content.SharedPreferences prefs = biometryPrefs();
+    if (!biometryAvailable() || prefs.contains("granted")) {
+      sendBiometryInfo();
+      return;
+    }
+    String bot = tdlib.cache().userDisplayName(getArgumentsStrict().botUserId, false, false);
+    String text = Lang.getString(R.string.XgramMiniAppBiometryAsk, bot);
+    if (!TextUtils.isEmpty(reason)) {
+      text = text + "\n\n" + reason;
+    }
+    showOptions(text, new int[] {R.id.btn_done, R.id.btn_cancel},
+      new String[] {Lang.getString(R.string.XgramMiniAppLocationAllow), Lang.getString(R.string.XgramMiniAppLocationDeny)}, null,
+      new int[] {R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24}, (itemView, id) -> {
+        biometryPrefs().edit().putBoolean("granted", id == R.id.btn_done).apply();
+        sendBiometryInfo();
+        return true;
+      });
+  }
+
+  private interface BiometryResult {
+    void onResult (boolean authorized);
+  }
+
+  private void withFingerprint (String reason, BiometryResult result) {
+    if (!biometryAvailable() || !biometryPrefs().getBoolean("granted", false)) {
+      result.onResult(false);
+      return;
+    }
+    if (biometrySignal != null) {
+      biometrySignal.cancel();
+    }
+    String bot = tdlib.cache().userDisplayName(getArgumentsStrict().botUserId, false, false);
+    String title = !TextUtils.isEmpty(reason) ? reason : Lang.getString(R.string.XgramMiniAppBiometryTitle, bot);
+    boolean[] done = new boolean[1];
+    biometrySignal = org.thunderdog.challegram.core.BiometricAuthentication.authenticate(context(), title,
+      Lang.getString(R.string.Cancel), false, new org.thunderdog.challegram.core.BiometricAuthentication.Callback() {
+        @Override
+        public void onAuthenticated (androidx.biometric.BiometricPrompt.AuthenticationResult authResult, boolean strong) {
+          if (!done[0]) {
+            done[0] = true;
+            biometrySignal = null;
+            if (!isDestroyed()) {
+              result.onResult(true);
+            }
+          }
+        }
+
+        @Override
+        public void onAuthenticationError (CharSequence message, boolean isFatal) {
+          if (isFatal && !done[0]) {
+            done[0] = true;
+            biometrySignal = null;
+            if (!isDestroyed()) {
+              result.onResult(false);
+            }
+          }
+        }
+      });
+  }
+
+  private void requestBiometryAuth (String reason) {
+    withFingerprint(reason, authorized -> {
+      try {
+        JSONObject event = new JSONObject().put("status", authorized ? "authorized" : "failed");
+        if (authorized) {
+          event.put("token", biometryPrefs().getString("token", ""));
+        }
+        sendEvent("biometry_auth_requested", event);
+      } catch (Throwable ignored) { }
+    });
+  }
+
+  private void updateBiometryToken (JSONObject data) {
+    String token = data.optString("token", "");
+    BiometryResult save = authorized -> {
+      try {
+        if (!authorized) {
+          sendEvent("biometry_token_updated", new JSONObject().put("status", "failed"));
+          return;
+        }
+        if (TextUtils.isEmpty(token)) {
+          biometryPrefs().edit().remove("token").apply();
+        } else {
+          biometryPrefs().edit().putString("token", token).apply();
+        }
+        sendEvent("biometry_token_updated", new JSONObject().put("status", TextUtils.isEmpty(token) ? "removed" : "updated"));
+      } catch (Throwable ignored) { }
+    };
+    if (TextUtils.isEmpty(token)) {
+      // Removing the token needs no fingerprint, the same as Telegram
+      save.onResult(biometryPrefs().getBoolean("granted", false));
+    } else {
+      withFingerprint(data.optString("reason"), save);
+    }
+  }
+
+  private void openBiometrySettings () {
+    boolean granted = biometryPrefs().getBoolean("granted", false);
+    showOptions(Lang.getString(granted ? R.string.XgramMiniAppBiometryOn : R.string.XgramMiniAppBiometryOff),
+      new int[] {R.id.btn_done, R.id.btn_cancel},
+      new String[] {Lang.getString(granted ? R.string.XgramMiniAppBiometryTurnOff : R.string.XgramMiniAppBiometryTurnOn), Lang.getString(R.string.Cancel)},
+      new int[] {granted ? OptionColor.RED : OptionColor.NORMAL, OptionColor.NORMAL},
+      new int[] {R.drawable.baseline_fingerprint_24, R.drawable.baseline_cancel_24}, (itemView, id) -> {
+        if (id == R.id.btn_done) {
+          android.content.SharedPreferences.Editor editor = biometryPrefs().edit().putBoolean("granted", !granted);
+          if (granted) {
+            editor.remove("token");
+          }
+          editor.apply();
+          sendBiometryInfo();
+        }
+        return true;
+      });
+  }
+
+  // XGram: motion sensors for mini apps (tilt and shake games, compasses)
+
+  private final java.util.Map<String, android.hardware.SensorEventListener> sensorListeners = new java.util.HashMap<>();
+
+  private void startSensor (String name, JSONObject data) {
+    try {
+      android.hardware.SensorManager manager = (android.hardware.SensorManager) context().getSystemService(Context.SENSOR_SERVICE);
+      int sensorType;
+      switch (name) {
+        case "accelerometer": sensorType = android.hardware.Sensor.TYPE_ACCELEROMETER; break;
+        case "gyroscope": sensorType = android.hardware.Sensor.TYPE_GYROSCOPE; break;
+        default: sensorType = android.hardware.Sensor.TYPE_ROTATION_VECTOR; break;
+      }
+      android.hardware.Sensor sensor = manager != null ? manager.getDefaultSensor(sensorType) : null;
+      if (sensor == null) {
+        sendEvent(name + "_failed", new JSONObject().put("error", "UNSUPPORTED"));
+        return;
+      }
+      stopSensor(name, false);
+      long rate = Math.max(20, Math.min(1000, data.optLong("refresh_rate", 1000)));
+      boolean absolute = data.optBoolean("need_absolute", false);
+      long[] last = new long[1];
+      float[] rotation = new float[9];
+      float[] angles = new float[3];
+      android.hardware.SensorEventListener listener = new android.hardware.SensorEventListener() {
+        @Override
+        public void onSensorChanged (android.hardware.SensorEvent event) {
+          long now = android.os.SystemClock.uptimeMillis();
+          if (now - last[0] < rate) {
+            return;
+          }
+          last[0] = now;
+          try {
+            JSONObject values;
+            if (sensorType == android.hardware.Sensor.TYPE_ROTATION_VECTOR) {
+              android.hardware.SensorManager.getRotationMatrixFromVector(rotation, event.values);
+              android.hardware.SensorManager.getOrientation(rotation, angles);
+              values = new JSONObject().put("absolute", absolute)
+                .put("alpha", -angles[0])
+                .put("beta", -angles[1])
+                .put("gamma", angles[2]);
+            } else if (sensorType == android.hardware.Sensor.TYPE_ACCELEROMETER) {
+              // Telegram reports acceleration with the browser's sign
+              values = new JSONObject().put("x", -event.values[0]).put("y", -event.values[1]).put("z", -event.values[2]);
+            } else {
+              values = new JSONObject().put("x", event.values[0]).put("y", event.values[1]).put("z", event.values[2]);
+            }
+            sendEvent(name + "_changed", values);
+          } catch (Throwable ignored) { }
+        }
+
+        @Override
+        public void onAccuracyChanged (android.hardware.Sensor sensor, int accuracy) { }
+      };
+      manager.registerListener(listener, sensor, (int) Math.min(rate * 1000L, 200000L));
+      sensorListeners.put(name, listener);
+      sendEvent(name + "_started", new JSONObject());
+    } catch (Throwable ignored) { }
+  }
+
+  private void stopSensor (String name, boolean notify) {
+    android.hardware.SensorEventListener listener = sensorListeners.remove(name);
+    if (listener != null) {
+      try {
+        android.hardware.SensorManager manager = (android.hardware.SensorManager) context().getSystemService(Context.SENSOR_SERVICE);
+        if (manager != null) {
+          manager.unregisterListener(listener);
+        }
+      } catch (Throwable ignored) { }
+    }
+    if (notify) {
+      try {
+        sendEvent(name + "_stopped", new JSONObject());
+      } catch (Throwable ignored) { }
+    }
+  }
 
   private android.content.SharedPreferences locationPrefs () {
     return context().getSharedPreferences("xgram_miniapp_location_" + tdlib.id(), android.content.Context.MODE_PRIVATE);

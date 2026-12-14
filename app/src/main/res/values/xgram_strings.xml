@@ -1124,4 +1124,10 @@
   <string name="XgramMiniAppLocationAsk">Allow %1$s to see your location?</string>
   <string name="XgramMiniAppLocationAllow">Allow</string>
   <string name="XgramMiniAppLocationDeny">Don\'t allow</string>
+  <string name="XgramMiniAppBiometryAsk">Allow %1$s to use your fingerprint? It can then ask you to unlock with it.</string>
+  <string name="XgramMiniAppBiometryTitle">Unlock %1$s</string>
+  <string name="XgramMiniAppBiometryOn">This mini app can ask for your fingerprint.</string>
+  <string name="XgramMiniAppBiometryOff">This mini app can\'t ask for your fingerprint.</string>
+  <string name="XgramMiniAppBiometryTurnOn">Allow fingerprint</string>
+  <string name="XgramMiniAppBiometryTurnOff">Stop allowing fingerprint</string>
 </resources>
