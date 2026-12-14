@@ -15,7 +15,13 @@
 # baseline profiles, Gradle/Kotlin/KSP/plugin bumps, native library updates (WebRTC M159, FFmpeg, opus, libsrtp, tlottie
 # profiles, Opus DRED 29e30383 + 906cd3a9), AndroidX Biometric 1.4.0 (46ae2e95) and the fixes built on it (c407bc36,
 # e3a24bd6, 205eaaaf). 42b18d5b, 56688fdd (kept XGram's chat list retries), d49d042d adapted.
-telegram-x 65d87dec04e77f9fe7307e9e7c3bb37c5cbb9364
+# 2026-12-14 sync (to ee82d33b, TDLib unchanged at 64f80719): all fixes and features taken (video decoders, web proxies,
+# local network proxies, code blocks with a language, passkey login, account fixes). Left out: ee82d33b (version bump),
+# native build tuning 62ba26aa, 3762a236 (opus), 62631fe1, a3af3845, a324f89f (compressed grammars), d5e0b4ba (OSS
+# scanner). Adapted: 701d3be9, 1fc33846, 9640d137 (XGram's M3E sheets), 017dbc22, b60642d8, 2ba6ac18 (no supportsSdk),
+# d30dedf7 (XGram's code block item kept beside Code), 7a50133c (XGram's Save to Music), 92621667 + a2413c4c (passkey
+# link in XGram's login header), 6816b543 (no test hooks).
+telegram-x ee82d33b8370cbe4a4fe8d34632c83e8ae668e47
 tdlib 64f8071961e156e74f9b200f2ed05a99a38534a1
 # Other clients to take ideas from: their newest release already reviewed. The weekly check lists releases after these.
 # AyuGram's Android app is closed source; its Desktop app carries the same features.
