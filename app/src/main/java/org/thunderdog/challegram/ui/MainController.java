@@ -246,6 +246,18 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
           toolbar.endTabDrag(dx, velocityX, cancel); // as it began (the toolbar may already show the next tab's screen)
         }
       }
+
+      // Back past the first folder: the tab before Chats (Feed, when it comes first), as official Telegram
+      @Override
+      public boolean xgramCanSwipePastStart () {
+        return xgramHasTabBefore();
+      }
+
+      @Override
+      public boolean xgramBeginPastStart () {
+        com.fahadali.xgram.layout.XgramNavToolbar toolbar = xgramToolbar();
+        return toolbar != null && toolbar.beginTabDrag(-1);
+      }
     });
     com.fahadali.xgram.activity.XgramActivityBadge.instance().addListener(xgramActivityBadgeListener); // XGram: the bell's dot
     com.fahadali.xgram.chats.XgramFolderIcons.addListener(xgramFolderIconListener); // XGram: folder icons known later
@@ -2704,8 +2716,17 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     return !xgramNoMenuButton();
   }
 
+  /** XGram M3E: the floating navigation toolbar has a tab before Chats: a swipe back past the first folder goes there. */
+  private boolean xgramHasTabBefore () {
+    com.fahadali.xgram.layout.XgramNavToolbar toolbar = xgramToolbar();
+    return toolbar != null && !inSearchMode() && !inSelectMode() && toolbar.hasSwipeTarget(-1);
+  }
+
   @Override
   public boolean canSlideBackFrom (NavigationController navigationController, float x, float y) {
+    if (xgramHasTabBefore() && navigationController != null && navigationController.getStackSize() <= 1) {
+      return false; // XGram M3E: the swipe goes to the tab before Chats; the menu button opens the side menu
+    }
     if (xgramNoMenuButton() && navigationController != null && navigationController.getStackSize() <= 1) {
       return false; // XGram M3E: nothing to slide in from the chat list while the rail shows or the side menu is hidden
     }

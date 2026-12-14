@@ -571,7 +571,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
    * Long press: the post lifts onto a blurred, dimmed screen, with a menu under it: Interesting / Not interested side by
    * side (recommended posts), then Share, Open channel, Show only in feed or Join, and Hide channel.
    */
-  private void onPostLongPress (Item item) {
+  private void onPostLongPress (Item item, @Nullable View source) {
     final TdApi.Message message = item.message;
     final boolean recommended = item.recommendation != null;
     final boolean joined = tdlib.chatStatus(message.chatId) != null && TD.isMember(tdlib.chatStatus(message.chatId), false);
@@ -582,8 +582,23 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
     final android.app.Dialog dialog = new android.app.Dialog(ctx, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
     final android.widget.FrameLayout root = new android.widget.FrameLayout(ctx);
-    root.setBackgroundColor(0x99000000);
-    root.setOnClickListener(v -> dialog.dismiss());
+    final android.graphics.drawable.ColorDrawable dim = new android.graphics.drawable.ColorDrawable(0x99000000);
+    dim.setAlpha(0);
+    root.setBackground(dim);
+    // Closing: the post settles back and the dim fades, then the window goes
+    final boolean[] closing = new boolean[1];
+    final Runnable closeAnimated = () -> {
+      if (closing[0]) {
+        return;
+      }
+      closing[0] = true;
+      android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(dim.getAlpha(), 0);
+      fade.setDuration(160L);
+      fade.addUpdateListener(a -> dim.setAlpha((int) a.getAnimatedValue()));
+      fade.start();
+      root.animate().alpha(0f).setDuration(160L).withEndAction(dialog::dismiss).start();
+    };
+    root.setOnClickListener(v -> closeAnimated.run());
 
     final int surface = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER) : Theme.getColor(ColorId.filling);
     final int menuSurface = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER_HIGH) : Theme.getColor(ColorId.filling);
@@ -654,11 +669,50 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     android.widget.ScrollView scroll = new android.widget.ScrollView(ctx);
     scroll.setFillViewport(true);
     scroll.addView(column, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-    column.setOnClickListener(v -> dialog.dismiss());
+    column.setOnClickListener(v -> closeAnimated.run());
     root.addView(scroll, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 
     dialog.setContentView(root);
-    dialog.setOnShowListener(d -> preview.attach());
+    dialog.setOnShowListener(d -> {
+      preview.attach();
+      // Opening, as the chat list's preview: the post lifts from where it was in the list into the card, the dim comes
+      // up behind it, and the menu grows from its corner a moment later
+      card.setAlpha(0f);
+      menu.setAlpha(0f);
+      root.post(() -> {
+        int[] to = new int[2];
+        card.getLocationOnScreen(to);
+        float scale = 1f;
+        float dx = 0f, dy = Screen.dp(24f);
+        if (source != null && source.isAttachedToWindow() && card.getWidth() > 0) {
+          int[] from = new int[2];
+          source.getLocationOnScreen(from);
+          scale = Math.max(.85f, Math.min(1f, (float) source.getWidth() / card.getWidth()));
+          dx = from[0] - to[0];
+          dy = from[1] - to[1];
+        }
+        card.setPivotX(0f);
+        card.setPivotY(0f);
+        card.setTranslationX(dx);
+        card.setTranslationY(dy);
+        card.setScaleX(scale);
+        card.setScaleY(scale);
+        card.setAlpha(1f);
+        card.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
+          .setDuration(340L).setInterpolator(new android.view.animation.OvershootInterpolator(.9f)).start();
+        android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(0, 255);
+        fade.setDuration(220L);
+        fade.addUpdateListener(a -> dim.setAlpha((int) a.getAnimatedValue()));
+        fade.start();
+        menu.setPivotX(Lang.rtl() ? 0f : menu.getWidth());
+        menu.setPivotY(0f);
+        menu.setScaleX(.8f);
+        menu.setScaleY(.8f);
+        menu.setTranslationY(-Screen.dp(8f));
+        menu.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(110L)
+          .setDuration(260L).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+      });
+    });
     dialog.setOnDismissListener(d -> preview.destroy());
     android.view.Window window = dialog.getWindow();
     if (window != null) {
@@ -843,34 +897,43 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     return m3e() && icon == res && line != 0 ? line : icon;
   }
 
-  private final class HeaderView extends android.widget.FrameLayout {
-    private final android.widget.ImageView interests, size;
+  /**
+   * The Feed's app bar row, laid out as the chat list's: the side menu button, For you | Following (the selected one
+   * on a filled pill, as the chat list's selected folder), then Interests and compact/full as plain icons, as its bell
+   * and search.
+   */
+  private final class HeaderView extends android.widget.LinearLayout {
+    private final android.widget.ImageView menu, interests, size;
     private final android.widget.LinearLayout segments;
     private final android.widget.TextView forYou, following;
 
     HeaderView (Context context) {
       super(context);
-      int side = Screen.dp(8f);
+      setOrientation(HORIZONTAL);
+      setGravity(android.view.Gravity.CENTER_VERTICAL);
+      int side = Screen.dp(4f);
       setPadding(side, 0, side, 0);
-      interests = circle(context, android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL, R.string.XgramFeedInterests, v -> openInterests());
-      size = circle(context, android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL, R.string.XgramFeedExpand, v -> setCompact(!compact));
+      menu = icon(context, R.string.XgramSideMenu, v -> openSideMenu());
       segments = new android.widget.LinearLayout(context);
       segments.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-      int inset = Screen.dp(4f);
-      segments.setPadding(inset, inset, inset, inset);
       forYou = segment(context, R.string.XgramFeedForYou, v -> switchMode(MODE_FOR_YOU, null)); // again: fresh recommendations
       following = segment(context, R.string.XgramFeedFollowing, v -> { if (mode != MODE_FOLLOWING) switchMode(MODE_FOLLOWING, null); });
-      addView(segments, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(48f), android.view.Gravity.CENTER));
+      android.widget.LinearLayout.LayoutParams segmentsParams = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(40f));
+      segmentsParams.setMarginStart(Screen.dp(8f));
+      addView(segments, segmentsParams);
+      addView(new View(context), new android.widget.LinearLayout.LayoutParams(0, 1, 1f));
+      interests = icon(context, R.string.XgramFeedInterests, v -> openInterests());
+      size = icon(context, R.string.XgramFeedExpand, v -> setCompact(!compact));
       update();
     }
 
-    private android.widget.ImageView circle (Context context, int gravity, int description, View.OnClickListener listener) {
+    private android.widget.ImageView icon (Context context, int description, View.OnClickListener listener) {
       android.widget.ImageView view = new android.widget.ImageView(context);
       view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
       view.setContentDescription(Lang.getString(description));
       view.setOnClickListener(listener);
       org.thunderdog.challegram.tool.Views.setClickable(view);
-      addView(view, new android.widget.FrameLayout.LayoutParams(Screen.dp(48f), Screen.dp(48f), gravity));
+      addView(view, new android.widget.LinearLayout.LayoutParams(Screen.dp(48f), Screen.dp(48f)));
       return view;
     }
 
@@ -881,7 +944,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       view.setTypeface(Fonts.getRobotoMedium());
       view.setGravity(android.view.Gravity.CENTER);
       view.setSingleLine(true);
-      int h = Screen.dp(18f);
+      int h = Screen.dp(16f);
       view.setPadding(h, 0, h, 0);
       view.setOnClickListener(listener);
       org.thunderdog.challegram.tool.Views.setClickable(view);
@@ -891,27 +954,32 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
     void update () {
       final boolean m3e = m3e();
-      final int fill = controlFill(), text = controlText();
-      final int iconColor = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE) : Theme.getColor(ColorId.icon);
+      final int iconColor = getHeaderIconColor();
+      menu.setImageResource(R.drawable.xgram_menu_24);
       interests.setImageResource(lineIcon(R.drawable.baseline_tune_24, R.drawable.xgl_tune));
       size.setImageResource(compact ? R.drawable.xgram_feed_expand : R.drawable.xgram_feed_compact);
       size.setContentDescription(Lang.getString(compact ? R.string.XgramFeedExpand : R.string.XgramFeedCompact));
-      for (android.widget.ImageView view : new android.widget.ImageView[] {interests, size}) {
+      for (android.widget.ImageView view : new android.widget.ImageView[] {menu, interests, size}) {
         view.setColorFilter(iconColor);
-        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
-        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        circle.setColor(fill);
-        view.setBackground(ripple(iconColor, circle, true));
+        view.setBackground(ripple(iconColor, null, true));
       }
-      segments.setBackground(pill(fill, 24f));
-      final int selectedFill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : Theme.getColor(ColorId.fillingPressed);
-      final int selectedText = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER) : Theme.getColor(ColorId.text);
+      final int selectedFill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.headerText), 0x26);
+      final int selectedText = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER) : getHeaderTextColor();
+      final int text = androidx.core.graphics.ColorUtils.setAlphaComponent(getHeaderTextColor(), 0xb3);
       android.widget.TextView[] views = {forYou, following};
       boolean[] selected = {mode == MODE_FOR_YOU, mode == MODE_FOLLOWING};
       for (int i = 0; i < views.length; i++) {
         views[i].setTextColor(selected[i] ? selectedText : text);
         views[i].setBackground(ripple(selectedText, selected[i] ? pill(selectedFill, 20f) : null, false));
       }
+    }
+  }
+
+  /** The ☰ button (and a swipe right on For you): the side menu, as from the chat list. */
+  private void openSideMenu () {
+    org.thunderdog.challegram.navigation.DrawerController drawer = context.getDrawer();
+    if (drawer != null && !drawer.isVisible() && drawer.prepare()) {
+      drawer.open(0f);
     }
   }
 
@@ -1327,7 +1395,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         post.setOnLongClickListener(v -> {
           Item item = ((PostView) v).item;
           if (item != null) {
-            onPostLongPress(item);
+            onPostLongPress(item, v);
             return true;
           }
           return false;
@@ -1489,7 +1557,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   @Override
   protected int getRecyclerBackground () {
-    return ColorId.filling; // as the chat list's
+    // As the chat list's: Expressive design's cards on the app bar's layer, the classic list on the filling
+    return m3e() ? ColorId.headerBackground : ColorId.filling;
   }
 
   /**
@@ -1843,7 +1912,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         }
         height = Screen.dp(VERTICAL) * 2 + Math.max(content, Screen.dp(AVATAR));
       }
-      setMeasuredDimension(width, height);
+      setMeasuredDimension(width, height + cardGap());
     }
 
     private int x (int left, int w) {
@@ -1851,14 +1920,34 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       return Lang.rtl() ? getWidth() - left - w : left;
     }
 
+    /** Expressive design: each post is a card of the chat list's (its color and corners), this much apart. */
+    private static int cardGap () {
+      return com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? Screen.dp(8f) : 0;
+    }
+
+    /** Where the post's own area starts (under half the gap between cards). */
+    private static int cardTop () {
+      return cardGap() / 2;
+    }
+
     @Override
     protected void onDraw (Canvas c) {
       final int width = getWidth();
       prepare(width);
-      if (isPressed()) {
+      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+      final int cardTop = cardTop(), cardBottom = getHeight() - (cardGap() - cardTop);
+      if (m3e) {
+        rect.set(0, cardTop, width, cardBottom);
+        float radius = Screen.dp(com.fahadali.xgram.appearance.XgramExpressive.CORNER_XL);
+        c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(Theme.fillingColor()));
+        if (isPressed()) {
+          c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x10)));
+        }
+      } else if (isPressed()) {
         c.drawRect(0, 0, width, getHeight(), Paints.fillingPaint(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x10)));
       }
-      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+      c.save();
+      c.translate(0, cardTop);
       final int side = Screen.dp(SIDE), top = Screen.dp(VERTICAL);
       final int textLeft = textLeft(), textWidth = textWidth(width);
       final int textColor = Theme.getColor(ColorId.text), lightColor = Theme.getColor(ColorId.textLight);
@@ -1918,7 +2007,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
       // Picture
       if (hasStrip()) {
-        stripTop = y + Screen.dp(10f);
+        stripTop = y + Screen.dp(10f); // drawn under the card's offset, see stripTouchTop
         final int h = Screen.dp(STRIP_HEIGHT);
         c.save();
         c.clipRect(0, stripTop, width, stripTop + h);
@@ -1996,11 +2085,13 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         }
       }
 
-      // The line under the post, from where the text starts
-      int lineColor = m3e ? androidx.core.graphics.ColorUtils.setAlphaComponent(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.OUTLINE_VARIANT), 0x99) : Theme.getColor(ColorId.separator);
-      int lineLeft = compact ? side : textLeft;
-      int lx = x(lineLeft, width - lineLeft);
-      c.drawRect(lx, getHeight() - Math.max(1, Screen.dp(.5f)), lx + width - lineLeft, getHeight(), Paints.fillingPaint(lineColor));
+      c.restore();
+      // Classic: the line under the post, from where the text starts (cards need none)
+      if (!m3e) {
+        int lineLeft = compact ? side : textLeft;
+        int lx = x(lineLeft, width - lineLeft);
+        c.drawRect(lx, getHeight() - Math.max(1, Screen.dp(.5f)), lx + width - lineLeft, getHeight(), Paints.fillingPaint(Theme.getColor(ColorId.separator)));
+      }
     }
 
     @Override
@@ -2018,7 +2109,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           downX = lastX = event.getX();
           downY = event.getY();
           dragging = false;
-          inStrip = hasStrip() && downY >= stripTop && downY <= stripTop + Screen.dp(STRIP_HEIGHT);
+          inStrip = hasStrip() && downY >= stripTop + cardTop() && downY <= stripTop + cardTop() + Screen.dp(STRIP_HEIGHT);
           if (inStrip) {
             scroller.forceFinished(true);
             if (velocity != null) {

@@ -92,11 +92,23 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
 
     /** Released ({@code cancel}: taken away), {@code velocityX} in px/s. */
     void xgramEndPastEnd (float dx, float velocityX, boolean cancel);
+
+    /** A drag back past the first page may begin now (a tab before this one). The same drag and end follow. */
+    default boolean xgramCanSwipePastStart () {
+      return false;
+    }
+
+    /** The drag goes back past the first page: true once the previous tab's screen moves with it. */
+    default boolean xgramBeginPastStart () {
+      return false;
+    }
   }
 
   private @Nullable XgramPastEndListener xgramPastEnd;
   /** A press that may go on past the last page; past the slop the toolbar's drag (xgramPastEndActive). */
   private boolean xgramPastEndTracking, xgramPastEndActive;
+  /** A press on the first page that may go back past it, to the tab before (the same drag once active). */
+  private boolean xgramPastStartTracking;
   /** In screen coordinates: the chat list moves with the drag, its own coordinates with it. */
   private float xgramPastEndX, xgramPastEndY;
   private @Nullable VelocityTracker xgramPastEndVelocity;
@@ -161,12 +173,13 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
         xgramChildClaimed = false;
         // One page only (no folders, or folders hidden): the pager has nothing to drag, so the swipe on is ours alone
         xgramPastEndTracking = (pagingEnabled || xgramSinglePage()) && !org.thunderdog.challegram.core.Lang.rtl() && xgramOnLastPage() && listener.xgramCanSwipePastEnd();
+        xgramPastStartTracking = !org.thunderdog.challegram.core.Lang.rtl() && xgramOnFirstPage() && listener.xgramCanSwipePastStart();
         xgramPastEndX = ev.getRawX();
         xgramPastEndY = ev.getRawY();
         if (xgramPastEndVelocity != null) {
           xgramPastEndVelocity.clear();
         }
-        if (xgramPastEndTracking) {
+        if (xgramPastEndTracking || xgramPastStartTracking) {
           if (xgramPastEndVelocity == null) {
             xgramPastEndVelocity = VelocityTracker.obtain();
           }
@@ -175,18 +188,32 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
         return false;
       }
       case MotionEvent.ACTION_MOVE: {
-        if (xgramPastEndTracking || xgramPastEndActive) {
+        if (xgramPastEndTracking || xgramPastStartTracking || xgramPastEndActive) {
           xgramAddPastEndMovement(ev);
         }
         if (xgramPastEndActive) {
           listener.xgramDragPastEnd(ev.getRawX() - xgramPastEndX);
           return true;
         }
+        final float dx = ev.getRawX() - xgramPastEndX, dy = ev.getRawY() - xgramPastEndY;
+        final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
+        if (xgramPastStartTracking) {
+          // Back past the first page: the pager has nothing to drag that way, so a clearly rightward move (twice the
+          // slop) that no child claimed goes to the tab before
+          if (xgramChildClaimed || dx < -slop || (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx))) {
+            xgramPastStartTracking = false;
+          } else if (dx > slop * 2 && Math.abs(dy) <= dx / 2f) {
+            xgramPastStartTracking = false;
+            xgramPastEndTracking = false;
+            if (!xgramOnFirstPage() || !listener.xgramBeginPastStart()) {
+              return false;
+            }
+            return xgramActivatePastDrag(ev);
+          }
+        }
         if (!xgramPastEndTracking) {
           return false;
         }
-        final float dx = ev.getRawX() - xgramPastEndX, dy = ev.getRawY() - xgramPastEndY;
-        final int slop = ViewConfiguration.get(getContext()).getScaledTouchSlop();
         if (Math.abs(dy) > slop && Math.abs(dy) > Math.abs(dx)) {
           xgramPastEndTracking = false; // a list scroll
           return false;
@@ -212,20 +239,10 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
         if (!xgramOnLastPage() || !listener.xgramBeginPastEnd()) {
           return false;
         }
-        xgramPastEndActive = true;
-        xgramPastEndX = ev.getRawX(); // the screens start moving where the slop ends: no jump
-        if (getParent() != null) {
-          // The navigation intercepts every touch while a transition runs: the rest of this gesture stays here
-          getParent().requestDisallowInterceptTouchEvent(true);
-        }
-        // The pager lets go: its own drag (and its edge effect) end here
-        final MotionEvent cancel = MotionEvent.obtain(ev);
-        cancel.setAction(MotionEvent.ACTION_CANCEL);
-        super.dispatchTouchEvent(cancel);
-        cancel.recycle();
-        return true;
+        return xgramActivatePastDrag(ev);
       }
       case MotionEvent.ACTION_POINTER_DOWN: {
+        xgramPastStartTracking = false;
         xgramPastEndTracking = false;
         if (xgramPastEndActive) {
           xgramPastEndActive = false;
@@ -236,6 +253,7 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
       }
       case MotionEvent.ACTION_UP:
       case MotionEvent.ACTION_CANCEL: {
+        xgramPastStartTracking = false;
         xgramPastEndTracking = false;
         if (!xgramPastEndActive) {
           return false;
@@ -253,6 +271,28 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
       }
     }
     return xgramPastEndActive;
+  }
+
+  /** The toolbar's tab drag took this gesture (on past the last page, or back past the first). */
+  private boolean xgramActivatePastDrag (MotionEvent ev) {
+    xgramPastEndActive = true;
+    xgramPastEndX = ev.getRawX(); // the screens start moving where the slop ends: no jump
+    if (getParent() != null) {
+      // The navigation intercepts every touch while a transition runs: the rest of this gesture stays here
+      getParent().requestDisallowInterceptTouchEvent(true);
+    }
+    // The pager lets go: its own drag (and its edge effect) end here
+    final MotionEvent cancel = MotionEvent.obtain(ev);
+    cancel.setAction(MotionEvent.ACTION_CANCEL);
+    super.dispatchTouchEvent(cancel);
+    cancel.recycle();
+    return true;
+  }
+
+  /** On the first page, at rest. */
+  private boolean xgramOnFirstPage () {
+    androidx.viewpager.widget.PagerAdapter adapter = getAdapter();
+    return adapter != null && adapter.getCount() > 0 && getCurrentItem() == 0 && getScrollX() == 0;
   }
 
   private void xgramTrackVelocity (MotionEvent ev) {
