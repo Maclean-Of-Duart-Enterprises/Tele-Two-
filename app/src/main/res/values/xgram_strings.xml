@@ -954,6 +954,10 @@
   <string name="XgramSeekSeconds">%1$d s</string>
   <string name="XgramPhotosHd">Send photos in HD</string>
   <string name="XgramPhotosHdSub">Up to 2560 px instead of 1280: sharper, about three times bigger</string>
+  <string name="XgramStayOnSend">Stay where you are after sending</string>
+  <string name="XgramStayOnSendSub">When you are reading higher up in a chat, sending doesn\'t jump to the bottom. The arrow takes you there.</string>
+  <string name="XgramSpoilerNoBlur">Spoilers without blur</string>
+  <string name="XgramSpoilerNoBlurSub">Photos and videos under a spoiler show dimmed with the sparkles instead of blurred. Tap to reveal them as usual.</string>
   <string name="XgramHdThisOn">This photo goes in HD</string>
   <string name="XgramHdThisOff">This photo goes in standard quality</string>
   <string name="XgramHdAllOn">All selected photos go in HD</string>
@@ -1103,6 +1107,8 @@
   <string name="XgramAttachBotAddWrite">Add %1$s to the attachment menu? It will also be allowed to send you messages.</string>
   <string name="XgramAttachBotAddButton">Add and open</string>
   <string name="XgramPaidMediaItem">Set a price</string>
+  <string name="XgramSendAsRound">Send as round video</string>
+  <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramPaidMediaTitle">Price in Stars</string>
   <string name="XgramPaidMediaHint">1 to %1$d Stars to unlock</string>
   <string name="XgramPaidMediaSend">Send</string>

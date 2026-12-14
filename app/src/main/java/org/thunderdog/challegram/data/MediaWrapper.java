@@ -1049,10 +1049,23 @@ public class MediaWrapper implements FileProgressComponent.SimpleListener, FileP
       } else {
         spoilerReceiver = preview;
       }
-      spoilerReceiver.setPaintAlpha(spoilerFactor);
-      spoilerReceiver.draw(c);
-      spoilerReceiver.restorePaintAlpha();
+      final boolean xgramNoBlur = com.fahadali.xgram.XgramSettings.instance().spoilerNoBlur(); // XGram: dimmed, not blurred
+      if (!xgramNoBlur || receiver == null || receiver.isEmpty()) {
+        spoilerReceiver.setPaintAlpha(spoilerFactor);
+        spoilerReceiver.draw(c);
+        spoilerReceiver.restorePaintAlpha();
+      }
       int radius = getRadius();
+      if (xgramNoBlur) {
+        DrawAlgorithms.drawRoundRect(c,
+          BitwiseUtils.hasFlag(roundings, ROUND_TOP_LEFT) ? radius : 0,
+          BitwiseUtils.hasFlag(roundings, ROUND_TOP_RIGHT) ? radius : 0,
+          BitwiseUtils.hasFlag(roundings, ROUND_BOTTOM_RIGHT) ? radius : 0,
+          BitwiseUtils.hasFlag(roundings, ROUND_BOTTOM_LEFT) ? radius : 0,
+          cellLeft, cellTop, cellRight, cellBottom,
+          Paints.fillingPaint(ColorUtils.alphaColor(spoilerFactor * .45f, 0xff000000))
+        );
+      }
       DrawAlgorithms.drawRoundRect(c,
         BitwiseUtils.hasFlag(roundings, ROUND_TOP_LEFT) ? radius : 0,
         BitwiseUtils.hasFlag(roundings, ROUND_TOP_RIGHT) ? radius : 0,

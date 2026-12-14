@@ -182,6 +182,9 @@ fun MessagesPage() {
       switch(R.id.btn_xgramPhotosHd, s(R.string.XgramPhotosHd), s(R.string.XgramPhotosHdSub), checked = settings.photosHd()) {
         settings.setPhotosHd(it)
       }
+      switch(R.id.btn_xgramStayOnSend, s(R.string.XgramStayOnSend), s(R.string.XgramStayOnSendSub), checked = settings.stayOnSend()) {
+        settings.setStayOnSend(it)
+      }
     }
     group {
       // Enter to send, the only Enter control: Telegram X's Send with Enter is hidden, its old value carried over once
@@ -303,6 +306,9 @@ fun MessagesPage() {
         checked = settings.videoAutoHide()
       ) {
         settings.setVideoAutoHide(it)
+      }
+      switch(R.id.btn_xgramSpoilerNoBlur, s(R.string.XgramSpoilerNoBlur), s(R.string.XgramSpoilerNoBlurSub), checked = settings.spoilerNoBlur()) {
+        settings.setSpoilerNoBlur(it)
       }
     }
     description(R.string.XgramVideoAutoHideInfo)

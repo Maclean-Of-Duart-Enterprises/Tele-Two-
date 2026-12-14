@@ -2531,7 +2531,8 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
         controller.xgramUndoBubblesAfterNewMessage(); // XGram
         return;
       }
-      boolean scrollToBottom = (message.isSending() || (atBottom && (!message.isOld() || message.isChatMember()))) && !message.isSponsoredMessage();
+      boolean xgramStay = message.isSending() && !atBottom && com.fahadali.xgram.XgramSettings.instance().stayOnSend(); // XGram: Stay where you are after sending
+      boolean scrollToBottom = ((message.isSending() && !xgramStay) || (atBottom && (!message.isOld() || message.isChatMember()))) && !message.isSponsoredMessage();
       // message.mergeWith(bottomMessage, true);
       if (scrollToBottom) {
         xgramArmMessageAnimation(message);
@@ -2565,7 +2566,7 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
         adapter.addMessage(message, false, scrollToBottom);
       }
       controller.xgramUndoBubblesAfterNewMessage(); // XGram: Undo send, the faded bubbles stay under the newest message
-    } else if (message.isSending()) {
+    } else if (message.isSending() && !com.fahadali.xgram.XgramSettings.instance().stayOnSend()) {
       loadFromStart();
     }
   }

@@ -632,6 +632,12 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.setData(translateStyleName());
         } else if (id == R.id.btn_xgramPhotosHd) {
           view.getToggler().setRadioEnabled(settings.photosHd(), isUpdate);
+        } else if (id == R.id.btn_xgramSilentVideoGif) {
+          view.getToggler().setRadioEnabled(settings.silentVideosAsGifs(), isUpdate);
+        } else if (id == R.id.btn_xgramStayOnSend) {
+          view.getToggler().setRadioEnabled(settings.stayOnSend(), isUpdate);
+        } else if (id == R.id.btn_xgramSpoilerNoBlur) {
+          view.getToggler().setRadioEnabled(settings.spoilerNoBlur(), isUpdate);
         } else if (id == R.id.btn_xgramTapToRecord) {
           view.getToggler().setRadioEnabled(settings.tapToRecord(), isUpdate);
           setReason(view, XgramSettingDeps.tapToRecordReason());
@@ -1041,7 +1047,11 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       toggle(R.id.btn_xgramTapToRecord, R.string.XgramTapToRecord, R.string.XgramTapToRecordSub)
     );
     items.add(description(R.string.XgramTapToRecordInfo));
-    addRows(items, toggle(R.id.btn_xgramPhotosHd, R.string.XgramPhotosHd, R.string.XgramPhotosHdSub));
+    addRows(items,
+      toggle(R.id.btn_xgramSilentVideoGif, R.string.XgramSilentVideoGif, R.string.XgramSilentVideoGifSub),
+      toggle(R.id.btn_xgramPhotosHd, R.string.XgramPhotosHd, R.string.XgramPhotosHdSub),
+      toggle(R.id.btn_xgramStayOnSend, R.string.XgramStayOnSend, R.string.XgramStayOnSendSub)
+    );
     // The only Enter control: Telegram X's Interface › Send with Enter is hidden (XgramKeyboard.enterToSend)
     addRows(items, link(R.id.btn_xgramEnterToSend, R.string.XgramEnterToSend));
     items.add(description(R.string.XgramEnterToSendInfo));
@@ -1067,7 +1077,10 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     );
     // What the rows do, or that Telegram X's Autoplay GIFs keeps videos from starting by themselves (updated with them).
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, R.id.btn_xgramInlineVideoInfo, 0, XgramSettingDeps.inlineVideoInfo()));
-    addRows(items, toggle(R.id.btn_xgramVideoAutoHide, R.string.XgramVideoAutoHide, R.string.XgramVideoAutoHideSub));
+    addRows(items,
+      toggle(R.id.btn_xgramVideoAutoHide, R.string.XgramVideoAutoHide, R.string.XgramVideoAutoHideSub),
+      toggle(R.id.btn_xgramSpoilerNoBlur, R.string.XgramSpoilerNoBlur, R.string.XgramSpoilerNoBlurSub)
+    );
     items.add(description(R.string.XgramVideoAutoHideInfo));
 
     items.add(header(R.string.XgramHeaderLinks));
@@ -2114,6 +2127,12 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramPhotosHd) {
       settings.setPhotosHd(adapter.toggleView(v));
+    } else if (id == R.id.btn_xgramSilentVideoGif) {
+      settings.setSilentVideosAsGifs(adapter.toggleView(v));
+    } else if (id == R.id.btn_xgramStayOnSend) {
+      settings.setStayOnSend(adapter.toggleView(v));
+    } else if (id == R.id.btn_xgramSpoilerNoBlur) {
+      settings.setSpoilerNoBlur(adapter.toggleView(v));
     } else if (id == R.id.btn_xgramTapToRecord) {
       if (XgramSettingDeps.tapToRecordEnabled()) {
         settings.setTapToRecord(adapter.toggleView(v));

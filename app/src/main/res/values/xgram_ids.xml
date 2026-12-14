@@ -137,6 +137,8 @@
   <item type="id" name="btn_xgramTapToRecord" />
   <item type="id" name="btn_xgramSilentVideoGif" />
   <item type="id" name="btn_xgramPhotosHd" />
+  <item type="id" name="btn_xgramStayOnSend" />
+  <item type="id" name="btn_xgramSpoilerNoBlur" />
   <item type="id" name="btn_xgramTrKey" />
   <item type="id" name="btn_xgramTrModel" />
   <item type="id" name="btn_xgramTrAiUrl" />
@@ -366,6 +368,7 @@
   <item type="id" name="btn_xgramSuggestedApprove" />
   <item type="id" name="btn_xgramSuggestedDecline" />
   <item type="id" name="btn_xgramPaidMedia" />
+  <item type="id" name="btn_xgramSendRound" />
   <item type="id" name="btn_xgramNewStickerPack" />
   <item type="id" name="btn_xgramRevenue" />
 </resources>

@@ -2903,6 +2903,28 @@ public final class XgramSettings {
     pmc().edit().putBoolean(KEY_PHOTOS_HD, hd).apply();
   }
 
+  // XGram: sending keeps the chat where it is when you're reading higher up (the arrow takes you down)
+  public static final String KEY_STAY_ON_SEND = "xgram_stay_on_send";
+
+  public boolean stayOnSend () {
+    return pmc().getBoolean(KEY_STAY_ON_SEND, false);
+  }
+
+  public void setStayOnSend (boolean stay) {
+    pmc().edit().putBoolean(KEY_STAY_ON_SEND, stay).apply();
+  }
+
+  // XGram: media under a spoiler shows dimmed with the sparkles instead of blurred
+  public static final String KEY_SPOILER_NO_BLUR = "xgram_spoiler_no_blur";
+
+  public boolean spoilerNoBlur () {
+    return pmc().getBoolean(KEY_SPOILER_NO_BLUR, false);
+  }
+
+  public void setSpoilerNoBlur (boolean noBlur) {
+    pmc().edit().putBoolean(KEY_SPOILER_NO_BLUR, noBlur).apply();
+  }
+
   public boolean silentVideosAsGifs () {
     return pmc().getBoolean(KEY_SILENT_VIDEO_GIF, false);
   }
