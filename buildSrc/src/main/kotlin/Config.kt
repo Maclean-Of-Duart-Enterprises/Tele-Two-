@@ -198,6 +198,10 @@ data class SdkVariant(
   val isLatest: Boolean =
     flavor == "latest"
 
+  /** Devices of this SDK can install the variant (taken with the passkey login from Telegram X). */
+  fun supportsSdk(sdk: Int): Boolean =
+    (maxSdk ?: Int.MAX_VALUE) >= sdk
+
   val isNop: Boolean =
     flavor == "nop"
   val isMarshmallow: Boolean =
