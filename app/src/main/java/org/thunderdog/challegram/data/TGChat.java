@@ -1248,7 +1248,9 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       avail = avail - Screen.dp(14f);
     }
 
-    if (!tdlib.isSelfChat(chat)) {
+    if (com.fahadali.xgram.XgramSettings.instance().hideListEmojiStatus()) {
+      emojiStatusDrawable = null; // XGram: Chat list › Hide Premium statuses
+    } else if (!tdlib.isSelfChat(chat)) {
       emojiStatusDrawable = EmojiStatusHelper.makeDrawable(null, tdlib, chat != null ? tdlib.chatUser(chat) : null, new TextColorSetOverride(TextColorSets.Regular.NORMAL) {
         @Override
         public long mediaTextComplexColor () {
