@@ -896,109 +896,90 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     navigateTo(com.fahadali.xgram.compose.XgramComposeController.create(context, tdlib, com.fahadali.xgram.compose.XgramPage.FEED_INTERESTS));
   }
 
+  // Search, in place: the pill at the top of the list is the text field itself. A tap opens the keyboard there (no
+  // app bar swap, nothing moves); results come 500 ms after the last change, as Telegram's; × or back clears it and
+  // the feed comes back.
+
   /** The page the search returns to. */
   private int modeBeforeSearch = MODE_FOR_YOU;
   private @Nullable Runnable pendingSearch;
+  /** The field is focused or holds words. */
+  private boolean searchActive;
+  private String searchText = "";
+  private @Nullable SearchRowView searchRow;
 
-  /** The search pill: the app bar turns into Telegram X's search field (as the chat list's); results come as you type. */
   private void openSearch () {
-    if (!inSearchMode()) {
-      modeBeforeSearch = mode == MODE_SEARCH ? modeBeforeSearch : mode;
-      openSearchMode();
+    if (searchRow != null) {
+      searchRow.focus();
     }
   }
 
-  @Override
-  protected void onSearchInputChanged (String input) {
-    super.onSearchInputChanged(input);
+  private void onSearchFocus (boolean focused) {
+    if (focused && !searchActive) {
+      searchActive = true;
+      modeBeforeSearch = mode == MODE_SEARCH ? modeBeforeSearch : mode;
+      updateSavePill();
+      updateNewPostsPill();
+    } else if (!focused && searchActive && searchText.isEmpty()) {
+      closeSearch();
+    }
+  }
+
+  private void onSearchText (String input) {
     final String text = input != null ? input.trim() : "";
+    searchText = input != null ? input : "";
     if (pendingSearch != null) {
       UI.removePendingRunnable(pendingSearch);
       pendingSearch = null;
     }
+    if (searchRow != null) {
+      searchRow.updateClear();
+    }
     if (text.isEmpty()) {
       if (mode == MODE_SEARCH) {
-        switchMode(modeBeforeSearch, null); // cleared: back to the feed (still searching)
+        switchMode(modeBeforeSearch, null); // cleared: back to the feed
       }
       return;
     }
     pendingSearch = () -> {
       pendingSearch = null;
-      if (!isDestroyed() && inSearchMode()) {
+      if (!isDestroyed() && searchActive) {
         switchMode(MODE_SEARCH, text);
       }
     };
-    UI.post(pendingSearch, 500L); // as Telegram's: 500 ms after the last change
+    UI.post(pendingSearch, 500L);
   }
 
-  /**
-   * The search pill leaving (or coming back to) the top of the list: the posts glide up (down) into its place along
-   * with the app bar's own search animation, and the pill fades, instead of the list jumping and leaving a gap.
-   */
-  private void glideSearchRow () {
-    final RecyclerView list = getRecyclerView();
-    if (list == null) {
-      adapter.notifyItemChanged(0);
-      return;
-    }
-    androidx.recyclerview.widget.DefaultItemAnimator animator = new androidx.recyclerview.widget.DefaultItemAnimator() {
-      @Override
-      public boolean canReuseUpdatedViewHolder (@NonNull RecyclerView.ViewHolder viewHolder) {
-        return true; // the pill row itself changes height in place
-      }
-    };
-    animator.setMoveDuration(getSearchTransformDuration());
-    animator.setChangeDuration(getSearchTransformDuration());
-    list.setItemAnimator(animator);
-    adapter.notifyItemChanged(0);
-    // The list keeps its first post where it was by itself (a gap under the bar): at the top, it follows the pill
-    RecyclerView.LayoutManager manager = list.getLayoutManager();
-    if (manager instanceof LinearLayoutManager && ((LinearLayoutManager) manager).findFirstVisibleItemPosition() <= 1) {
-      ((LinearLayoutManager) manager).scrollToPositionWithOffset(0, 0);
-    }
-    list.postDelayed(() -> {
-      if (!isDestroyed() && list.getItemAnimator() == animator && !animator.isRunning()) {
-        list.setItemAnimator(null);
-      }
-    }, getSearchTransformDuration() + 300L);
-  }
-
-  /** The bar's tabs fade out in the first half of the search animation (in in the second half closing), so they and the search field never show on top of each other. */
-  @Override
-  protected void applySearchTransformFactor (float factor, boolean isOpening) {
-    super.applySearchTransformFactor(factor, isOpening);
-    if (header != null) {
-      header.setAlpha(1f - Math.min(1f, factor * 2f));
-    }
-  }
-
-  @Override
-  protected void onEnterSearchMode () {
-    super.onEnterSearchMode();
-    glideSearchRow(); // the in-list search pill leaves while the app bar is the search field
-    updateSavePill();
-    updateNewPostsPill();
-  }
-
-  @Override
-  protected void onAfterLeaveSearchMode () {
-    super.onAfterLeaveSearchMode();
-    glideSearchRow(); // the search pill comes back once the flag is off
-    updateSavePill();
-    updateNewPostsPill();
-  }
-
-  @Override
-  protected void onLeaveSearchMode () {
-    super.onLeaveSearchMode();
+  /** × or back: the words go, the keyboard hides and the feed comes back. */
+  private void closeSearch () {
     if (pendingSearch != null) {
       UI.removePendingRunnable(pendingSearch);
       pendingSearch = null;
     }
+    searchActive = false;
+    searchText = "";
+    if (searchRow != null) {
+      searchRow.reset();
+    }
     if (mode == MODE_SEARCH) {
       switchMode(modeBeforeSearch, null);
     }
+    updateSavePill();
+    updateNewPostsPill();
   }
+
+  @Override
+  public boolean performOnBackPressed (boolean fromTop, boolean commit) {
+    if (searchActive) {
+      if (commit) {
+        closeSearch();
+      }
+      return true;
+    }
+    return super.performOnBackPressed(fromTop, commit);
+  }
+
+
 
   // Top bar (floats over the list): Interests · For you | Following · compact/full posts. Search is the list's first row.
 
@@ -1268,57 +1249,95 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     public void onRequestDisallowInterceptTouchEvent (boolean disallowIntercept) { }
   };
 
-  /** The list's first row: a search field (the query, while searching); a tap asks for words. */
-  private final class SearchRowView extends View {
-    private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
-    private final RectF rect = new RectF();
+  /** The list's first row: the search field itself, a pill with the search icon, the words and a × to clear them. */
+  private final class SearchRowView extends android.widget.FrameLayout {
+    private final android.widget.ImageView icon, clear;
+    private final android.widget.EditText field;
+    private final android.widget.FrameLayout pill;
 
     SearchRowView (Context context) {
       super(context);
-      org.thunderdog.challegram.tool.Views.setClickable(this);
-      setOnClickListener(v -> openSearch());
+      pill = new android.widget.FrameLayout(context);
+      android.widget.FrameLayout.LayoutParams pillParams = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(48f));
+      pillParams.setMargins(Screen.dp(16f), Screen.dp(6f), Screen.dp(16f), Screen.dp(10f));
+      addView(pill, pillParams);
+      icon = new android.widget.ImageView(context);
+      icon.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+      pill.addView(icon, new android.widget.FrameLayout.LayoutParams(Screen.dp(56f), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL));
+      field = new android.widget.EditText(context);
+      field.setBackground(null);
+      field.setSingleLine(true);
+      field.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f);
+      field.setTypeface(Fonts.getRobotoRegular());
+      field.setHint(Lang.getString(R.string.Search));
+      field.setImeOptions(android.view.inputmethod.EditorInfo.IME_ACTION_SEARCH | android.view.inputmethod.EditorInfo.IME_FLAG_NO_EXTRACT_UI);
+      field.setPadding(0, 0, 0, 0);
+      field.setGravity(android.view.Gravity.CENTER_VERTICAL | android.view.Gravity.START);
+      android.widget.FrameLayout.LayoutParams fieldParams = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
+      fieldParams.setMarginStart(Screen.dp(56f));
+      fieldParams.setMarginEnd(Screen.dp(48f));
+      pill.addView(field, fieldParams);
+      clear = new android.widget.ImageView(context);
+      clear.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+      clear.setImageResource(R.drawable.baseline_close_24);
+      clear.setContentDescription(Lang.getString(R.string.Cancel));
+      clear.setOnClickListener(v -> closeSearch());
+      clear.setVisibility(View.GONE);
+      pill.addView(clear, new android.widget.FrameLayout.LayoutParams(Screen.dp(48f), ViewGroup.LayoutParams.MATCH_PARENT, android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL));
+      field.setOnFocusChangeListener((v, hasFocus) -> {
+        onSearchFocus(hasFocus);
+        updateClear();
+      });
+      field.addTextChangedListener(new android.text.TextWatcher() {
+        @Override
+        public void beforeTextChanged (CharSequence s, int start, int count, int after) { }
+
+        @Override
+        public void onTextChanged (CharSequence s, int start, int before, int count) { }
+
+        @Override
+        public void afterTextChanged (android.text.Editable s) {
+          if (!s.toString().equals(searchText)) {
+            onSearchText(s.toString());
+          }
+        }
+      });
+      field.setOnEditorActionListener((v, actionId, event) -> {
+        org.thunderdog.challegram.tool.Keyboard.hide(field); // the results stay; the keyboard steps aside to read them
+        return true;
+      });
+      pill.setOnClickListener(v -> focus());
+      update();
     }
 
-    @Override
-    protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
-      // While searching the app bar is the search field: this pill steps out of the list (no second search bar)
-      setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), inSearchMode() ? 0 : Screen.dp(64f));
+    void focus () {
+      field.requestFocus();
+      org.thunderdog.challegram.tool.Keyboard.show(field);
     }
 
-    @Override
-    protected void onDraw (Canvas c) {
-      if (inSearchMode()) {
-        return;
-      }
-      final int side = Screen.dp(16f);
-      rect.set(side, Screen.dp(6f), getWidth() - side, getHeight() - Screen.dp(10f));
-      final float radius = rect.height() / 2f;
-      c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(controlFill()));
-      if (isPressed()) {
-        c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x14)));
-      }
+    void reset () {
+      field.setText("");
+      field.clearFocus();
+      org.thunderdog.challegram.tool.Keyboard.hide(field);
+      updateClear();
+    }
+
+    void updateClear () {
+      clear.setVisibility(searchActive || field.length() > 0 ? View.VISIBLE : View.GONE);
+    }
+
+    void update () {
       final int color = controlText();
-      android.graphics.drawable.Drawable icon = Drawables.get(getResources(), lineIcon(R.drawable.baseline_search_24, R.drawable.xgl_search));
-      final boolean rtl = Lang.rtl();
-      final float iconX = rtl ? rect.right - Screen.dp(16f) - Screen.dp(24f) : rect.left + Screen.dp(16f);
-      if (icon != null) {
-        Drawables.draw(c, icon, iconX, rect.centerY() - Screen.dp(12f), Paints.getPorterDuffPaint(color));
+      pill.setBackground(pill(controlFill(), 24f));
+      icon.setImageResource(lineIcon(R.drawable.baseline_search_24, R.drawable.xgl_search));
+      icon.setColorFilter(color);
+      clear.setColorFilter(color);
+      field.setTextColor(Theme.getColor(ColorId.text));
+      field.setHintTextColor(color);
+      if (!field.getText().toString().equals(searchText)) {
+        field.setText(searchText);
       }
-      paint.setTypeface(Fonts.getRobotoRegular());
-      paint.setTextSize(Screen.dp(16f));
-      boolean searching = mode == MODE_SEARCH && !TextUtils.isEmpty(query);
-      paint.setColor(searching ? Theme.getColor(ColorId.text) : color);
-      final float textWidth = rect.width() - Screen.dp(16f + 24f + 16f + 16f);
-      CharSequence text = TextUtils.ellipsize(searching ? query : Lang.getString(R.string.Search), paint, textWidth, TextUtils.TruncateAt.END);
-      float textX = rtl ? iconX - Screen.dp(16f) - paint.measureText(text, 0, text.length()) : iconX + Screen.dp(24f + 16f);
-      c.drawText(text, 0, text.length(), textX, rect.centerY() + Screen.dp(5.5f), paint);
-    }
-
-    @Override
-    public boolean onTouchEvent (MotionEvent event) {
-      boolean result = super.onTouchEvent(event);
-      invalidate();
-      return result;
+      updateClear();
     }
   }
 
@@ -1332,7 +1351,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     // As Telegram's News: only Following swipes back to For you; a forward swipe from either page goes to the next tab,
     // and For you -> Following is a tap on its tab
     int target = -1;
-    if (step < 0 && mode == MODE_FOLLOWING && !inSearchMode()) {
+    if (step < 0 && mode == MODE_FOLLOWING && !searchActive) {
       target = MODE_FOR_YOU;
     }
     if (target == -1 || getRecyclerView() == null) {
@@ -1426,7 +1445,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   }
 
   private void maybeRefreshOnOpen () {
-    if (posts.isEmpty() || loading || inSearchMode() || mode == MODE_SEARCH) {
+    if (posts.isEmpty() || loading || searchActive || mode == MODE_SEARCH) {
       return;
     }
     if (mode == MODE_FOR_YOU && android.os.SystemClock.uptimeMillis() - lastOpenRefresh < OPEN_REFRESH_INTERVAL) {
@@ -1499,7 +1518,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     if (first <= 1) {
       newPostsCount = 0; // at the top: everything is seen
     }
-    boolean show = newPostsCount > 0 && !inSearchMode() && mode != MODE_SEARCH;
+    boolean show = newPostsCount > 0 && !searchActive && mode != MODE_SEARCH;
     pill.setText(mode == MODE_FOLLOWING ? Lang.getString(R.string.XgramFeedNewPostsCount, newPostsCount) : Lang.getString(R.string.XgramFeedNewPosts));
     final boolean m3e = m3e();
     int fill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive);
@@ -1562,7 +1581,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     if (pill == null) {
       return;
     }
-    boolean show = mode == MODE_FOR_YOU && !inSearchMode() && hasInterestsBlock() && (savingInterests || (!interestsPicked.isEmpty() && !interestsPicked.equals(interestsSaved)));
+    boolean show = mode == MODE_FOR_YOU && !searchActive && hasInterestsBlock() && (savingInterests || (!interestsPicked.isEmpty() && !interestsPicked.equals(interestsSaved)));
     pill.setText(Lang.getString(R.string.XgramFeedSaveInterests, interestsPicked.size()));
     final boolean m3e = m3e();
     int fill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive);
@@ -1895,7 +1914,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         });
         view = post;
       } else if (viewType == TYPE_HEADER) {
-        view = new SearchRowView(parent.getContext());
+        searchRow = new SearchRowView(parent.getContext());
+        view = searchRow;
       } else if (viewType == TYPE_INTERESTS) {
         view = new InterestsCardView(parent.getContext());
       } else {
@@ -1914,7 +1934,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       } else if (holder.itemView instanceof InterestsCardView) {
         ((InterestsCardView) holder.itemView).load();
       } else if (holder.itemView instanceof SearchRowView) {
-        holder.itemView.invalidate();
+        ((SearchRowView) holder.itemView).update();
       } else if (holder.getItemViewType() == TYPE_FOOTER) {
         String text;
         if (errorText != null) {
