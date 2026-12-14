@@ -1211,6 +1211,11 @@
   <string name="XgramNewViewOnceInfo">Save a copy of view-once photos, videos, round videos and voice messages you receive.</string>
   <string name="XgramNewGhostMore">Ghost mode per account</string>
   <string name="XgramNewGhostMoreInfo">Turn Ghost mode on for one account only, and view stories without the poster knowing.</string>
+  <string name="XgramFeedSaveInterests">Save interests (%1$d)</string>
+  <string name="XgramFeedInterestsSaved">Interests saved</string>
+  <string name="XgramFeedInterestsError">Couldn't save your interests. Try again.</string>
+  <string name="XgramFeedNewPosts">New posts</string>
+  <string name="XgramFeedNewPostsCount">%1$d new posts</string>
   <string name="XgramFeedExpand">Show full posts</string>
   <string name="XgramFeedCompact">Show compact posts</string>
   <string name="XgramFeedSearchHint">Topic or words</string>
@@ -1223,7 +1228,7 @@
   <string name="XgramFeedMoreLikeThis">More like this</string>
   <string name="XgramFeedNotInterested">Not interested</string>
   <string name="XgramFeedNotedMore">Got it, more posts like this</string>
-  <string name="XgramFeedNotedLess">Got it, fewer posts like this</string>
+  <string name="XgramFeedNotedLess">You won't see this channel in For you</string>
   <string name="XgramFeedOnlyInFeed">Show only in the feed</string>
   <string name="XgramFeedShowInChats">Show in the chat list again</string>
   <string name="XgramFeedHiddenFromChats">The channel now shows only in the feed</string>

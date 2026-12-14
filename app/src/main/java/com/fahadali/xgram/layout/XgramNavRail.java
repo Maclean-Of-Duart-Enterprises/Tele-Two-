@@ -356,6 +356,9 @@ public final class XgramNavRail {
     if (!forBar && hasActivityDestination()) {
       screens.add(DEST_ACTIVITY);
     }
+    if (!forBar && hasFeedDestination()) {
+      screens.add(DEST_FEED); // XGram Feed: on the rail exactly when it is one of the navigation bar's tabs
+    }
     if (!xgram.drawerItemHidden("contacts")) {
       screens.add(DEST_CONTACTS);
     }
@@ -370,6 +373,22 @@ public final class XgramNavRail {
       array[i] = result.get(i);
     }
     return array;
+  }
+
+  /**
+   * The Feed is one of the rail's destinations when it is a tab of the floating navigation bar (the rail is that bar's
+   * wide window form); it is a side menu item otherwise.
+   */
+  public static boolean hasFeedDestination () {
+    if (!XgramExpressive.isEnabled() || !XgramSettings.instance().bottomNav()) {
+      return false;
+    }
+    for (int dest : XgramNavToolbar.tabDests()) {
+      if (dest == DEST_FEED) {
+        return true;
+      }
+    }
+    return false;
   }
 
   /** Activity is one of the rail's destinations: while it is on, unless it is hidden in the side menu (Side menu items). */
@@ -487,12 +506,24 @@ public final class XgramNavRail {
     if (indexOf(destinations, DEST_ACTIVITY) != -1 && isActivityOnScreen()) {
       return DEST_ACTIVITY;
     }
+    if (indexOf(destinations, DEST_FEED) != -1 && isFeedOnScreen()) {
+      return DEST_FEED;
+    }
     MainController list = owner.railChatList();
     int dest = list != null && list.xgramOnCallsPage() ? DEST_CALLS : DEST_CHATS;
     return indexOf(destinations, dest) != -1 ? dest : DEST_CHATS;
   }
 
   /** Activity is the top of the chat list pane (two panes), or the screen on top (one pane). */
+  /** The Feed is the top of the chat list pane (two panes), or the screen on top (one pane), as Activity. */
+  private boolean isFeedOnScreen () {
+    if (owner.isActive()) {
+      return XgramTwoPane.isOnLeftTop(context, com.fahadali.xgram.chats.XgramFeedController.class);
+    }
+    NavigationController navigation = context.navigation();
+    return navigation != null && navigation.getCurrentStackItem() instanceof com.fahadali.xgram.chats.XgramFeedController;
+  }
+
   private boolean isActivityOnScreen () {
     if (owner.isActive()) {
       return XgramTwoPane.isOnLeftTop(context, com.fahadali.xgram.activity.XgramActivityController.class);
@@ -770,6 +801,23 @@ public final class XgramNavRail {
             ((com.fahadali.xgram.activity.XgramActivityController) top).scrollToTopOrReload();
           } else {
             open(new com.fahadali.xgram.activity.XgramActivityController(context, tdlib));
+          }
+        }
+        setSelected(computeSelected(), true);
+        break;
+      }
+      case DEST_FEED: {
+        // As Activity: in the chat list pane with two panes (again: back to its top), else above the chat list
+        if (isFeedOnScreen()) {
+          ViewController<?> top = owner.isActive() ? XgramTwoPane.leftTop(context) : navigation.getCurrentStackItem();
+          if (top instanceof com.fahadali.xgram.chats.XgramFeedController) {
+            ((com.fahadali.xgram.chats.XgramFeedController) top).scrollToTop();
+          }
+        } else {
+          com.fahadali.xgram.chats.XgramFeedController feed = new com.fahadali.xgram.chats.XgramFeedController(context, tdlib);
+          MainController list = owner.railChatList();
+          if (!(owner.isActive() && XgramTwoPane.showOnLeft(list != null ? list : root, feed))) {
+            open(feed);
           }
         }
         setSelected(computeSelected(), true);
@@ -1558,7 +1606,7 @@ public final class XgramNavRail {
       if (!xgram.drawerItemHidden("later")) {
         entries.add(new Entry("later", R.id.btn_xgramLater, R.drawable.baseline_watch_later_24, R.drawable.xgl_time, R.string.XgramLater)); // XGram Later
       }
-      if (!xgram.drawerItemHidden("feed")) {
+      if (!xgram.drawerItemHidden("feed") && !hasFeedDestination()) { // a destination: among the rows above
         entries.add(new Entry("feed", R.id.btn_xgramFeed, R.drawable.baseline_article_24, R.drawable.xgl_article, R.string.XgramFeed)); // XGram Feed
       }
       if (!xgram.drawerItemHidden("saved_by_chat")) {

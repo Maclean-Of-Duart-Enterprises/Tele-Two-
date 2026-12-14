@@ -96,6 +96,18 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
   }
 
+  /** The rail's Feed tapped again: back to the top of the list. */
+  public void scrollToTop () {
+    RecyclerView list = getRecyclerView();
+    if (list != null) {
+      RecyclerView.LayoutManager manager = list.getLayoutManager();
+      if (manager instanceof LinearLayoutManager && ((LinearLayoutManager) manager).findFirstVisibleItemPosition() > 10) {
+        list.scrollToPosition(10);
+      }
+      list.smoothScrollToPosition(0);
+    }
+  }
+
   /** Open feeds of this account, so a change on the Interests page refreshes their For you. */
   private static final java.util.Set<XgramFeedController> live = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
 
@@ -164,7 +176,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   }
 
   private boolean addPost (TdApi.Message message, @Nullable TdApi.NewsfeedRecommendation recommendation) {
-    if (message == null || !isPost(message) || !seen.add(keyOf(message))) {
+    if (message == null || !isPost(message) || (mode != MODE_FOLLOWING && hiddenChannels.contains(message.chatId)) || !seen.add(keyOf(message))) {
       return false;
     }
     if (message.mediaAlbumId != 0 && !posts.isEmpty()) {
@@ -196,10 +208,13 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     pendingFetches = 0;
     errorText = null;
     serverFrom = null;
+    newPostsCount = 0;
+    updateNewPostsPill();
     if (header != null) {
       header.update();
     }
     adapter.notifyDataSetChanged();
+    updateSavePill();
     loadMore();
   }
 
@@ -209,7 +224,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
     switch (mode) {
       case MODE_FOR_YOU:
-        loadRecommended(posts.isEmpty());
+        // As Telegram's: fresh recommendations (refresh) only when asked by a pull; other loads take the next batch
+        loadRecommended(pulled && posts.isEmpty());
+        pulled = false;
         break;
       case MODE_SEARCH:
         loadSearch();
@@ -279,7 +296,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           for (Item existing : posts) {
             has |= existing.interests;
           }
-          if (!has) {
+          if (!has && !interestsSavedThisSession && mode == MODE_FOR_YOU) { // only until saved, only in For you
             posts.add(new Item());
           }
           break;
@@ -301,7 +318,11 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         return;
       }
       loading = false;
+      if (before == 0) {
+        lastOpenRefresh = android.os.SystemClock.uptimeMillis();
+      }
       addRecommendations(result);
+      updateSavePill();
       if (posts.size() == before) {
         finished = true;
       }
@@ -357,26 +378,21 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         finished = true;
       } else {
         TdApi.Message last = null;
-        long lastAlbum = 0;
         for (TdApi.Message message : result.messages) {
           if (message == null) {
             continue;
           }
           last = message;
-          if (message.mediaAlbumId != 0 && message.mediaAlbumId == lastAlbum) {
-            continue;
-          }
-          lastAlbum = message.mediaAlbumId;
-          addPost(message, null);
+          addPost(message, null); // an album's parts join one post
         }
         if (last == null || (serverFrom != null && last.chatId == serverFrom.chatId && last.id == serverFrom.messageId)) {
           finished = true;
         } else {
           serverFrom = new TdApi.NewsfeedPosition(last.date, last.chatId, last.id);
         }
-        if (first && !posts.isEmpty()) {
-          TdApi.Message newest = posts.get(0).message;
-          tdlib.send(new TdApi.ReadNewsfeed(followingFolderId(), new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id)), (ok, readError) -> { });
+        if (first) {
+          lastOpenRefresh = android.os.SystemClock.uptimeMillis();
+          UI.post(this::trackReadPosition); // what shows first counts as read
         }
       }
       adapter.notifyDataSetChanged();
@@ -593,10 +609,11 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       }
       closing[0] = true;
       android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(dim.getAlpha(), 0);
-      fade.setDuration(160L);
+      fade.setDuration(250L);
+      fade.setInterpolator(EASE_OUT);
       fade.addUpdateListener(a -> dim.setAlpha((int) a.getAnimatedValue()));
       fade.start();
-      root.animate().alpha(0f).setDuration(160L).withEndAction(dialog::dismiss).start();
+      root.animate().alpha(0f).setDuration(250L).setInterpolator(EASE_OUT).withEndAction(dialog::dismiss).start(); // Telegram's close: 250 ms ease-out
     };
     root.setOnClickListener(v -> closeAnimated.run());
 
@@ -607,7 +624,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
     android.widget.LinearLayout column = new android.widget.LinearLayout(ctx);
     column.setOrientation(android.widget.LinearLayout.VERTICAL);
-    int side = Screen.dp(16f);
+    int side = Screen.dp(8f); // as Telegram's: the lifted post stays 8dp in from each side
     column.setPadding(side, Screen.dp(48f), side, Screen.dp(32f));
     column.setGravity(android.view.Gravity.CENTER_VERTICAL);
 
@@ -623,7 +640,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(max, MeasureSpec.AT_MOST));
       }
     };
-    card.setBackground(pill(surface, m3e ? 28f : 14f));
+    card.setBackground(pill(surface, 22f));
     card.setClipToOutline(true);
     card.addView(preview, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     card.setOnClickListener(v -> {
@@ -640,7 +657,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     final android.view.View.OnClickListener[] act = new android.view.View.OnClickListener[1];
     act[0] = v -> {
       dialog.dismiss();
-      onPostAction(item, v.getId(), hidden);
+      onPostAction(item, v.getId());
     };
     if (recommended) {
       android.widget.LinearLayout pair = new android.widget.LinearLayout(ctx);
@@ -653,13 +670,6 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       menu.addView(band, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)));
     }
     menu.addView(menuRow(ctx, R.id.btn_xgramFeedShare, lineIcon(R.drawable.baseline_share_arrow_24, R.drawable.xgl_share), R.string.Share, onSurface, act[0]));
-    menu.addView(menuRow(ctx, R.id.btn_xgramFeedOpenChannel, lineIcon(R.drawable.baseline_forum_24, 0), R.string.XgramFeedOpenChannel, onSurface, act[0]));
-    if (joined) {
-      menu.addView(menuRow(ctx, R.id.btn_xgramFeedOnlyFeed, hidden ? R.drawable.baseline_visibility_24 : R.drawable.baseline_eye_off_24, hidden ? R.string.XgramFeedShowInChats : R.string.XgramFeedOnlyInFeed, onSurface, act[0]));
-    } else {
-      menu.addView(menuRow(ctx, R.id.btn_xgramFeedJoin, R.drawable.baseline_article_24, R.string.XgramFeedJoinOnlyFeed, onSurface, act[0]));
-    }
-    menu.addView(menuRow(ctx, R.id.btn_xgramFeedHide, R.drawable.baseline_block_24, R.string.XgramFeedHideChannel, danger, act[0]));
     menu.setClickable(true);
     android.widget.LinearLayout.LayoutParams menuParams = new android.widget.LinearLayout.LayoutParams(Math.min(Screen.dp(320f), ctx.getResources().getDisplayMetrics().widthPixels - side * 2), ViewGroup.LayoutParams.WRAP_CONTENT);
     menuParams.topMargin = Screen.dp(12f);
@@ -699,9 +709,10 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         card.setScaleY(scale);
         card.setAlpha(1f);
         card.animate().translationX(0f).translationY(0f).scaleX(1f).scaleY(1f)
-          .setDuration(340L).setInterpolator(new android.view.animation.OvershootInterpolator(.9f)).start();
+          .setDuration(380L).setInterpolator(EASE_OUT_QUINT).start(); // Telegram's open: 380 ms ease-out quint
         android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(0, 255);
-        fade.setDuration(220L);
+        fade.setDuration(380L);
+        fade.setInterpolator(EASE_OUT_QUINT);
         fade.addUpdateListener(a -> dim.setAlpha((int) a.getAnimatedValue()));
         fade.start();
         menu.setPivotX(Lang.rtl() ? 0f : menu.getWidth());
@@ -710,10 +721,19 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         menu.setScaleY(.8f);
         menu.setTranslationY(-Screen.dp(8f));
         menu.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setStartDelay(110L)
-          .setDuration(260L).setInterpolator(new android.view.animation.OvershootInterpolator(1.1f)).start();
+          .setDuration(380L).setInterpolator(EASE_OUT_QUINT).start();
       });
     });
-    dialog.setOnDismissListener(d -> preview.destroy());
+    // The post leaves its place in the list while it is lifted, as Telegram's
+    if (source != null) {
+      source.setAlpha(0f);
+    }
+    dialog.setOnDismissListener(d -> {
+      preview.destroy();
+      if (source != null) {
+        source.setAlpha(1f);
+      }
+    });
     android.view.Window window = dialog.getWindow();
     if (window != null) {
       window.setLayout(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT);
@@ -782,41 +802,75 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     return button;
   }
 
-  private void onPostAction (Item item, int id, boolean hidden) {
+  /**
+   * The post's actions, as Telegram's News: Interesting tells the server (and nothing else changes); Not interested
+   * tells it too and hides the whole channel from For you (every post of it leaves the list, no undo); Share sends
+   * the post (all of an album).
+   */
+  private void onPostAction (Item item, int id) {
     final TdApi.Message message = item.message;
+    if (message == null) {
+      return;
+    }
     if (id == R.id.btn_xgramFeedShare) {
       tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, message.id, new TdApi.NewsfeedActionShareMessage(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
       org.thunderdog.challegram.ui.ShareController share = new org.thunderdog.challegram.ui.ShareController(context, tdlib);
       share.setArguments(new org.thunderdog.challegram.ui.ShareController.Args(item.album.toArray(new TdApi.Message[0])));
       share.show();
-    } else if (id == R.id.btn_xgramFeedOpenChannel) {
-      tdlib.ui().openChat(this, message.chatId, null);
-    } else if (id == R.id.btn_xgramFeedMore || id == R.id.btn_xgramFeedLess) {
-      boolean interesting = id == R.id.btn_xgramFeedMore;
-      tdlib.send(new TdApi.SetNewsfeedMessageInterest(message.chatId, message.id, interesting), tdlib.typedOkHandler());
-      UI.showToast(interesting ? R.string.XgramFeedNotedMore : R.string.XgramFeedNotedLess, android.widget.Toast.LENGTH_SHORT);
-      if (!interesting) {
-        removeWhere(other -> other.message != null && other.message.chatId == message.chatId && other.message.id == message.id);
-      }
-    } else if (id == R.id.btn_xgramFeedOnlyFeed) {
-      tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, !hidden), (ok, error) -> {
-        if (error != null) {
-          UI.showError(error);
-        } else {
-          UI.showToast(hidden ? R.string.XgramFeedShownInChats : R.string.XgramFeedHiddenFromChats, android.widget.Toast.LENGTH_SHORT);
-        }
-      });
-    } else if (id == R.id.btn_xgramFeedJoin) {
-      tdlib.send(new TdApi.ToggleChatIsHiddenFromChatLists(message.chatId, true), (ok, error) -> {
-        if (error != null) {
-          UI.showError(error);
-        } else {
-          UI.showToast(R.string.XgramFeedJoined, android.widget.Toast.LENGTH_SHORT);
-        }
-      });
-    } else if (id == R.id.btn_xgramFeedHide) {
+    } else if (id == R.id.btn_xgramFeedMore) {
+      tdlib.send(new TdApi.SetNewsfeedMessageInterest(message.chatId, message.id, true), (ok, error) -> { });
+      UI.showToast(R.string.XgramFeedNotedMore, android.widget.Toast.LENGTH_SHORT);
+    } else if (id == R.id.btn_xgramFeedLess) {
+      tdlib.send(new TdApi.SetNewsfeedMessageInterest(message.chatId, message.id, false), (ok, error) -> { });
       tdlib.send(new TdApi.SendNewsfeedEvent(message.chatId, 0, new TdApi.NewsfeedActionHideChat(), 0, new TdApi.MessageSourceNewsfeed(), item.recommendation), (ok, error) -> { });
+      hiddenChannels.add(message.chatId);
       removeWhere(other -> other.message != null && other.message.chatId == message.chatId);
+      UI.showToast(R.string.XgramFeedNotedLess, android.widget.Toast.LENGTH_SHORT);
+    }
+  }
+
+  /** Telegram's curves: EASE_OUT_QUINT (0.23, 1, 0.32, 1) and EASE_OUT (0, 0, 0.58, 1). */
+  private static final android.view.animation.Interpolator EASE_OUT_QUINT = new android.view.animation.PathInterpolator(.23f, 1f, .32f, 1f);
+  private static final android.view.animation.Interpolator EASE_OUT = new android.view.animation.PathInterpolator(0f, 0f, .58f, 1f);
+
+  /** Channels hidden with Not interested this session: their posts are left out of For you as they come. */
+  private final java.util.Set<Long> hiddenChannels = new java.util.HashSet<>();
+
+  /**
+   * As Telegram's News: a compact row's long press is the channel's chat preview (Telegram X's peek, as on the chat
+   * list) opened at the post, with the post's actions under it; a full post lifts as a card with its menu.
+   */
+  private void bindLongPress (PostView post, Item item) {
+    final TdApi.Message message = item.message;
+    final boolean preview = compact && message != null && tdlib.chat(message.chatId) != null;
+    if (preview) {
+      post.setOnLongClickListener(null);
+      post.setPreviewChatId(null, message.chatId, null, new tgx.td.MessageId(message.chatId, message.id), null);
+      post.setPreviewActionListProvider(new org.thunderdog.challegram.widget.BaseView.ActionListProvider() {
+        @Override
+        public org.thunderdog.challegram.widget.ForceTouchView.ActionListener onCreateActions (View v, org.thunderdog.challegram.widget.ForceTouchView.ForceTouchContext context, me.vkryl.core.collection.IntList ids, me.vkryl.core.collection.IntList icons, org.thunderdog.challegram.util.StringList strings, org.thunderdog.challegram.navigation.ViewController<?> target) {
+          if (item.recommendation != null) {
+            ids.append(R.id.btn_xgramFeedMore); icons.append(R.drawable.baseline_thumb_up_24); strings.append(R.string.XgramFeedInteresting);
+            ids.append(R.id.btn_xgramFeedLess); icons.append(R.drawable.xgram_thumb_down_24); strings.append(R.string.XgramFeedNotInterested);
+          }
+          ids.append(R.id.btn_xgramFeedShare); icons.append(R.drawable.baseline_share_arrow_24); strings.append(R.string.Share);
+          return new org.thunderdog.challegram.widget.ForceTouchView.ActionListener() {
+            @Override
+            public void onForceTouchAction (org.thunderdog.challegram.widget.ForceTouchView.ForceTouchContext context, int actionId, Object arg) { }
+
+            @Override
+            public void onAfterForceTouchAction (org.thunderdog.challegram.widget.ForceTouchView.ForceTouchContext context, int actionId, Object arg) {
+              onPostAction(item, actionId); // after the preview closed, as Telegram's
+            }
+          };
+        }
+      });
+    } else {
+      post.clearPreviewChat();
+      post.setOnLongClickListener(v -> {
+        onPostLongPress(item, v);
+        return true;
+      });
     }
   }
 
@@ -842,15 +896,51 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     navigateTo(com.fahadali.xgram.compose.XgramComposeController.create(context, tdlib, com.fahadali.xgram.compose.XgramPage.FEED_INTERESTS));
   }
 
+  /** The page the search returns to. */
+  private int modeBeforeSearch = MODE_FOR_YOU;
+  private @Nullable Runnable pendingSearch;
+
+  /** The search pill: the app bar turns into Telegram X's search field (as the chat list's); results come as you type. */
   private void openSearch () {
-    openInputAlert(Lang.getString(R.string.XgramFeedSearch), Lang.getString(R.string.XgramFeedSearchHint), R.string.Search, R.string.Cancel, query, (inputView, result) -> {
-      String text = result != null ? result.trim() : "";
-      if (text.isEmpty()) {
-        return false;
+    if (!inSearchMode()) {
+      modeBeforeSearch = mode == MODE_SEARCH ? modeBeforeSearch : mode;
+      openSearchMode();
+    }
+  }
+
+  @Override
+  protected void onSearchInputChanged (String input) {
+    super.onSearchInputChanged(input);
+    final String text = input != null ? input.trim() : "";
+    if (pendingSearch != null) {
+      UI.removePendingRunnable(pendingSearch);
+      pendingSearch = null;
+    }
+    if (text.isEmpty()) {
+      if (mode == MODE_SEARCH) {
+        switchMode(modeBeforeSearch, null); // cleared: back to the feed (still searching)
       }
-      switchMode(MODE_SEARCH, text);
-      return true;
-    }, true);
+      return;
+    }
+    pendingSearch = () -> {
+      pendingSearch = null;
+      if (!isDestroyed() && inSearchMode()) {
+        switchMode(MODE_SEARCH, text);
+      }
+    };
+    UI.post(pendingSearch, 500L); // as Telegram's: 500 ms after the last change
+  }
+
+  @Override
+  protected void onLeaveSearchMode () {
+    super.onLeaveSearchMode();
+    if (pendingSearch != null) {
+      UI.removePendingRunnable(pendingSearch);
+      pendingSearch = null;
+    }
+    if (mode == MODE_SEARCH) {
+      switchMode(modeBeforeSearch, null);
+    }
   }
 
   // Top bar (floats over the list): Interests · For you | Following · compact/full posts. Search is the list's first row.
@@ -956,6 +1046,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       final boolean m3e = m3e();
       final int iconColor = getHeaderIconColor();
       menu.setImageResource(R.drawable.xgram_menu_24);
+      // As the chat list's: no ☰ while the rail stands in for the side menu, or the navigation bar's option hides it
+      boolean noMenu = com.fahadali.xgram.layout.XgramTwoPane.isRailShown(context) || com.fahadali.xgram.XgramSettings.instance().navHideDrawer();
+      menu.setVisibility(noMenu ? View.GONE : View.VISIBLE);
       interests.setImageResource(lineIcon(R.drawable.baseline_tune_24, R.drawable.xgl_tune));
       size.setImageResource(compact ? R.drawable.xgram_feed_expand : R.drawable.xgram_feed_compact);
       size.setContentDescription(Lang.getString(compact ? R.string.XgramFeedExpand : R.string.XgramFeedCompact));
@@ -978,7 +1071,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   /** The side menu opens over the Feed as over the chat list (the drawer only opens for a screen that uses it). */
   @Override
   protected boolean useDrawer () {
-    return true;
+    return !com.fahadali.xgram.layout.XgramTwoPane.isRailShown(context) && !com.fahadali.xgram.XgramSettings.instance().navHideDrawer();
   }
 
   /** The ☰ button (and a swipe right on For you): the side menu, as from the chat list. */
@@ -990,6 +1083,15 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   }
 
   private void setCompact (boolean compact) {
+    setCompact(compact, -1f);
+  }
+
+  /**
+   * Compact <-> full, as Telegram's: the rows change in place (each one crossfades into its new shape while the rest
+   * glide to their new places) and the row at {@code anchorY} (the list's middle when -1; the first row at the top of
+   * the list) stays where it is, so the post you were reading doesn't jump away.
+   */
+  private void setCompact (boolean compact, float anchorY) {
     if (this.compact == compact) {
       return;
     }
@@ -998,8 +1100,103 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     if (header != null) {
       header.update();
     }
-    adapter.notifyDataSetChanged();
+    final RecyclerView list = getRecyclerView();
+    final RecyclerView.LayoutManager manager = list != null ? list.getLayoutManager() : null;
+    if (!(manager instanceof LinearLayoutManager) || list.getChildCount() == 0) {
+      adapter.notifyDataSetChanged();
+      return;
+    }
+    final LinearLayoutManager linear = (LinearLayoutManager) manager;
+    int anchorPosition = RecyclerView.NO_POSITION, anchorTop = 0;
+    if (linear.findFirstVisibleItemPosition() == 0 && anchorY < 0) {
+      View first = linear.findViewByPosition(0);
+      anchorPosition = 0;
+      anchorTop = first != null ? first.getTop() : 0;
+    } else {
+      float y = anchorY >= 0 ? anchorY : list.getHeight() / 2f;
+      View child = list.findChildViewUnder(list.getWidth() / 2f, y);
+      if (child != null) {
+        anchorPosition = list.getChildAdapterPosition(child);
+        anchorTop = child.getTop();
+      }
+    }
+    androidx.recyclerview.widget.DefaultItemAnimator animator = new androidx.recyclerview.widget.DefaultItemAnimator();
+    animator.setChangeDuration(320L);
+    animator.setMoveDuration(320L);
+    list.setItemAnimator(animator);
+    adapter.notifyItemRangeChanged(1, posts.size());
+    if (anchorPosition != RecyclerView.NO_POSITION) {
+      linear.scrollToPositionWithOffset(anchorPosition, anchorTop);
+    }
+    com.fahadali.xgram.XgramHaptics.segmentTick(list);
+    list.postDelayed(() -> {
+      if (!isDestroyed() && list.getItemAnimator() == animator && !animator.isRunning()) {
+        list.setItemAnimator(null); // loading and paging stay instant, as before
+      }
+    }, 700L);
   }
+
+  // Pinch, as Telegram's: fingers apart -> full posts, together -> compact; decided when they let go (a third of the
+  // way, span x1.35 or /1.35); a pinch never pages or scrolls.
+
+  private final RecyclerView.OnItemTouchListener pinchListener = new RecyclerView.OnItemTouchListener() {
+    private android.view.ScaleGestureDetector detector;
+    private float startSpan, lastSpan, focusY;
+    private boolean pinching;
+
+    private android.view.ScaleGestureDetector detector (RecyclerView rv) {
+      if (detector == null) {
+        detector = new android.view.ScaleGestureDetector(rv.getContext(), new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+          @Override
+          public boolean onScaleBegin (@NonNull android.view.ScaleGestureDetector d) {
+            startSpan = lastSpan = Math.max(1f, d.getCurrentSpan());
+            focusY = d.getFocusY();
+            pinching = startSpan >= Screen.dp(16f);
+            return pinching;
+          }
+
+          @Override
+          public boolean onScale (@NonNull android.view.ScaleGestureDetector d) {
+            lastSpan = d.getCurrentSpan();
+            focusY = d.getFocusY();
+            return false;
+          }
+
+          @Override
+          public void onScaleEnd (@NonNull android.view.ScaleGestureDetector d) {
+            if (pinching) {
+              pinching = false;
+              float ratio = lastSpan / startSpan;
+              if (compact && ratio >= 1.35f) {
+                setCompact(false, focusY);
+              } else if (!compact && ratio <= 1f / 1.35f) {
+                setCompact(true, focusY);
+              }
+            }
+          }
+        });
+      }
+      return detector;
+    }
+
+    @Override
+    public boolean onInterceptTouchEvent (@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+      detector(rv).onTouchEvent(e);
+      if (e.getPointerCount() >= 2) {
+        rv.getParent().requestDisallowInterceptTouchEvent(true); // no tab swipe under a pinch
+        return true;
+      }
+      return false;
+    }
+
+    @Override
+    public void onTouchEvent (@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+      detector(rv).onTouchEvent(e);
+    }
+
+    @Override
+    public void onRequestDisallowInterceptTouchEvent (boolean disallowIntercept) { }
+  };
 
   /** The list's first row: a search field (the query, while searching); a tap asks for words. */
   private final class SearchRowView extends View {
@@ -1058,10 +1255,10 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   @Override
   public boolean xgramInnerSwipeBegin (int step) {
+    // As Telegram's News: only Following swipes back to For you; a forward swipe from either page goes to the next tab,
+    // and For you -> Following is a tap on its tab
     int target = -1;
-    if (step > 0 && mode == MODE_FOR_YOU) {
-      target = MODE_FOLLOWING;
-    } else if (step < 0 && (mode == MODE_FOLLOWING || mode == MODE_SEARCH)) {
+    if (step < 0 && mode == MODE_FOLLOWING && !inSearchMode()) {
       target = MODE_FOR_YOU;
     }
     if (target == -1 || getRecyclerView() == null) {
@@ -1078,8 +1275,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     if (list == null || innerTarget == -1) {
       return;
     }
-    // Only towards the other page; the other way it barely moves
-    boolean toNext = innerTarget == MODE_FOLLOWING;
+    boolean toNext = false; // only ever back to For you
     float allowed = toNext ? Math.min(0f, dx) : Math.max(0f, dx);
     list.setTranslationX(allowed);
     list.setAlpha(1f - Math.min(.6f, Math.abs(allowed) / Math.max(1f, list.getWidth())));
@@ -1093,7 +1289,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     if (list == null || target == -1) {
       return;
     }
-    final boolean toNext = target == MODE_FOLLOWING;
+    final boolean toNext = false; // only ever back to For you
     final float width = Math.max(1f, list.getWidth());
     final float moved = toNext ? -dx : dx;
     final float speed = toNext ? -vx : vx;
@@ -1113,6 +1309,149 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }).start();
   }
 
+  // New posts, as Telegram's: coming back to the Feed (For you after 10 minutes, Following every time) quietly puts newer
+  // posts above the list without moving what is on screen, and a "New posts" pill (Following: "N new posts") takes
+  // you up to them. Following's read place is the newest post seen, sent 500 ms after the scroll settles.
+
+  private static final long OPEN_REFRESH_INTERVAL = 10 * 60 * 1000L;
+  private long lastOpenRefresh;
+  private int newPostsCount;
+  private @Nullable android.widget.TextView newPostsPill;
+  private @Nullable TdApi.NewsfeedPosition readPosition;
+  private final Runnable sendReadPosition = () -> {
+    TdApi.NewsfeedPosition position = readPosition;
+    if (position != null && !isDestroyed()) {
+      tdlib.send(new TdApi.ReadNewsfeed(followingFolderId(), position), (ok, error) -> { });
+    }
+  };
+
+  private static boolean isNewer (TdApi.Message a, @Nullable TdApi.NewsfeedPosition b) {
+    return b == null || a.date > b.date || (a.date == b.date && a.id > b.messageId);
+  }
+
+  private void trackReadPosition () {
+    RecyclerView list = getRecyclerView();
+    if (mode != MODE_FOLLOWING || list == null || isDestroyed()) {
+      return;
+    }
+    TdApi.Message newest = null;
+    for (int i = 0; i < list.getChildCount(); i++) {
+      View child = list.getChildAt(i);
+      if (child instanceof PostView && ((PostView) child).item != null) {
+        TdApi.Message message = ((PostView) child).item.message;
+        if (message != null && (newest == null || message.date > newest.date || (message.date == newest.date && message.id > newest.id))) {
+          newest = message;
+        }
+      }
+    }
+    if (newest != null && isNewer(newest, readPosition)) {
+      readPosition = new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id);
+      UI.removePendingRunnable(sendReadPosition);
+      UI.post(sendReadPosition, 500L);
+    }
+  }
+
+  private void maybeRefreshOnOpen () {
+    if (posts.isEmpty() || loading || inSearchMode() || mode == MODE_SEARCH) {
+      return;
+    }
+    if (mode == MODE_FOR_YOU && android.os.SystemClock.uptimeMillis() - lastOpenRefresh < OPEN_REFRESH_INTERVAL) {
+      return;
+    }
+    lastOpenRefresh = android.os.SystemClock.uptimeMillis();
+    final int gen = generation;
+    if (mode == MODE_FOR_YOU) {
+      tdlib.send(new TdApi.GetRecommendedNewsfeed(30, false), (result, error) -> UI.post(() -> {
+        if (gen == generation && !isDestroyed() && error == null) {
+          prependPosts(() -> addRecommendations(result));
+        }
+      }));
+    } else if (mode == MODE_FOLLOWING && !localFollowing) {
+      final TdApi.Message top = firstPostMessage();
+      tdlib.send(new TdApi.GetNewsfeed(followingFolderId(), null, false, 0, 30), (result, error) -> UI.post(() -> {
+        if (gen != generation || isDestroyed() || error != null || result.messages == null) {
+          return;
+        }
+        prependPosts(() -> {
+          for (TdApi.Message message : result.messages) {
+            if (message != null && (top == null || message.date > top.date || (message.date == top.date && message.id > top.id))) {
+              addPost(message, null);
+            }
+          }
+        });
+      }));
+    }
+  }
+
+  private @Nullable TdApi.Message firstPostMessage () {
+    for (Item item : posts) {
+      if (!item.interests && item.message != null) {
+        return item.message;
+      }
+    }
+    return null;
+  }
+
+  /** Runs {@code add} (which appends to posts) so that what it adds goes above the list, keeping the screen in place. */
+  private void prependPosts (Runnable add) {
+    final ArrayList<Item> old = new ArrayList<>(posts);
+    posts.clear();
+    add.run();
+    final int added = posts.size();
+    posts.addAll(old);
+    if (added == 0) {
+      return;
+    }
+    RecyclerView list = getRecyclerView();
+    LinearLayoutManager linear = list != null && list.getLayoutManager() instanceof LinearLayoutManager ? (LinearLayoutManager) list.getLayoutManager() : null;
+    int anchor = linear != null ? linear.findFirstVisibleItemPosition() : RecyclerView.NO_POSITION;
+    View anchorView = linear != null && anchor != RecyclerView.NO_POSITION ? linear.findViewByPosition(anchor) : null;
+    int anchorTop = anchorView != null ? anchorView.getTop() : 0;
+    adapter.notifyItemRangeInserted(1, added); // after the search row
+    if (linear != null && anchor > 0) {
+      linear.scrollToPositionWithOffset(anchor + added, anchorTop);
+      newPostsCount += added;
+      updateNewPostsPill();
+    }
+  }
+
+  private void updateNewPostsPill () {
+    final android.widget.TextView pill = newPostsPill;
+    if (pill == null) {
+      return;
+    }
+    RecyclerView list = getRecyclerView();
+    int first = list != null && list.getLayoutManager() instanceof LinearLayoutManager ? ((LinearLayoutManager) list.getLayoutManager()).findFirstVisibleItemPosition() : 0;
+    if (first <= 1) {
+      newPostsCount = 0; // at the top: everything is seen
+    }
+    boolean show = newPostsCount > 0 && !inSearchMode() && mode != MODE_SEARCH;
+    pill.setText(mode == MODE_FOLLOWING ? Lang.getString(R.string.XgramFeedNewPostsCount, newPostsCount) : Lang.getString(R.string.XgramFeedNewPosts));
+    final boolean m3e = m3e();
+    int fill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive);
+    int text = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_PRIMARY) : Theme.getColor(ColorId.fillingPositiveContent);
+    pill.setTextColor(text);
+    pill.setBackground(ripple(text, pill(fill, 20f), false));
+    boolean shown = pill.getTag() == Boolean.TRUE;
+    if (show == shown) {
+      return;
+    }
+    pill.setTag(show);
+    pill.animate().cancel();
+    if (show) {
+      pill.setVisibility(View.VISIBLE);
+      pill.setAlpha(0f);
+      pill.setScaleX(.7f);
+      pill.setScaleY(.7f);
+      pill.setTranslationY(-Screen.dp(10f));
+      pill.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(320L).setInterpolator(EASE_OUT_QUINT).start();
+    } else {
+      // INVISIBLE, not GONE, as Telegram's: it stays measured
+      pill.animate().alpha(0f).scaleX(.7f).scaleY(.7f).translationY(-Screen.dp(10f)).setDuration(320L).setInterpolator(EASE_OUT_QUINT)
+        .withEndAction(() -> pill.setVisibility(View.INVISIBLE)).start();
+    }
+  }
+
   // Pull to refresh: dragging down at the top of the list shows a circle with an arrow; let go past it and the feed
   // loads again, the arrow spinning until the first posts are in.
 
@@ -1128,8 +1467,92 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     return !loading && (finished || !posts.isEmpty());
   }
 
+  // Interests in the feed, as Telegram's: chips picked in the "What are you interested in?" block are only marked;
+  // a floating "Save interests (N)" pill at the bottom sends them, then the block leaves the feed.
+
+  private final java.util.Set<Integer> interestsSaved = new java.util.HashSet<>(), interestsPicked = new java.util.HashSet<>();
+  private boolean interestsReload, interestsSavedThisSession, savingInterests;
+  private @Nullable android.widget.TextView savePill;
+
+  private boolean hasInterestsBlock () {
+    for (Item item : posts) {
+      if (item.interests) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  private void updateSavePill () {
+    final android.widget.TextView pill = savePill;
+    if (pill == null) {
+      return;
+    }
+    boolean show = mode == MODE_FOR_YOU && !inSearchMode() && hasInterestsBlock() && (savingInterests || (!interestsPicked.isEmpty() && !interestsPicked.equals(interestsSaved)));
+    pill.setText(Lang.getString(R.string.XgramFeedSaveInterests, interestsPicked.size()));
+    final boolean m3e = m3e();
+    int fill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive);
+    int text = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_PRIMARY) : Theme.getColor(ColorId.fillingPositiveContent);
+    pill.setTextColor(text);
+    pill.setBackground(ripple(text, pill(fill, 24f), false));
+    pill.setEnabled(!savingInterests);
+    boolean shown = pill.getVisibility() == View.VISIBLE && pill.getTag() == Boolean.TRUE;
+    if (show == shown) {
+      return;
+    }
+    pill.setTag(show);
+    pill.animate().cancel();
+    if (show) {
+      // From alpha 0, scale .7, 10dp lower, 320 ms ease-out quint, as Telegram's
+      pill.setVisibility(View.VISIBLE);
+      pill.setAlpha(0f);
+      pill.setScaleX(.7f);
+      pill.setScaleY(.7f);
+      pill.setTranslationY(Screen.dp(10f));
+      pill.animate().alpha(1f).scaleX(1f).scaleY(1f).translationY(0f).setDuration(320L).setInterpolator(EASE_OUT_QUINT).start();
+    } else {
+      pill.animate().alpha(0f).scaleX(.7f).scaleY(.7f).translationY(Screen.dp(10f)).setDuration(320L).setInterpolator(EASE_OUT_QUINT)
+        .withEndAction(() -> pill.setVisibility(View.GONE)).start();
+    }
+  }
+
+  private void saveInterests () {
+    if (savingInterests || interestsPicked.isEmpty()) {
+      return;
+    }
+    savingInterests = true;
+    updateSavePill();
+    final java.util.Set<Integer> picked = new java.util.HashSet<>(interestsPicked);
+    int[] ids = new int[picked.size()];
+    int i = 0;
+    for (int value : picked) {
+      ids[i++] = value;
+    }
+    tdlib.send(new TdApi.SetNewsfeedInterestCategories(ids), (ok, error) -> UI.post(() -> {
+      savingInterests = false;
+      if (isDestroyed()) {
+        return;
+      }
+      if (error != null) {
+        UI.showToast(R.string.XgramFeedInterestsError, android.widget.Toast.LENGTH_SHORT);
+      } else {
+        interestsSaved.clear();
+        interestsSaved.addAll(picked);
+        interestsSavedThisSession = true;
+        removeWhere(other -> other.interests); // the block leaves the feed once saved
+        UI.showToast(R.string.XgramFeedInterestsSaved, android.widget.Toast.LENGTH_SHORT);
+      }
+      updateSavePill();
+    }));
+  }
+
+  /** The next For you load comes from a pull: it asks the server for fresh recommendations. */
+  private boolean pulled;
+
   private void refresh () {
     refreshing = true;
+    pulled = true;
+    interestsReload = true; // a pull reloads the interest categories too
     switchMode(mode, query);
     if (pull != null) {
       pull.sync();
@@ -1244,7 +1667,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   private final class InterestsCardView extends ViewGroup {
     private final android.widget.TextView title;
     private final List<android.widget.TextView> chips = new ArrayList<>();
-    private final java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+    private final java.util.Set<Integer> selected = interestsPicked; // the controller's: kept while rows are rebound
     private boolean requested;
 
     InterestsCardView (Context context) {
@@ -1259,18 +1682,24 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
     void load () {
       title.setTextColor(Theme.getColor(ColorId.text));
-      if (requested) {
+      if (requested && !interestsReload) {
         restyle();
         return;
       }
       requested = true;
+      interestsReload = false;
       tdlib.send(new TdApi.GetNewsfeedInterestCategories(), (result, error) -> UI.post(() -> {
         if (error != null || isDestroyed()) {
           return;
         }
-        selected.clear();
+        boolean unsaved = !interestsPicked.equals(interestsSaved);
+        interestsSaved.clear();
         for (int id : result.selectedCategoryIds) {
-          selected.add(id);
+          interestsSaved.add(id);
+        }
+        if (!unsaved) { // a reload doesn't undo picks not saved yet, as Telegram's
+          interestsPicked.clear();
+          interestsPicked.addAll(interestsSaved);
         }
         for (android.widget.TextView chip : chips) {
           removeView(chip);
@@ -1295,21 +1724,13 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       }));
     }
 
+    /** A tap picks or drops a topic here only; the floating Save interests pill sends them, as Telegram's. */
     private void toggle (int id) {
       if (!selected.remove(id)) {
         selected.add(id);
       }
       restyle();
-      int[] ids = new int[selected.size()];
-      int i = 0;
-      for (int value : selected) {
-        ids[i++] = value;
-      }
-      tdlib.send(new TdApi.SetNewsfeedInterestCategories(ids), (ok, error) -> {
-        if (error != null) {
-          UI.showError(error);
-        }
-      });
+      updateSavePill();
     }
 
     private void restyle () {
@@ -1398,14 +1819,6 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
             onPostClick(item);
           }
         });
-        post.setOnLongClickListener(v -> {
-          Item item = ((PostView) v).item;
-          if (item != null) {
-            onPostLongPress(item, v);
-            return true;
-          }
-          return false;
-        });
         view = post;
       } else if (viewType == TYPE_HEADER) {
         view = new SearchRowView(parent.getContext());
@@ -1423,6 +1836,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       if (holder.itemView instanceof PostView) {
         Item item = posts.get(position - 1);
         ((PostView) holder.itemView).setMessage(item, compact);
+        bindLongPress((PostView) holder.itemView, item);
       } else if (holder.itemView instanceof InterestsCardView) {
         ((InterestsCardView) holder.itemView).load();
       } else if (holder.itemView instanceof SearchRowView) {
@@ -1484,6 +1898,37 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       if (header == null) {
         header = new HeaderView(context);
       }
+      savePill = new android.widget.TextView(context);
+      savePill.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f);
+      savePill.setTypeface(Fonts.getRobotoMedium());
+      savePill.setGravity(android.view.Gravity.CENTER);
+      savePill.setSingleLine(true);
+      savePill.setPadding(Screen.dp(24f), 0, Screen.dp(24f), 0);
+      savePill.setVisibility(View.GONE);
+      savePill.setElevation(Screen.dp(3f));
+      savePill.setOnClickListener(v -> saveInterests());
+      org.thunderdog.challegram.tool.Views.setClickable(savePill);
+      android.widget.FrameLayout.LayoutParams pillParams = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(48f), android.view.Gravity.BOTTOM | android.view.Gravity.CENTER_HORIZONTAL);
+      pillParams.bottomMargin = Screen.dp(104f); // over the floating navigation bar, as Telegram's sits over its tab bar
+      frame.addView(savePill, pillParams);
+      newPostsPill = new android.widget.TextView(context);
+      newPostsPill.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f);
+      newPostsPill.setTypeface(Fonts.getRobotoMedium());
+      newPostsPill.setGravity(android.view.Gravity.CENTER);
+      newPostsPill.setSingleLine(true);
+      newPostsPill.setPadding(Screen.dp(16f), 0, Screen.dp(16f), 0);
+      newPostsPill.setVisibility(View.INVISIBLE);
+      newPostsPill.setElevation(Screen.dp(3f));
+      newPostsPill.setCompoundDrawablePadding(Screen.dp(5f));
+      newPostsPill.setOnClickListener(v -> {
+        newPostsCount = 0;
+        updateNewPostsPill();
+        scrollToTop();
+      });
+      org.thunderdog.challegram.tool.Views.setClickable(newPostsPill);
+      android.widget.FrameLayout.LayoutParams newParams = new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(36f), android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL);
+      newParams.topMargin = Screen.dp(12f); // hangs just under the app bar, as Telegram's under its search pill
+      frame.addView(newPostsPill, newParams);
     }
     return root;
   }
@@ -1495,12 +1940,17 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     if (header != null) {
       header.update(); // made for the app bar before the saved choice was read
     }
+    recyclerView.addOnItemTouchListener(pinchListener);
     recyclerView.addOnItemTouchListener(pullListener);
     recyclerView.setAdapter(adapter);
     recyclerView.setItemAnimator(null);
     recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
       @Override
       public void onScrolled (@NonNull RecyclerView rv, int dx, int dy) {
+        trackReadPosition();
+        if (newPostsCount > 0) {
+          updateNewPostsPill();
+        }
         RecyclerView.LayoutManager manager = rv.getLayoutManager();
         if (manager instanceof LinearLayoutManager && !finished && !isBusy()) {
           int last = ((LinearLayoutManager) manager).findLastVisibleItemPosition();
@@ -1556,6 +2006,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   @Override
   public void onFocus () {
     super.onFocus();
+    maybeRefreshOnOpen();
     if (paintedThemeKey != themeKey()) {
       repaint();
     }
@@ -1586,6 +2037,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   @Override
   public void destroy () {
+    UI.removePendingRunnable(sendReadPosition);
+    sendReadPosition.run(); // the last read place goes out before the screen does
     super.destroy();
     RecyclerView list = getRecyclerView();
     if (list != null) {
@@ -1617,8 +2070,11 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
    * of text and the picture as a thumbnail at the end; full, the photo beside the post, the name in the channel's color
    * with views and age, the text (up to 20 lines) and the picture at full width. A line under each.
    */
-  private static final class PostView extends View {
-    private final Tdlib tdlib;
+  /**
+   * A BaseView, as the chat list's rows: in compact mode its long press is Telegram X's chat preview (the peek with
+   * actions under it) of the post's channel, at the post.
+   */
+  private static final class PostView extends org.thunderdog.challegram.widget.BaseView {
     private final AvatarReceiver avatar;
     private final ImageReceiver media;
     @Nullable Item item;
@@ -1651,8 +2107,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     private final RectF rect = new RectF();
 
     PostView (Context context, Tdlib tdlib) {
-      super(context);
-      this.tdlib = tdlib;
+      super(context, tdlib);
+      setUseDefaultClickListener(true); // the press highlight
       this.avatar = new AvatarReceiver(this);
       this.media = new ImageReceiver(this, Screen.dp(10f));
       this.scroller = new android.widget.OverScroller(context);
@@ -2115,7 +2571,8 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           downX = lastX = event.getX();
           downY = event.getY();
           dragging = false;
-          inStrip = hasStrip() && downY >= stripTop + cardTop() && downY <= stripTop + cardTop() + Screen.dp(STRIP_HEIGHT);
+          // Only a strip that can scroll takes sideways swipes; otherwise they go to the tabs, as Telegram's
+          inStrip = hasStrip() && maxStripScroll() > 0 && downY >= stripTop + cardTop() && downY <= stripTop + cardTop() + Screen.dp(STRIP_HEIGHT);
           if (inStrip) {
             scroller.forceFinished(true);
             if (velocity != null) {
