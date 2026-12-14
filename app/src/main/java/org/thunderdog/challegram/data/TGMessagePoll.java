@@ -481,6 +481,7 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
     if (questionText != null) {
       questionText.prepare(maxWidth);
     }
+    xgramPrepareDescription(maxWidth);
     int optionWidth = maxWidth - Screen.dp(34f) - (xgramOptionsHaveMedia() ? Screen.dp(XGRAM_THUMB + 8f) : 0); // XGram: room for the answers' pictures
     for (OptionEntry option : this.options) {
       if (option.text != null) {
@@ -622,7 +623,31 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
   }
 
   private int getQuestionTitleHeight () {
-    return (questionText != null ? questionText.getHeight() + Screen.dp(5f) : 0) + xgramMediaBlockHeight();
+    return (questionText != null ? questionText.getHeight() + Screen.dp(5f) : 0) + xgramMediaBlockHeight() + xgramDescriptionHeight();
+  }
+
+  // XGram: the poll's description under the question
+
+  private @Nullable TextWrapper xgramDescription;
+  private @Nullable TdApi.FormattedText xgramDescriptionSource;
+
+  private void xgramPrepareDescription (int maxWidth) {
+    TdApi.FormattedText description = msg.content instanceof TdApi.MessagePoll ? ((TdApi.MessagePoll) msg.content).description : null;
+    if (description == null || Td.isEmpty(description)) {
+      xgramDescription = null;
+      xgramDescriptionSource = null;
+      return;
+    }
+    if (xgramDescription == null || !Td.equalsTo(xgramDescriptionSource, description)) {
+      xgramDescriptionSource = description;
+      xgramDescription = new TextWrapper(tdlib, description, getTextStyleProvider(), getTextColorSet(), openParameters(), null)
+        .setViewProvider(currentViews);
+    }
+    xgramDescription.prepare(maxWidth);
+  }
+
+  private int xgramDescriptionHeight () {
+    return xgramDescription != null ? xgramDescription.getHeight() + Screen.dp(6f) : 0;
   }
 
   // XGram: the poll's photo (or a video's / GIF's cover) above the question
@@ -799,6 +824,9 @@ public class TGMessagePoll extends TGMessage implements ClickHelper.Delegate, Co
     // First, draw question
     if (questionText != null) {
       questionText.draw(c, startX, startX + maxWidth, 0, startY + xgramMediaBlockHeight(), null, alpha, view.getTextMediaReceiver());
+      if (xgramDescription != null) {
+        xgramDescription.draw(c, startX, startX + maxWidth, 0, startY + xgramMediaBlockHeight() + questionText.getHeight() + Screen.dp(5f), null, alpha, null);
+      }
       startY += getQuestionTitleHeight();
     }
 
