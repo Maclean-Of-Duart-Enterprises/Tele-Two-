@@ -164,21 +164,21 @@ public final class XgramNavRail {
    * Destinations, also the floating navigation toolbar's tab indices. 5 is the toolbar's profile
    * (XgramNavToolbar.DEST_PROFILE): a placeholder in the arrays below, never a rail destination. 6 is Activity.
    */
-  static final int DEST_CHATS = 0, DEST_CALLS = 1, DEST_CONTACTS = 2, DEST_SAVED = 3, DEST_SETTINGS = 4, DEST_PROFILE_SLOT = 5, DEST_ACTIVITY = 6;
-  /** Every array indexed by destination has this many entries. */
-  static final int DEST_COUNT = 7;
+  static final int DEST_CHATS = 0, DEST_CALLS = 1, DEST_CONTACTS = 2, DEST_SAVED = 3, DEST_SETTINGS = 4, DEST_PROFILE_SLOT = 5, DEST_ACTIVITY = 6, DEST_FEED = 7;
+  /** Every array indexed by destination has this many entries. 7 is Feed: a tab of the navigation bar only. */
+  static final int DEST_COUNT = 8;
 
   /** Filled (the active destination) Material icons; with another icon pack, that pack's drawing of them. */
   static final int[] DEST_FILLED = {
     R.drawable.baseline_chat_bubble_24, R.drawable.baseline_call_24, R.drawable.baseline_perm_contact_calendar_24,
     R.drawable.baseline_bookmark_24, R.drawable.baseline_settings_24, R.drawable.baseline_account_circle_24,
-    R.drawable.baseline_notifications_24
+    R.drawable.baseline_notifications_24, R.drawable.baseline_article_24
   };
   /** Outlined (every other destination): the XGram Line family, as the rest of Material 3 Expressive with the Classic pack. */
   static final int[] DEST_OUTLINED = {
     R.drawable.xgl_chat_bubble, R.drawable.xgl_phone, R.drawable.xgl_contacts,
     R.drawable.xgl_bookmark, R.drawable.xgl_settings, R.drawable.baseline_account_circle_24,
-    R.drawable.xgl_notifications
+    R.drawable.xgl_notifications, R.drawable.xgl_article
   };
   /** A destination's filled icon (Saved Messages: XDrive's cloud while XDrive is on). */
   static int filledOf (int dest) {
@@ -190,9 +190,9 @@ public final class XgramNavRail {
     return dest == DEST_SAVED && com.fahadali.xgram.xdrive.XDrive.on() ? R.drawable.xgl_cloud : DEST_OUTLINED[dest];
   }
 
-  private static final int[] DEST_LABEL = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramNavRailSavedMessages, R.string.Settings, R.string.XgramNavProfileLabel, R.string.XgramActivity};
+  private static final int[] DEST_LABEL = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramNavRailSavedMessages, R.string.Settings, R.string.XgramNavProfileLabel, R.string.XgramActivity, R.string.XgramFeed};
   /** Side menu keys (XgramDrawerItemsController): hidden there, hidden here, and in the same order. */
-  private static final String[] DEST_KEY = {null, "calls", "contacts", "saved", "settings", "profile", "activity"};
+  private static final String[] DEST_KEY = {null, "calls", "contacts", "saved", "settings", "profile", "activity", "feed"};
 
   /** The label of a destination (0 outside the arrays). */
   static int labelOf (int dest) {
@@ -830,6 +830,10 @@ public final class XgramNavRail {
     } else if (id == R.id.btn_xgramLater) {
       if (canNavigate()) {
         open(new com.fahadali.xgram.later.XgramLaterController(context, tdlib)); // XGram Later
+      }
+    } else if (id == R.id.btn_xgramFeed) {
+      if (canNavigate()) {
+        open(new com.fahadali.xgram.chats.XgramFeedController(context, tdlib)); // XGram Feed
       }
     } else if (id == R.id.btn_xgramSavedByChat) {
       if (canNavigate()) {
@@ -1553,6 +1557,9 @@ public final class XgramNavRail {
       }
       if (!xgram.drawerItemHidden("later")) {
         entries.add(new Entry("later", R.id.btn_xgramLater, R.drawable.baseline_watch_later_24, R.drawable.xgl_time, R.string.XgramLater)); // XGram Later
+      }
+      if (!xgram.drawerItemHidden("feed")) {
+        entries.add(new Entry("feed", R.id.btn_xgramFeed, R.drawable.baseline_article_24, R.drawable.xgl_article, R.string.XgramFeed)); // XGram Feed
       }
       if (!xgram.drawerItemHidden("saved_by_chat")) {
         entries.add(new Entry("saved_by_chat", R.id.btn_xgramSavedByChat, R.drawable.baseline_forum_24, R.drawable.xgl_forum, R.string.XgramSavedByChat));

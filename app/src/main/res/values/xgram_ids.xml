@@ -139,6 +139,8 @@
   <item type="id" name="btn_xgramSilentVideoGif" />
   <item type="id" name="btn_xgramPhotosHd" />
   <item type="id" name="btn_xgramStayOnSend" />
+  <item type="id" name="controller_xgramFeed" />
+  <item type="id" name="btn_xgramFeed" />
   <item type="id" name="btn_xgramZalgoFilter" />
   <item type="id" name="btn_xgramGhostAskStories" />
   <item type="id" name="btn_xgramStoryGhost" />

@@ -920,6 +920,9 @@ public class DrawerController extends ViewController<Void> implements
     if (!xgram.drawerItemHidden("later")) {
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramLater, R.drawable.baseline_watch_later_24, R.string.XgramLater)); // XGram Later
     }
+    if (!xgram.drawerItemHidden("feed")) {
+      items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramFeed, R.drawable.baseline_article_24, R.string.XgramFeed)); // XGram Feed
+    }
     if (!xgram.drawerItemHidden("saved_by_chat")) {
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramSavedByChat, R.drawable.baseline_forum_24, R.string.XgramSavedByChat)); // XGram
     }
@@ -1251,6 +1254,8 @@ public class DrawerController extends ViewController<Void> implements
       close(0f, null);
     } else if (viewId == R.id.btn_xgramLater) {
       openController(new com.fahadali.xgram.later.XgramLaterController(context, context.currentTdlib())); // XGram Later
+    } else if (viewId == R.id.btn_xgramFeed) {
+      openController(new com.fahadali.xgram.chats.XgramFeedController(context, context.currentTdlib())); // XGram Feed
     } else if (viewId == R.id.btn_xgramSavedByChat) {
       openController(new com.fahadali.xgram.chats.XgramSavedTopicsController(context, context.currentTdlib())); // XGram
     } else if (viewId == R.id.btn_addAccount) {

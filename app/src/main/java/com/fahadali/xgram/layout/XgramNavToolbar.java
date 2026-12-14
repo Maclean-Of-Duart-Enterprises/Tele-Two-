@@ -167,14 +167,14 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
 
   public static final int DEST_CHATS = XgramNavRail.DEST_CHATS, DEST_CALLS = XgramNavRail.DEST_CALLS,
     DEST_CONTACTS = XgramNavRail.DEST_CONTACTS, DEST_SAVED = XgramNavRail.DEST_SAVED, DEST_SETTINGS = XgramNavRail.DEST_SETTINGS,
-    DEST_PROFILE = 5, DEST_ACTIVITY = XgramNavRail.DEST_ACTIVITY;
+    DEST_PROFILE = 5, DEST_ACTIVITY = XgramNavRail.DEST_ACTIVITY, DEST_FEED = XgramNavRail.DEST_FEED;
   /** Keys by destination, as stored in the tab order (XgramReorder.NAV_BAR). Activity (6) is a tab only while it is on. */
-  public static final String[] TAB_KEYS = {"chats", "calls", "contacts", "saved", "settings", "profile", "activity"};
+  public static final String[] TAB_KEYS = {"chats", "calls", "contacts", "saved", "settings", "profile", "activity", "feed"};
   /**
    * The tabs' order before the user drags one (XgramReorder.NAV_BAR): Chats, Activity, Settings and the profile, the
    * default tabs; the others keep their places among them.
    */
-  public static final String[] DEFAULT_ORDER = {"chats", "activity", "calls", "contacts", "saved", "settings", "profile"};
+  public static final String[] DEFAULT_ORDER = {"chats", "activity", "calls", "contacts", "saved", "settings", "profile", "feed"};
   static final int MIN_TABS = 2, MAX_TABS = 4;
 
   /** Why the toolbar steps aside (a bit each); scrolling down hides it too (or shrinks it: it steps aside shrunk). */
@@ -183,9 +183,9 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
   private static final int FORCE_OWN = FORCE_IME | FORCE_TRANSFORM;
 
   /** Labels: short ones ("Saved"); the full name stays the description. */
-  private static final int[] DEST_TAB_LABEL = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramBottomNavSaved, R.string.Settings, R.string.XgramNavProfileLabel, R.string.XgramActivity};
+  private static final int[] DEST_TAB_LABEL = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramBottomNavSaved, R.string.Settings, R.string.XgramNavProfileLabel, R.string.XgramActivity, R.string.XgramFeed};
   /** Row titles of the settings page. */
-  private static final int[] DEST_TITLE = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramNavRailSavedMessages, R.string.Settings, R.string.XgramNavProfileLabel, R.string.XgramActivity};
+  private static final int[] DEST_TITLE = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramNavRailSavedMessages, R.string.Settings, R.string.XgramNavProfileLabel, R.string.XgramActivity, R.string.XgramFeed};
 
   /** A destination that can be a tab now: Activity only while it is on (its switch, Activity and reminders). */
   private static boolean isAvailable (int dest) {
@@ -530,6 +530,9 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
       }
     }
     if ((bits & (1 << DEST_ACTIVITY)) != 0 && isAvailable(DEST_ACTIVITY)) {
+      count++;
+    }
+    if ((bits & (1 << DEST_FEED)) != 0) {
       count++;
     }
     if (settings.navProfile() == XgramSettings.NAV_PROFILE_TAB) {
@@ -2646,6 +2649,13 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
         }
         break;
       }
+      case DEST_FEED: {
+        c = warmScreen(DEST_FEED);
+        if (c == null) {
+          c = new com.fahadali.xgram.chats.XgramFeedController(context, tdlib);
+        }
+        break;
+      }
       case DEST_PROFILE: {
         final long userId = tdlib.myUserId();
         final TdApi.Chat chat = userId != 0 ? tdlib.chat(ChatId.fromUserId(userId)) : null;
@@ -2692,6 +2702,8 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
         return new SettingsController(context, tdlib);
       case DEST_ACTIVITY:
         return new com.fahadali.xgram.activity.XgramActivityController(context, tdlib);
+      case DEST_FEED:
+        return new com.fahadali.xgram.chats.XgramFeedController(context, tdlib);
       case DEST_CALLS:
         return new CallListController(context, tdlib);
       case DEST_PROFILE: {
@@ -2838,6 +2850,11 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
       case DEST_ACTIVITY: {
         ViewController<?> activity = warmScreen(DEST_ACTIVITY);
         open(DEST_ACTIVITY, activity != null ? activity : new com.fahadali.xgram.activity.XgramActivityController(context, tdlib), drawer);
+        return;
+      }
+      case DEST_FEED: {
+        ViewController<?> feed = warmScreen(DEST_FEED);
+        open(DEST_FEED, feed != null ? feed : new com.fahadali.xgram.chats.XgramFeedController(context, tdlib), drawer);
         return;
       }
     }

@@ -33,8 +33,8 @@ public final class XgramDrawerItemsController extends RecyclerViewController<Voi
   // Telegram X's order. Settings can't be hidden, only moved; Night mode, Expressive design and Ghost mode sit below the line.
   // XGram: public for the Compose Side menu page (xgram-m3e)
   // XGram: Activity first (com.fahadali.xgram.activity); an order saved before it existed keeps it there (no rank)
-  public static final String[] KEYS = {"activity", "story", "contacts", "hub", "calls", "saved", "bookmarks", "later", "saved_by_chat", "settings", "invite", "proxy", "help"};
-  public static final int[] NAMES = {R.string.XgramActivity, R.string.XgramStoryPostItem, R.string.Contacts, R.string.XgramHub, R.string.Calls, R.string.SavedMessages, R.string.XgramBookmarks, R.string.XgramLater, R.string.XgramSavedByChat, R.string.Settings, R.string.InviteFriends, R.string.Proxy, R.string.Help};
+  public static final String[] KEYS = {"activity", "story", "contacts", "hub", "calls", "saved", "bookmarks", "later", "feed", "saved_by_chat", "settings", "invite", "proxy", "help"};
+  public static final int[] NAMES = {R.string.XgramActivity, R.string.XgramStoryPostItem, R.string.Contacts, R.string.XgramHub, R.string.Calls, R.string.SavedMessages, R.string.XgramBookmarks, R.string.XgramLater, R.string.XgramFeed, R.string.XgramSavedByChat, R.string.Settings, R.string.InviteFriends, R.string.Proxy, R.string.Help};
   public static final String[] TOGGLE_KEYS = {"night", "expressive", "ghost"};
   public static final int[] TOGGLE_NAMES = {R.string.NightMode, R.string.XgramExpressive, R.string.XgramGhostMode};
   public static final String KEY_SETTINGS = "settings";
@@ -78,6 +78,8 @@ public final class XgramDrawerItemsController extends RecyclerViewController<Voi
       return "bookmarks";
     } else if (id == R.id.btn_xgramLater) {
       return "later"; // XGram Later
+    } else if (id == R.id.btn_xgramFeed) {
+      return "feed"; // XGram Feed
     } else if (id == R.id.btn_xgramSavedByChat) {
       return "saved_by_chat";
     } else if (id == R.id.btn_settings) {
