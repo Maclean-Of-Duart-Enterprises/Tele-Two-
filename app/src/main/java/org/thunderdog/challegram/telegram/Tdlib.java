@@ -11428,6 +11428,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
       case TdApi.UpdateTonWalletState.CONSTRUCTOR:
       case TdApi.UpdateTonWalletTonConnectSession.CONSTRUCTOR:
       case TdApi.UpdateTonWalletTonConnectSessionDisconnectRequired.CONSTRUCTOR:
+        break;
       case TdApi.UpdateSpeechRecognitionInFile.CONSTRUCTOR: // XGram: voice typing's partial text
         com.fahadali.xgram.chats.XgramDictation.onPartialText((TdApi.UpdateSpeechRecognitionInFile) update);
         break;
