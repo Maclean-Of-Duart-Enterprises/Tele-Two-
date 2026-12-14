@@ -113,7 +113,7 @@ public final class XgramNavBar {
 
   /** The labels under the icons: short ones (Saved, not Saved messages; the full name stays the description). */
   private static final int[] DEST_BAR_LABEL = {R.string.Chats, R.string.Calls, R.string.Contacts, R.string.XgramBottomNavSaved, R.string.Settings,
-    R.string.XgramNavProfileLabel /* the toolbar's profile: never on this bar */, R.string.XgramActivity};
+    R.string.XgramNavProfileLabel /* the toolbar's profile: never on this bar */, R.string.XgramActivity, R.string.XgramFeed};
 
   private final BaseActivity context;
   private final MainController list;
@@ -618,6 +618,10 @@ public final class XgramNavBar {
       }
       case XgramNavRail.DEST_ACTIVITY: {
         com.fahadali.xgram.activity.XgramActivity.open(list);
+        break;
+      }
+      case XgramNavRail.DEST_FEED: {
+        list.navigateTo(new com.fahadali.xgram.chats.XgramFeedController(context, tdlib)); // XGram Feed
         break;
       }
     }
