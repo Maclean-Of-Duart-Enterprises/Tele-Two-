@@ -931,10 +931,37 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     UI.post(pendingSearch, 500L); // as Telegram's: 500 ms after the last change
   }
 
+  /**
+   * The search pill leaving (or coming back to) the top of the list: the posts glide up (down) into its place along
+   * with the app bar's own search animation, and the pill fades, instead of the list jumping and leaving a gap.
+   */
+  private void glideSearchRow () {
+    final RecyclerView list = getRecyclerView();
+    if (list == null) {
+      adapter.notifyItemChanged(0);
+      return;
+    }
+    androidx.recyclerview.widget.DefaultItemAnimator animator = new androidx.recyclerview.widget.DefaultItemAnimator() {
+      @Override
+      public boolean canReuseUpdatedViewHolder (@NonNull RecyclerView.ViewHolder viewHolder) {
+        return true; // the pill row itself changes height in place
+      }
+    };
+    animator.setMoveDuration(getSearchTransformDuration());
+    animator.setChangeDuration(getSearchTransformDuration());
+    list.setItemAnimator(animator);
+    adapter.notifyItemChanged(0);
+    list.postDelayed(() -> {
+      if (!isDestroyed() && list.getItemAnimator() == animator && !animator.isRunning()) {
+        list.setItemAnimator(null);
+      }
+    }, getSearchTransformDuration() + 300L);
+  }
+
   @Override
   protected void onEnterSearchMode () {
     super.onEnterSearchMode();
-    adapter.notifyItemChanged(0); // the in-list search pill leaves while the app bar is the search field
+    glideSearchRow(); // the in-list search pill leaves while the app bar is the search field
     updateSavePill();
     updateNewPostsPill();
   }
@@ -942,7 +969,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   @Override
   protected void onAfterLeaveSearchMode () {
     super.onAfterLeaveSearchMode();
-    adapter.notifyItemChanged(0); // the search pill comes back once the flag is off
+    glideSearchRow(); // the search pill comes back once the flag is off
     updateSavePill();
     updateNewPostsPill();
   }
