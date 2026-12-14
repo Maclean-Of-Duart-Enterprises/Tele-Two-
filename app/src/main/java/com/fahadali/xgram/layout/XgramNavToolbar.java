@@ -3061,6 +3061,11 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
     if (dest == DEST_PROFILE) {
       return showAccounts();
     }
+    if (dest == DEST_FEED && tdlib != null && navigation != null && !navigation.isAnimating()) {
+      // Feed settings: interests and the channels Following shows
+      navigation.navigateTo(com.fahadali.xgram.compose.XgramComposeController.create(context, tdlib, com.fahadali.xgram.compose.XgramPage.FEED_INTERESTS));
+      return true;
+    }
     if (dest == DEST_CHATS && canNavigate(false) && navigation.getCurrentStackItem() == root) {
       // The Chats tab's filters (Unread, Groups, Archive...) had only its slide-off menu: while there are no folders
       return root.xgramShowRailFilters();

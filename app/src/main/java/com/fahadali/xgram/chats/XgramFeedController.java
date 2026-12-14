@@ -39,6 +39,7 @@ import org.thunderdog.challegram.loader.ImageReceiver;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
+import org.thunderdog.challegram.tool.Drawables;
 import org.thunderdog.challegram.tool.Fonts;
 import org.thunderdog.challegram.tool.Paints;
 import org.thunderdog.challegram.tool.Screen;
@@ -78,6 +79,22 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   /** TDLib's read place of a feed moved (another device read it). The list keeps its own scroll. */
   public static void onReadPosition (Tdlib tdlib, TdApi.UpdateNewsfeedReadPosition update) { }
+
+  /** "Following" of one chat folder's channels (Feed settings), 0 for every joined channel. */
+  public static final String KEY_FOLDER = "xgram_feed_folder";
+
+  private static int followingFolderId () {
+    return org.thunderdog.challegram.unsorted.Settings.instance().pmc().getInt(KEY_FOLDER, 0);
+  }
+
+  /** Feed settings changed the folder: Following of the open feeds loads again. */
+  public static void onFolderChanged (Tdlib tdlib) {
+    for (XgramFeedController c : new ArrayList<>(live)) {
+      if (c != null && !c.isDestroyed() && c.tdlib == tdlib && c.mode == MODE_FOLLOWING) {
+        c.switchMode(MODE_FOLLOWING, null);
+      }
+    }
+  }
 
   /** Open feeds of this account, so a change on the Interests page refreshes their For you. */
   private static final java.util.Set<XgramFeedController> live = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
@@ -289,7 +306,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     loading = true;
     final int gen = generation;
     final boolean first = serverFrom == null;
-    tdlib.send(new TdApi.GetNewsfeed(0, serverFrom, false, 0, 40), (result, error) -> UI.post(() -> {
+    tdlib.send(new TdApi.GetNewsfeed(followingFolderId(), serverFrom, false, 0, 40), (result, error) -> UI.post(() -> {
       if (gen != generation || isDestroyed()) {
         return;
       }
@@ -328,7 +345,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         }
         if (first && !posts.isEmpty()) {
           TdApi.Message newest = posts.get(0).message;
-          tdlib.send(new TdApi.ReadNewsfeed(0, new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id)), (ok, readError) -> { });
+          tdlib.send(new TdApi.ReadNewsfeed(followingFolderId(), new TdApi.NewsfeedPosition(newest.date, newest.chatId, newest.id)), (ok, readError) -> { });
         }
       }
       adapter.notifyDataSetChanged();
@@ -613,106 +630,456 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }, true);
   }
 
-  // Header: For you · Following · Search, and the Interests icon
+  // Top bar (floats over the list): Interests · For you | Following · compact/full posts. Search is the list's first row.
+
+  private static final String KEY_COMPACT = "xgram_feed_compact";
+  private static final float BAR_HEIGHT = 64f;
+
+  /** Compact rows (a line of text and a thumbnail) or full posts; compact by default. */
+  private boolean compact = true;
 
   private @Nullable HeaderView header;
 
-  private final class HeaderView extends android.widget.LinearLayout {
-    private final android.widget.TextView forYou, following, search;
-    private final android.widget.ImageView interests;
+  private static boolean m3e () {
+    return com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+  }
+
+  private static int m3eColor (int token) {
+    return com.fahadali.xgram.appearance.XgramExpressive.color(token);
+  }
+
+  /** Fill of the bar's buttons and the search field. */
+  private static int controlFill () {
+    return m3e() ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER_HIGH) : Theme.getColor(ColorId.filling);
+  }
+
+  private static int controlText () {
+    return m3e() ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.textLight);
+  }
+
+  private static android.graphics.drawable.Drawable pill (int color, float radiusDp) {
+    android.graphics.drawable.GradientDrawable d = new android.graphics.drawable.GradientDrawable();
+    d.setCornerRadius(Screen.dp(radiusDp));
+    d.setColor(color);
+    return d;
+  }
+
+  private static android.graphics.drawable.Drawable ripple (int color, android.graphics.drawable.Drawable content, boolean oval) {
+    android.graphics.drawable.Drawable mask = oval ? new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.OvalShape()) : pill(0xff000000, 100f);
+    return new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((color & 0x00ffffff) | 0x29000000), content, mask);
+  }
+
+  private static int lineIcon (int res, int line) {
+    int icon = com.fahadali.xgram.appearance.XgramIconPack.map(res);
+    return m3e() && icon == res && line != 0 ? line : icon;
+  }
+
+  private final class HeaderView extends android.widget.FrameLayout {
+    private final android.widget.ImageView interests, size;
+    private final android.widget.LinearLayout segments;
+    private final android.widget.TextView forYou, following;
 
     HeaderView (Context context) {
       super(context);
-      setOrientation(HORIZONTAL);
-      setGravity(android.view.Gravity.CENTER_VERTICAL);
-      android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
-      scroll.setHorizontalScrollBarEnabled(false);
-      android.widget.LinearLayout row = new android.widget.LinearLayout(context);
-      row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
-      // The first chip starts where the page title does; chips and the icon share one center line
-      row.setPadding(Screen.dp(16f), Screen.dp(6f), Screen.dp(8f), Screen.dp(6f));
-      forYou = chip(context, row, R.string.XgramFeedForYou, v -> switchMode(MODE_FOR_YOU, null)); // again: fresh recommendations
-      following = chip(context, row, R.string.XgramFeedFollowing, v -> { if (mode != MODE_FOLLOWING) switchMode(MODE_FOLLOWING, null); });
-      search = chip(context, row, R.string.Search, v -> openSearch());
-      scroll.addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
-      addView(scroll, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
-      // Interests: an icon beside the chips (not a chip of its own), always in reach while the chips scroll
-      interests = new android.widget.ImageView(context);
-      interests.setScaleType(android.widget.ImageView.ScaleType.CENTER);
-      interests.setContentDescription(Lang.getString(R.string.XgramFeedInterests));
-      interests.setOnClickListener(v -> openInterests());
-      org.thunderdog.challegram.tool.Views.setClickable(interests);
-      android.widget.LinearLayout.LayoutParams iconParams = new android.widget.LinearLayout.LayoutParams(Screen.dp(40f), Screen.dp(40f));
-      iconParams.rightMargin = Screen.dp(12f);
-      addView(interests, iconParams);
+      int side = Screen.dp(12f);
+      setPadding(side, 0, side, 0);
+      interests = circle(context, android.view.Gravity.START | android.view.Gravity.CENTER_VERTICAL, R.string.XgramFeedInterests, v -> openInterests());
+      size = circle(context, android.view.Gravity.END | android.view.Gravity.CENTER_VERTICAL, R.string.XgramFeedExpand, v -> setCompact(!compact));
+      segments = new android.widget.LinearLayout(context);
+      segments.setOrientation(android.widget.LinearLayout.HORIZONTAL);
+      int inset = Screen.dp(4f);
+      segments.setPadding(inset, inset, inset, inset);
+      forYou = segment(context, R.string.XgramFeedForYou, v -> switchMode(MODE_FOR_YOU, null)); // again: fresh recommendations
+      following = segment(context, R.string.XgramFeedFollowing, v -> { if (mode != MODE_FOLLOWING) switchMode(MODE_FOLLOWING, null); });
+      addView(segments, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(48f), android.view.Gravity.CENTER));
       update();
     }
 
-    private android.widget.TextView chip (Context context, android.widget.LinearLayout row, int stringRes, View.OnClickListener listener) {
-      android.widget.TextView chip = new android.widget.TextView(context);
-      chip.setText(Lang.getString(stringRes));
-      chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 14f);
-      chip.setTypeface(Fonts.getRobotoMedium());
-      chip.setGravity(android.view.Gravity.CENTER);
-      chip.setSingleLine(true);
-      int h = Screen.dp(16f);
-      chip.setPadding(h, 0, h, 0);
-      chip.setOnClickListener(listener);
-      org.thunderdog.challegram.tool.Views.setClickable(chip);
-      android.widget.LinearLayout.LayoutParams params = new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(36f));
-      params.rightMargin = Screen.dp(8f);
-      row.addView(chip, params);
-      return chip;
+    private android.widget.ImageView circle (Context context, int gravity, int description, View.OnClickListener listener) {
+      android.widget.ImageView view = new android.widget.ImageView(context);
+      view.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+      view.setContentDescription(Lang.getString(description));
+      view.setOnClickListener(listener);
+      org.thunderdog.challegram.tool.Views.setClickable(view);
+      addView(view, new android.widget.FrameLayout.LayoutParams(Screen.dp(48f), Screen.dp(48f), gravity));
+      return view;
+    }
+
+    private android.widget.TextView segment (Context context, int stringRes, View.OnClickListener listener) {
+      android.widget.TextView view = new android.widget.TextView(context);
+      view.setText(Lang.getString(stringRes));
+      view.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f);
+      view.setTypeface(Fonts.getRobotoMedium());
+      view.setGravity(android.view.Gravity.CENTER);
+      view.setSingleLine(true);
+      int h = Screen.dp(18f);
+      view.setPadding(h, 0, h, 0);
+      view.setOnClickListener(listener);
+      org.thunderdog.challegram.tool.Views.setClickable(view);
+      segments.addView(view, new android.widget.LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT));
+      return view;
     }
 
     void update () {
-      style(forYou, mode == MODE_FOR_YOU);
-      style(following, mode == MODE_FOLLOWING);
-      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
-      // Expressive: a tonal icon button (filled circle) with the Line pack's outlined icon; classic: Telegram X's plain icon
-      int icon = com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_tune_24);
-      if (m3e && icon == R.drawable.baseline_tune_24) {
-        icon = R.drawable.xgl_tune;
+      final boolean m3e = m3e();
+      final int fill = controlFill(), text = controlText();
+      final int iconColor = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE) : Theme.getColor(ColorId.icon);
+      interests.setImageResource(lineIcon(R.drawable.baseline_tune_24, R.drawable.xgl_tune));
+      size.setImageResource(compact ? R.drawable.xgram_feed_expand : R.drawable.xgram_feed_compact);
+      size.setContentDescription(Lang.getString(compact ? R.string.XgramFeedExpand : R.string.XgramFeedCompact));
+      for (android.widget.ImageView view : new android.widget.ImageView[] {interests, size}) {
+        view.setColorFilter(iconColor);
+        android.graphics.drawable.GradientDrawable circle = new android.graphics.drawable.GradientDrawable();
+        circle.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        circle.setColor(fill);
+        view.setBackground(ripple(iconColor, circle, true));
       }
-      interests.setImageResource(icon);
-      int iconColor = m3e ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER) : Theme.getColor(ColorId.icon);
-      interests.setColorFilter(iconColor);
-      android.graphics.drawable.GradientDrawable fill = null;
-      if (m3e) {
-        fill = new android.graphics.drawable.GradientDrawable();
-        fill.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        fill.setColor(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER));
+      segments.setBackground(pill(fill, 24f));
+      final int selectedFill = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : Theme.getColor(ColorId.fillingPressed);
+      final int selectedText = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER) : Theme.getColor(ColorId.text);
+      android.widget.TextView[] views = {forYou, following};
+      boolean[] selected = {mode == MODE_FOR_YOU, mode == MODE_FOLLOWING};
+      for (int i = 0; i < views.length; i++) {
+        views[i].setTextColor(selected[i] ? selectedText : text);
+        views[i].setBackground(ripple(selectedText, selected[i] ? pill(selectedFill, 20f) : null, false));
       }
-      android.graphics.drawable.ShapeDrawable mask = new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.OvalShape());
-      interests.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((iconColor & 0x00ffffff) | 0x29000000), fill, mask));
-      style(search, mode == MODE_SEARCH);
-      if (mode == MODE_SEARCH && query != null) {
-        search.setText(query);
-      } else {
-        search.setText(Lang.getString(R.string.Search));
+      // A fade from the page color, so the list scrolling under the bar stays out of the buttons' way
+      int background = Theme.getColor(getRecyclerBackground());
+      android.graphics.drawable.GradientDrawable fade = new android.graphics.drawable.GradientDrawable(
+        android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM,
+        new int[] {background, background, background & 0x00ffffff}
+      );
+      setBackground(fade);
+    }
+  }
+
+  private void setCompact (boolean compact) {
+    if (this.compact == compact) {
+      return;
+    }
+    this.compact = compact;
+    org.thunderdog.challegram.unsorted.Settings.instance().pmc().putBoolean(KEY_COMPACT, compact);
+    if (header != null) {
+      header.update();
+    }
+    adapter.notifyDataSetChanged();
+  }
+
+  /** The list's first row: a search field (the query, while searching); a tap asks for words. */
+  private final class SearchRowView extends View {
+    private final TextPaint paint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private final RectF rect = new RectF();
+
+    SearchRowView (Context context) {
+      super(context);
+      org.thunderdog.challegram.tool.Views.setClickable(this);
+      setOnClickListener(v -> openSearch());
+    }
+
+    @Override
+    protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
+      setMeasuredDimension(MeasureSpec.getSize(widthMeasureSpec), Screen.dp(64f));
+    }
+
+    @Override
+    protected void onDraw (Canvas c) {
+      final int side = Screen.dp(16f);
+      rect.set(side, Screen.dp(6f), getWidth() - side, getHeight() - Screen.dp(10f));
+      final float radius = rect.height() / 2f;
+      c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(controlFill()));
+      if (isPressed()) {
+        c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x14)));
+      }
+      final int color = controlText();
+      android.graphics.drawable.Drawable icon = Drawables.get(getResources(), lineIcon(R.drawable.baseline_search_24, R.drawable.xgl_search));
+      final boolean rtl = Lang.rtl();
+      final float iconX = rtl ? rect.right - Screen.dp(16f) - Screen.dp(24f) : rect.left + Screen.dp(16f);
+      if (icon != null) {
+        Drawables.draw(c, icon, iconX, rect.centerY() - Screen.dp(12f), Paints.getPorterDuffPaint(color));
+      }
+      paint.setTypeface(Fonts.getRobotoRegular());
+      paint.setTextSize(Screen.dp(16f));
+      boolean searching = mode == MODE_SEARCH && !TextUtils.isEmpty(query);
+      paint.setColor(searching ? Theme.getColor(ColorId.text) : color);
+      final float textWidth = rect.width() - Screen.dp(16f + 24f + 16f + 16f);
+      CharSequence text = TextUtils.ellipsize(searching ? query : Lang.getString(R.string.Search), paint, textWidth, TextUtils.TruncateAt.END);
+      float textX = rtl ? iconX - Screen.dp(16f) - paint.measureText(text, 0, text.length()) : iconX + Screen.dp(24f + 16f);
+      c.drawText(text, 0, text.length(), textX, rect.centerY() + Screen.dp(5.5f), paint);
+    }
+
+    @Override
+    public boolean onTouchEvent (MotionEvent event) {
+      boolean result = super.onTouchEvent(event);
+      invalidate();
+      return result;
+    }
+  }
+
+  // Pull to refresh: dragging down at the top of the list shows a circle with an arrow; let go past it and the feed
+  // loads again, the arrow spinning until the first posts are in.
+
+  private @Nullable PullView pull;
+  private float pullDistance;
+  private boolean refreshing;
+
+  private static float pullThreshold () {
+    return Screen.dp(72f);
+  }
+
+  private boolean isRefreshDone () {
+    return !loading && (finished || !posts.isEmpty());
+  }
+
+  private void refresh () {
+    refreshing = true;
+    switchMode(mode, query);
+    if (pull != null) {
+      pull.sync();
+    }
+  }
+
+  private final RecyclerView.OnItemTouchListener pullListener = new RecyclerView.OnItemTouchListener() {
+    private float startY;
+    private boolean tracking;
+
+    @Override
+    public boolean onInterceptTouchEvent (@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+      switch (e.getActionMasked()) {
+        case MotionEvent.ACTION_DOWN:
+          startY = e.getY();
+          tracking = false;
+          break;
+        case MotionEvent.ACTION_MOVE:
+          if (!refreshing && !rv.canScrollVertically(-1) && e.getY() - startY > Screen.dp(12f)) {
+            tracking = true;
+            startY = e.getY();
+            return true;
+          }
+          break;
+      }
+      return false;
+    }
+
+    @Override
+    public void onTouchEvent (@NonNull RecyclerView rv, @NonNull MotionEvent e) {
+      if (!tracking) {
+        return;
+      }
+      switch (e.getActionMasked()) {
+        case MotionEvent.ACTION_MOVE:
+          // Resists more the further it goes
+          float dy = Math.max(0, e.getY() - startY);
+          pullDistance = pullThreshold() * 1.6f * (1f - (float) Math.exp(-dy / (pullThreshold() * 1.6f)));
+          break;
+        case MotionEvent.ACTION_UP:
+        case MotionEvent.ACTION_CANCEL:
+          tracking = false;
+          boolean go = e.getActionMasked() == MotionEvent.ACTION_UP && pullDistance >= pullThreshold();
+          pullDistance = 0;
+          if (go) {
+            refresh();
+          }
+          break;
+      }
+      if (pull != null) {
+        pull.sync();
       }
     }
 
-    private void style (android.widget.TextView chip, boolean selected) {
-      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
-      int fill, text, stroke;
-      if (m3e) {
-        fill = selected ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : 0;
-        text = com.fahadali.xgram.appearance.XgramExpressive.color(selected ? com.fahadali.xgram.appearance.XgramExpressive.ON_SECONDARY_CONTAINER : com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT);
-        stroke = selected ? 0 : com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.OUTLINE_VARIANT);
-      } else {
-        fill = selected ? Theme.getColor(ColorId.fillingPressed) : 0;
-        text = Theme.getColor(selected ? ColorId.text : ColorId.textLight);
-        stroke = selected ? 0 : Theme.getColor(ColorId.separator);
+    @Override
+    public void onRequestDisallowInterceptTouchEvent (boolean disallowIntercept) { }
+  };
+
+  private final class PullView extends View {
+    private final RectF rect = new RectF();
+    private final Paint arc = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private float shown;
+
+    PullView (Context context) {
+      super(context);
+      setAlpha(0f);
+      arc.setStyle(Paint.Style.STROKE);
+      arc.setStrokeCap(Paint.Cap.ROUND);
+    }
+
+    private final Runnable syncNext = this::sync;
+
+    /** Places the circle for the pull (or the refresh); eases it away when let go. */
+    void sync () {
+      if (refreshing && isRefreshDone()) {
+        refreshing = false;
       }
-      android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-      bg.setCornerRadius(Screen.dp(m3e ? 18f : 8f));
-      bg.setColor(fill);
-      if (stroke != 0) {
-        bg.setStroke(Math.max(1, Screen.dp(1f)), stroke);
+      float target = refreshing ? 1f : Math.min(1f, pullDistance / pullThreshold());
+      shown = pullDistance > 0 || refreshing ? target : Math.max(0f, shown - .12f);
+      setTranslationY(Screen.dp(BAR_HEIGHT) + Screen.dp(64f) - Screen.dp(40f) + (Screen.dp(40f) + Screen.dp(12f)) * shown);
+      setAlpha(shown);
+      invalidate();
+      removeCallbacks(syncNext);
+      if (refreshing || (pullDistance <= 0 && shown > 0f)) {
+        postOnAnimation(syncNext);
       }
-      chip.setBackground(bg);
-      chip.setTextColor(text);
+    }
+
+    @Override
+    protected void onDraw (Canvas c) {
+      if (shown <= 0f) {
+        return;
+      }
+      float target = refreshing ? 1f : Math.min(1f, pullDistance / pullThreshold());
+      final boolean m3e = m3e();
+      final float cx = getWidth() / 2f, cy = getHeight() / 2f;
+      c.drawCircle(cx, cy, getWidth() / 2f, Paints.fillingPaint(controlFill()));
+      int color = m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.progress);
+      arc.setColor(color);
+      arc.setStrokeWidth(Screen.dp(2.5f));
+      float r = Screen.dp(9f);
+      rect.set(cx - r, cy - r, cx + r, cy + r);
+      float start = refreshing ? (android.os.SystemClock.uptimeMillis() % 1000L) * .36f : -90f + 270f * target;
+      c.drawArc(rect, start, refreshing ? 270f : 270f * target, false, arc);
+    }
+  }
+
+  /**
+   * The feed's "What are you interested in?" block: Telegram's categories as chips, centered; a tap picks or drops one
+   * at once (For you takes it on its next load, so the list doesn't jump).
+   */
+  private final class InterestsCardView extends ViewGroup {
+    private final android.widget.TextView title;
+    private final List<android.widget.TextView> chips = new ArrayList<>();
+    private final java.util.HashSet<Integer> selected = new java.util.HashSet<>();
+    private boolean requested;
+
+    InterestsCardView (Context context) {
+      super(context);
+      title = new android.widget.TextView(context);
+      title.setText(Lang.getString(R.string.XgramFeedWhatInterests));
+      title.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 16f);
+      title.setTypeface(Fonts.getRobotoMedium());
+      title.setGravity(android.view.Gravity.CENTER);
+      addView(title);
+    }
+
+    void load () {
+      title.setTextColor(Theme.getColor(ColorId.text));
+      if (requested) {
+        restyle();
+        return;
+      }
+      requested = true;
+      tdlib.send(new TdApi.GetNewsfeedInterestCategories(), (result, error) -> UI.post(() -> {
+        if (error != null || isDestroyed()) {
+          return;
+        }
+        selected.clear();
+        for (int id : result.selectedCategoryIds) {
+          selected.add(id);
+        }
+        for (android.widget.TextView chip : chips) {
+          removeView(chip);
+        }
+        chips.clear();
+        for (TdApi.NewsfeedInterestCategory category : result.categories) {
+          android.widget.TextView chip = new android.widget.TextView(getContext());
+          chip.setText(TextUtils.isEmpty(category.emoji) ? category.title : category.emoji + " " + category.title);
+          chip.setTextSize(android.util.TypedValue.COMPLEX_UNIT_DIP, 15f);
+          chip.setTypeface(Fonts.getRobotoMedium());
+          chip.setGravity(android.view.Gravity.CENTER);
+          chip.setSingleLine(true);
+          chip.setPadding(Screen.dp(14f), 0, Screen.dp(14f), 0);
+          chip.setTag(category.id);
+          chip.setOnClickListener(v -> toggle((int) v.getTag()));
+          org.thunderdog.challegram.tool.Views.setClickable(chip);
+          chips.add(chip);
+          addView(chip);
+        }
+        restyle();
+        requestLayout();
+      }));
+    }
+
+    private void toggle (int id) {
+      if (!selected.remove(id)) {
+        selected.add(id);
+      }
+      restyle();
+      int[] ids = new int[selected.size()];
+      int i = 0;
+      for (int value : selected) {
+        ids[i++] = value;
+      }
+      tdlib.send(new TdApi.SetNewsfeedInterestCategories(ids), (ok, error) -> {
+        if (error != null) {
+          UI.showError(error);
+        }
+      });
+    }
+
+    private void restyle () {
+      final boolean m3e = m3e();
+      for (android.widget.TextView chip : chips) {
+        boolean on = selected.contains((Integer) chip.getTag());
+        int fill = on
+          ? (m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive))
+          : controlFill();
+        int text = on
+          ? (m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_PRIMARY) : Theme.getColor(ColorId.fillingPositiveContent))
+          : (m3e ? m3eColor(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE) : Theme.getColor(ColorId.text));
+        chip.setTextColor(text);
+        chip.setBackground(ripple(text, pill(fill, 20f), false));
+      }
+    }
+
+    @Override
+    protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
+      final int width = MeasureSpec.getSize(widthMeasureSpec);
+      final int side = Screen.dp(16f), gap = Screen.dp(8f), chipHeight = Screen.dp(40f);
+      title.measure(MeasureSpec.makeMeasureSpec(width - side * 2, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED));
+      int y = Screen.dp(16f) + title.getMeasuredHeight() + Screen.dp(12f);
+      int lineWidth = 0;
+      int rows = chips.isEmpty() ? 0 : 1;
+      for (android.widget.TextView chip : chips) {
+        chip.measure(MeasureSpec.makeMeasureSpec(width - side * 2, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(chipHeight, MeasureSpec.EXACTLY));
+        int w = chip.getMeasuredWidth();
+        if (lineWidth > 0 && lineWidth + gap + w > width - side * 2) {
+          rows++;
+          lineWidth = w;
+        } else {
+          lineWidth += (lineWidth > 0 ? gap : 0) + w;
+        }
+      }
+      int height = y + rows * chipHeight + Math.max(0, rows - 1) * gap + Screen.dp(20f);
+      setMeasuredDimension(width, height);
+    }
+
+    @Override
+    protected void onLayout (boolean changed, int l, int t, int r, int b) {
+      final int width = r - l;
+      final int side = Screen.dp(16f), gap = Screen.dp(8f), chipHeight = Screen.dp(40f);
+      title.layout(side, Screen.dp(16f), width - side, Screen.dp(16f) + title.getMeasuredHeight());
+      int y = Screen.dp(16f) + title.getMeasuredHeight() + Screen.dp(12f);
+      // Lines of chips, each centered
+      int start = 0;
+      while (start < chips.size()) {
+        int end = start, lineWidth = 0;
+        while (end < chips.size()) {
+          int w = chips.get(end).getMeasuredWidth();
+          if (lineWidth > 0 && lineWidth + gap + w > width - side * 2) {
+            break;
+          }
+          lineWidth += (lineWidth > 0 ? gap : 0) + w;
+          end++;
+        }
+        int x = (width - lineWidth) / 2;
+        for (int i = start; i < end; i++) {
+          android.widget.TextView chip = chips.get(i);
+          int w = chip.getMeasuredWidth();
+          int cx = Lang.rtl() ? width - x - w : x;
+          chip.layout(cx, y, cx + w, y + chipHeight);
+          x += w + gap;
+        }
+        y += chipHeight + gap;
+        start = end;
+      }
     }
   }
 
@@ -743,16 +1110,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
         });
         view = post;
       } else if (viewType == TYPE_HEADER) {
-        header = new HeaderView(parent.getContext());
-        view = header;
+        view = new SearchRowView(parent.getContext());
       } else if (viewType == TYPE_INTERESTS) {
-        FooterView card = new FooterView(parent.getContext());
-        card.setText(Lang.getString(R.string.XgramFeedPickInterests));
-        card.setTextColor(Theme.getColor(ColorId.textLink));
-        card.setPadding(Screen.dp(24f), Screen.dp(18f), Screen.dp(24f), Screen.dp(18f));
-        card.setOnClickListener(v -> openInterests());
-        org.thunderdog.challegram.tool.Views.setClickable(card);
-        view = card;
+        view = new InterestsCardView(parent.getContext());
       } else {
         view = new FooterView(parent.getContext());
       }
@@ -764,9 +1124,11 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     public void onBindViewHolder (@NonNull RecyclerView.ViewHolder holder, int position) {
       if (holder.itemView instanceof PostView) {
         Item item = posts.get(position - 1);
-        ((PostView) holder.itemView).setMessage(item);
-      } else if (holder.itemView instanceof HeaderView) {
-        ((HeaderView) holder.itemView).update();
+        ((PostView) holder.itemView).setMessage(item, compact);
+      } else if (holder.itemView instanceof InterestsCardView) {
+        ((InterestsCardView) holder.itemView).load();
+      } else if (holder.itemView instanceof SearchRowView) {
+        holder.itemView.invalidate();
       } else if (holder.getItemViewType() == TYPE_FOOTER) {
         String text;
         if (errorText != null) {
@@ -815,8 +1177,26 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   };
 
   @Override
+  protected View onCreateView (Context context) {
+    View root = super.onCreateView(context);
+    if (root instanceof android.widget.FrameLayout) {
+      android.widget.FrameLayout frame = (android.widget.FrameLayout) root;
+      pull = new PullView(context);
+      frame.addView(pull, new android.widget.FrameLayout.LayoutParams(Screen.dp(40f), Screen.dp(40f), android.view.Gravity.TOP | android.view.Gravity.CENTER_HORIZONTAL));
+      header = new HeaderView(context);
+      frame.addView(header, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(BAR_HEIGHT), android.view.Gravity.TOP));
+    }
+    return root;
+  }
+
+  @Override
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
     live.add(this);
+    compact = org.thunderdog.challegram.unsorted.Settings.instance().pmc().getBoolean(KEY_COMPACT, true);
+    // The list starts under the floating bar and scrolls beneath it
+    recyclerView.setPadding(recyclerView.getPaddingLeft(), Screen.dp(BAR_HEIGHT), recyclerView.getPaddingRight(), recyclerView.getPaddingBottom());
+    recyclerView.setClipToPadding(false);
+    recyclerView.addOnItemTouchListener(pullListener);
     recyclerView.setAdapter(adapter);
     recyclerView.setItemAnimator(null);
     recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -869,29 +1249,34 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
   }
 
-  /** One post: the channel's photo, name and time, the text (up to 12 lines) and its picture, on a rounded card. */
+  /**
+   * One post, as a row of the list (no card): compact, the channel's small photo, name and age on one line, three lines
+   * of text and the picture as a thumbnail at the end; full, the photo beside the post, the name in the channel's color
+   * with views and age, the text (up to 20 lines) and the picture at full width. A line under each.
+   */
   private static final class PostView extends View {
     private final Tdlib tdlib;
     private final AvatarReceiver avatar;
     private final ImageReceiver media;
     @Nullable Item item;
     @Nullable TdApi.Message message;
-    private String title = "", meta = "";
+    private String title = "", age = "", views = "", duration = "";
     private String body = "";
-    private boolean hasMedia, isVideo;
+    private int nameColor;
+    private boolean hasMedia, isVideo, compact = true;
     private int mediaWidth, mediaHeight;
     @Nullable private ImageFile mediaFile;
     private StaticLayout bodyLayout;
     private int layoutWidth = -1;
 
-    private static final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), metaPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
+    private static final TextPaint titlePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), metaPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), bodyPaint = new TextPaint(Paint.ANTI_ALIAS_FLAG), badgePaint = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rect = new RectF();
 
     PostView (Context context, Tdlib tdlib) {
       super(context);
       this.tdlib = tdlib;
       this.avatar = new AvatarReceiver(this);
-      this.media = new ImageReceiver(this, Screen.dp(14f));
+      this.media = new ImageReceiver(this, Screen.dp(10f));
       setWillNotDraw(false);
       org.thunderdog.challegram.tool.Views.setClickable(this);
     }
@@ -911,32 +1296,54 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       media.destroy();
     }
 
-    void setMessage (Item item) {
+    /** "5m", "3h", then Telegram X's short date ("yesterday", "Dec 12"). */
+    private static String age (int date) {
+      long seconds = Math.max(0, System.currentTimeMillis() / 1000L - date);
+      if (seconds < 60) {
+        return Lang.getString(R.string.XgramFeedAgeNow);
+      }
+      if (seconds < 3600) {
+        return Lang.getString(R.string.XgramFeedAgeMinutes, seconds / 60);
+      }
+      if (seconds < 86400) {
+        return Lang.getString(R.string.XgramFeedAgeHours, seconds / 3600);
+      }
+      return Lang.getRelativeTimestampShort(date, TimeUnit.SECONDS);
+    }
+
+    void setMessage (Item item, boolean compact) {
       this.item = item;
+      this.compact = compact;
       final TdApi.Message message = item.message;
       this.message = message;
       TdApi.Chat chat = tdlib.chat(message.chatId);
       title = chat != null ? chat.title : tdlib.chatTitle(message.chatId);
-      String time = Lang.getRelativeTimestamp(message.date, TimeUnit.SECONDS);
-      int views = message.interactionInfo != null ? message.interactionInfo.viewCount : 0;
-      meta = views > 0 ? time + "  ·  " + Lang.getString(R.string.XgramFeedViews, org.thunderdog.challegram.tool.Strings.buildCounter(views)) : time;
+      nameColor = tdlib.chatAccentColor(message.chatId).getNameColor();
+      age = age(message.date);
+      int viewCount = message.interactionInfo != null ? message.interactionInfo.viewCount : 0;
+      views = viewCount > 0 ? org.thunderdog.challegram.tool.Strings.buildCounter(viewCount) : "";
       String text = TD.getTextFromMessageSpoilerless(message);
       if (TextUtils.isEmpty(text)) {
         ContentPreview preview = ContentPreview.getChatListPreview(tdlib, message.chatId, message, true);
         text = preview != null ? preview.buildText(false) : "";
       }
       body = text != null ? text.trim() : "";
+      if (compact) {
+        body = body.replaceAll("\\s*\\n+\\s*", "  ");
+      }
       avatar.requestChat(tdlib, message.chatId, AvatarReceiver.Options.NONE);
       int[] size = new int[2];
       mediaFile = mediaOf(tdlib, message.content, size);
       hasMedia = mediaFile != null;
       isVideo = message.content.getConstructor() == TdApi.MessageVideo.CONSTRUCTOR;
+      duration = isVideo ? org.thunderdog.challegram.tool.Strings.buildDuration(((TdApi.MessageVideo) message.content).video.duration) : "";
       mediaWidth = size[0];
       mediaHeight = size[1];
       if (mediaFile != null) {
         mediaFile.setScaleType(ImageFile.CENTER_CROP);
-        mediaFile.setSize(Screen.dp(420f));
+        mediaFile.setSize(Screen.dp(compact ? 160f : 420f));
       }
+      media.setRadius(Screen.dp(compact ? 10f : 14f));
       media.requestFile(mediaFile);
       layoutWidth = -1;
       requestLayout();
@@ -986,10 +1393,19 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       return null;
     }
 
-    private static final float MARGIN = 10f, PADDING = 14f, AVATAR = 40f;
+    private static final float SIDE = 16f, VERTICAL = 12f, THUMB = 76f, SMALL_AVATAR = 20f, AVATAR = 40f, GAP = 12f;
 
-    private int contentWidth (int width) {
-      return Math.max(1, width - Screen.dp(MARGIN) * 2 - Screen.dp(PADDING) * 2);
+    /** Where the text starts and how wide it is, for this width. */
+    private int textLeft () {
+      return compact ? Screen.dp(SIDE) : Screen.dp(SIDE) + Screen.dp(AVATAR) + Screen.dp(GAP);
+    }
+
+    private int textWidth (int width) {
+      int right = width - Screen.dp(SIDE);
+      if (compact && hasMedia) {
+        right -= Screen.dp(THUMB) + Screen.dp(GAP);
+      }
+      return Math.max(1, right - textLeft());
     }
 
     private void prepare (int width) {
@@ -1002,15 +1418,16 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       metaPaint.setTypeface(Fonts.getRobotoRegular());
       metaPaint.setTextSize(Screen.dp(13f));
       bodyPaint.setTypeface(Fonts.getRobotoRegular());
-      bodyPaint.setTextSize(Screen.dp(15f));
-      int w = contentWidth(width);
+      bodyPaint.setTextSize(Screen.dp(compact ? 15f : 16f));
+      badgePaint.setTypeface(Fonts.getRobotoMedium());
+      badgePaint.setTextSize(Screen.dp(11f));
       if (TextUtils.isEmpty(body)) {
         bodyLayout = null;
       } else {
-        bodyLayout = StaticLayout.Builder.obtain(body, 0, body.length(), bodyPaint, w)
+        bodyLayout = StaticLayout.Builder.obtain(body, 0, body.length(), bodyPaint, textWidth(width))
           .setAlignment(Layout.Alignment.ALIGN_NORMAL)
-          .setLineSpacing(Screen.dp(2f), 1f)
-          .setMaxLines(12)
+          .setLineSpacing(Screen.dp(compact ? 1f : 2f), 1f)
+          .setMaxLines(compact ? 3 : 20)
           .setEllipsize(TextUtils.TruncateAt.END)
           .build();
       }
@@ -1020,71 +1437,128 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
       if (!hasMedia) {
         return 0;
       }
-      int w = contentWidth(width);
+      int w = textWidth(width);
       float ratio = mediaWidth > 0 && mediaHeight > 0 ? (float) mediaHeight / mediaWidth : .75f;
       return Math.max(Screen.dp(120f), Math.min(Screen.dp(420f), Math.round(w * ratio)));
+    }
+
+    /** Height of the name line; the text starts under it. */
+    private static int nameLine () {
+      return Screen.dp(24f);
     }
 
     @Override
     protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
       int width = MeasureSpec.getSize(widthMeasureSpec);
       prepare(width);
-      int height = Screen.dp(MARGIN) / 2 + Screen.dp(PADDING) + Screen.dp(AVATAR) + Screen.dp(PADDING);
-      if (bodyLayout != null) {
-        height += bodyLayout.getHeight() + Screen.dp(10f);
+      int height;
+      if (compact) {
+        int text = nameLine() + (bodyLayout != null ? Screen.dp(2f) + bodyLayout.getHeight() : 0);
+        height = Screen.dp(VERTICAL) * 2 + Math.max(text, hasMedia ? Screen.dp(THUMB) : 0);
+      } else {
+        int content = nameLine();
+        if (bodyLayout != null) {
+          content += Screen.dp(2f) + bodyLayout.getHeight();
+        }
+        if (hasMedia) {
+          content += Screen.dp(10f) + mediaDrawHeight(width);
+        }
+        height = Screen.dp(VERTICAL) * 2 + Math.max(content, Screen.dp(AVATAR));
       }
-      if (hasMedia) {
-        height += mediaDrawHeight(width) + Screen.dp(10f);
-      }
-      height += Screen.dp(MARGIN) / 2;
       setMeasuredDimension(width, height);
+    }
+
+    private int x (int left, int w) {
+      // Mirrors a box for right-to-left text
+      return Lang.rtl() ? getWidth() - left - w : left;
     }
 
     @Override
     protected void onDraw (Canvas c) {
       final int width = getWidth();
       prepare(width);
-      final int margin = Screen.dp(MARGIN), padding = Screen.dp(PADDING);
-      rect.set(margin, margin / 2f, width - margin, getHeight() - margin / 2f);
-      final float radius = Screen.dp(com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? 20f : 12f);
-      c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(Theme.getColor(ColorId.filling)));
       if (isPressed()) {
-        c.drawRoundRect(rect, radius, radius, Paints.fillingPaint(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x14)));
+        c.drawRect(0, 0, width, getHeight(), Paints.fillingPaint(androidx.core.graphics.ColorUtils.setAlphaComponent(Theme.getColor(ColorId.text), 0x10)));
+      }
+      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+      final int side = Screen.dp(SIDE), top = Screen.dp(VERTICAL);
+      final int textLeft = textLeft(), textWidth = textWidth(width);
+      final int textColor = Theme.getColor(ColorId.text), lightColor = Theme.getColor(ColorId.textLight);
+      metaPaint.setColor(lightColor);
+
+      // Name line
+      int nameLeft = textLeft;
+      if (compact) {
+        int small = Screen.dp(SMALL_AVATAR);
+        int ax = x(side, small);
+        avatar.setBounds(ax, top + (nameLine() - small) / 2, ax + small, top + (nameLine() - small) / 2 + small);
+        avatar.draw(c);
+        nameLeft = side + small + Screen.dp(8f);
+      } else {
+        int size = Screen.dp(AVATAR);
+        int ax = x(side, size);
+        avatar.setBounds(ax, top, ax + size, top + size);
+        avatar.draw(c);
+      }
+      final int nameRight = textLeft + textWidth;
+      final float baseline = top + Screen.dp(17f);
+      // Full posts: views and age at the end of the line; compact: the age right after the name
+      String meta = compact ? age : (TextUtils.isEmpty(views) ? age : views + "   " + age);
+      float metaWidth = metaPaint.measureText(meta);
+      float eye = !compact && !TextUtils.isEmpty(views) ? Screen.dp(18f) : 0;
+      titlePaint.setColor(compact ? textColor : nameColor);
+      float nameMax = Math.max(0, nameRight - nameLeft - metaWidth - eye - Screen.dp(8f));
+      CharSequence name = TextUtils.ellipsize(title, titlePaint, nameMax, TextUtils.TruncateAt.END);
+      float nameWidth = titlePaint.measureText(name, 0, name.length());
+      c.drawText(name, 0, name.length(), x(nameLeft, Math.round(nameWidth)), baseline, titlePaint);
+      if (compact) {
+        int ageLeft = nameLeft + Math.round(nameWidth) + Screen.dp(6f);
+        c.drawText(meta, x(ageLeft, Math.round(metaWidth)), baseline, metaPaint);
+      } else {
+        int metaLeft = nameRight - Math.round(metaWidth);
+        c.drawText(meta, x(metaLeft, Math.round(metaWidth)), baseline, metaPaint);
+        if (eye > 0) {
+          android.graphics.drawable.Drawable icon = Drawables.get(getResources(), com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_visibility_14));
+          if (icon != null) {
+            int iconLeft = metaLeft - Screen.dp(17f);
+            Drawables.draw(c, icon, x(iconLeft, Screen.dp(14f)), baseline - Screen.dp(11.5f), Paints.getPorterDuffPaint(lightColor));
+          }
+        }
       }
 
-      final int left = margin + padding;
-      int top = margin / 2 + padding;
-      final int avatarSize = Screen.dp(AVATAR);
-      avatar.setBounds(left, top, left + avatarSize, top + avatarSize);
-      avatar.draw(c);
-
-      final int textLeft = left + avatarSize + Screen.dp(12f);
-      final int textWidth = Math.max(1, width - margin - padding - textLeft);
-      titlePaint.setColor(Theme.getColor(ColorId.text));
-      metaPaint.setColor(Theme.getColor(ColorId.textLight));
-      CharSequence t = TextUtils.ellipsize(title, titlePaint, textWidth, TextUtils.TruncateAt.END);
-      c.drawText(t, 0, t.length(), textLeft, top + Screen.dp(17f), titlePaint);
-      CharSequence m = TextUtils.ellipsize(meta, metaPaint, textWidth, TextUtils.TruncateAt.END);
-      c.drawText(m, 0, m.length(), textLeft, top + Screen.dp(36f), metaPaint);
-      top += avatarSize + Screen.dp(10f);
-
+      // Text
+      int y = top + nameLine();
       if (bodyLayout != null) {
-        bodyPaint.setColor(Theme.getColor(ColorId.text));
+        y += Screen.dp(2f);
+        bodyPaint.setColor(compact ? androidx.core.graphics.ColorUtils.setAlphaComponent(textColor, 0xc8) : textColor);
         c.save();
-        c.translate(left, top);
+        c.translate(x(textLeft, textWidth), y);
         bodyLayout.draw(c);
         c.restore();
-        top += bodyLayout.getHeight() + Screen.dp(10f);
+        y += bodyLayout.getHeight();
       }
+
+      // Picture
       if (hasMedia) {
-        final int mediaHeight = mediaDrawHeight(width);
-        media.setBounds(left, top, width - margin - padding, top + mediaHeight);
+        int mx, my, mw, mh;
+        if (compact) {
+          mw = mh = Screen.dp(THUMB);
+          mx = x(width - side - mw, mw);
+          my = top;
+        } else {
+          mw = textWidth;
+          mh = mediaDrawHeight(width);
+          mx = x(textLeft, mw);
+          my = y + Screen.dp(10f);
+        }
+        media.setBounds(mx, my, mx + mw, my + mh);
         if (media.needPlaceholder()) {
-          rect.set(left, top, width - margin - padding, top + mediaHeight);
-          c.drawRoundRect(rect, Screen.dp(14f), Screen.dp(14f), Paints.fillingPaint(Theme.getColor(ColorId.placeholder)));
+          rect.set(mx, my, mx + mw, my + mh);
+          float r = Screen.dp(compact ? 10f : 14f);
+          c.drawRoundRect(rect, r, r, Paints.fillingPaint(Theme.getColor(ColorId.placeholder)));
         }
         media.draw(c);
-        if (isVideo) {
+        if (isVideo && !compact) {
           final float cx = media.centerX(), cy = media.centerY();
           c.drawCircle(cx, cy, Screen.dp(24f), Paints.fillingPaint(0x66000000));
           android.graphics.Path play = new android.graphics.Path();
@@ -1095,7 +1569,21 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           play.close();
           c.drawPath(play, Paints.fillingPaint(0xffffffff));
         }
+        if (!TextUtils.isEmpty(duration)) {
+          badgePaint.setColor(0xffffffff);
+          float bw = badgePaint.measureText(duration) + Screen.dp(10f), bh = Screen.dp(18f);
+          float inset = Screen.dp(compact ? 4f : 8f);
+          rect.set(mx + mw - inset - bw, my + mh - inset - bh, mx + mw - inset, my + mh - inset);
+          c.drawRoundRect(rect, bh / 2f, bh / 2f, Paints.fillingPaint(0x8c000000));
+          c.drawText(duration, rect.left + Screen.dp(5f), rect.bottom - Screen.dp(5f), badgePaint);
+        }
       }
+
+      // The line under the post, from where the text starts
+      int lineColor = m3e ? androidx.core.graphics.ColorUtils.setAlphaComponent(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.OUTLINE_VARIANT), 0x99) : Theme.getColor(ColorId.separator);
+      int lineLeft = compact ? side : textLeft;
+      int lx = x(lineLeft, width - lineLeft);
+      c.drawRect(lx, getHeight() - Math.max(1, Screen.dp(.5f)), lx + width - lineLeft, getHeight(), Paints.fillingPaint(lineColor));
     }
 
     @Override

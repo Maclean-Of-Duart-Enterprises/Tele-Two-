@@ -1171,6 +1171,17 @@
   <string name="XgramFeedPickInterests">Pick your interests to get better posts</string>
   <string name="XgramFeedNoInterests">No interests to pick yet</string>
   <string name="XgramFeedSearch">Search the News Feed</string>
+  <string name="XgramFeedAgeNow">now</string>
+  <string name="XgramFeedAgeMinutes">%1$dm</string>
+  <string name="XgramFeedAgeHours">%1$dh</string>
+  <string name="XgramFeedSettings">Feed settings</string>
+  <string name="XgramFeedFolders">Following: channels from</string>
+  <string name="XgramFeedFoldersAll">All channels</string>
+  <string name="XgramFeedFoldersInfo">Following shows the channels of the folder you pick.</string>
+  <string name="XgramFeedInterestsHint">Posts on these topics appear in For you.</string>
+  <string name="XgramFeedWhatInterests">What are you interested in?</string>
+  <string name="XgramFeedExpand">Show full posts</string>
+  <string name="XgramFeedCompact">Show compact posts</string>
   <string name="XgramFeedSearchHint">Topic or words</string>
   <string name="XgramFeedNeedPremium">The News Feed needs Telegram Premium on this account. Following still shows your channels.</string>
   <string name="XgramFeedUnavailable">The News Feed isn\'t available for this account yet. Following still shows your channels.</string>
