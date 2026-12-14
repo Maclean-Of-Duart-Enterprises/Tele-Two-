@@ -79,6 +79,18 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
   /** TDLib's read place of a feed moved (another device read it). The list keeps its own scroll. */
   public static void onReadPosition (Tdlib tdlib, TdApi.UpdateNewsfeedReadPosition update) { }
 
+  /** Open feeds of this account, so a change on the Interests page refreshes their For you. */
+  private static final java.util.Set<XgramFeedController> live = java.util.Collections.newSetFromMap(new java.util.WeakHashMap<>());
+
+  /** The Interests page saved a change: For you of the open feeds loads again (on the main thread). */
+  public static void onInterestsChanged (Tdlib tdlib) {
+    for (XgramFeedController c : new ArrayList<>(live)) {
+      if (c != null && !c.isDestroyed() && c.tdlib == tdlib && c.mode == MODE_FOR_YOU) {
+        c.switchMode(MODE_FOR_YOU, null);
+      }
+    }
+  }
+
   // Modes
 
   private static final int MODE_FOR_YOU = 0, MODE_FOLLOWING = 1, MODE_SEARCH = 2;
@@ -585,67 +597,9 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
   }
 
-  private static final int CATEGORY_ID_BASE = 4_100_000;
-
-  /** The interests sheet: Telegram's categories, as checkboxes; saved with Done, then For you refreshes. */
+  /** Interests: a page of its own (Telegram's categories as checkboxes, saved at once). */
   private void openInterests () {
-    tdlib.send(new TdApi.GetNewsfeedInterestCategories(), (result, error) -> UI.post(() -> {
-      if (isDestroyed()) {
-        return;
-      }
-      if (error != null) {
-        UI.showError(error);
-        return;
-      }
-      java.util.HashSet<Integer> selected = new java.util.HashSet<>();
-      for (int categoryId : result.selectedCategoryIds) {
-        selected.add(categoryId);
-      }
-      final List<org.thunderdog.challegram.ui.ListItem> items = new ArrayList<>();
-      for (TdApi.NewsfeedInterestCategory category : result.categories) {
-        String title = TextUtils.isEmpty(category.emoji) ? category.title : category.emoji + "  " + category.title;
-        org.thunderdog.challegram.ui.ListItem item = new org.thunderdog.challegram.ui.ListItem(org.thunderdog.challegram.ui.ListItem.TYPE_CHECKBOX_OPTION, CATEGORY_ID_BASE + category.id, 0, title, selected.contains(category.id));
-        item.setLongId(category.id);
-        items.add(item);
-      }
-      if (items.isEmpty()) {
-        UI.showToast(R.string.XgramFeedNoInterests, android.widget.Toast.LENGTH_SHORT);
-        return;
-      }
-      org.thunderdog.challegram.navigation.SettingsWrapBuilder b = new org.thunderdog.challegram.navigation.SettingsWrapBuilder(R.id.btn_xgramFeedInterests);
-      b.xgramSetHeadline(R.id.btn_xgramFeedInterests, Lang.getString(R.string.XgramFeedInterests));
-      if (!com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
-        b.addHeaderItem(Lang.getString(R.string.XgramFeedInterests));
-      }
-      b.addHeaderItem(new org.thunderdog.challegram.ui.ListItem(org.thunderdog.challegram.ui.ListItem.TYPE_INFO, 0, 0, Lang.getString(R.string.XgramFeedInterestsInfo), false));
-      b.setRawItems(items);
-      b.setSaveStr(R.string.Done);
-      b.setCancelStr(R.string.Cancel);
-      b.setOnActionButtonClick((wrap, view, isCancel) -> {
-        if (isCancel) {
-          return false;
-        }
-        ArrayList<Integer> chosen = new ArrayList<>();
-        for (org.thunderdog.challegram.ui.ListItem item : items) {
-          if (item.isSelected()) {
-            chosen.add((int) item.getLongId());
-          }
-        }
-        int[] ids = new int[chosen.size()];
-        for (int i = 0; i < ids.length; i++) {
-          ids[i] = chosen.get(i);
-        }
-        tdlib.send(new TdApi.SetNewsfeedInterestCategories(ids), (ok, err) -> UI.post(() -> {
-          if (err != null) {
-            UI.showError(err);
-          } else if (!isDestroyed()) {
-            switchMode(MODE_FOR_YOU, null);
-          }
-        }));
-        return false;
-      });
-      showSettings(b);
-    }));
+    navigateTo(com.fahadali.xgram.compose.XgramComposeController.create(context, tdlib, com.fahadali.xgram.compose.XgramPage.FEED_INTERESTS));
   }
 
   private void openSearch () {
@@ -659,25 +613,40 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }, true);
   }
 
-  // Header: For you · Following · Interests · Search
+  // Header: For you · Following · Search, and the Interests icon
 
   private @Nullable HeaderView header;
 
-  private final class HeaderView extends android.widget.HorizontalScrollView {
-    private final android.widget.TextView forYou, following, interests, search;
+  private final class HeaderView extends android.widget.LinearLayout {
+    private final android.widget.TextView forYou, following, search;
+    private final android.widget.ImageView interests;
 
     HeaderView (Context context) {
       super(context);
-      setHorizontalScrollBarEnabled(false);
+      setOrientation(HORIZONTAL);
+      setGravity(android.view.Gravity.CENTER_VERTICAL);
+      android.widget.HorizontalScrollView scroll = new android.widget.HorizontalScrollView(context);
+      scroll.setHorizontalScrollBarEnabled(false);
       android.widget.LinearLayout row = new android.widget.LinearLayout(context);
       row.setOrientation(android.widget.LinearLayout.HORIZONTAL);
       int side = Screen.dp(10f);
       row.setPadding(side, Screen.dp(8f), side, Screen.dp(4f));
       forYou = chip(context, row, R.string.XgramFeedForYou, v -> switchMode(MODE_FOR_YOU, null)); // again: fresh recommendations
       following = chip(context, row, R.string.XgramFeedFollowing, v -> { if (mode != MODE_FOLLOWING) switchMode(MODE_FOLLOWING, null); });
-      interests = chip(context, row, R.string.XgramFeedInterests, v -> openInterests());
       search = chip(context, row, R.string.Search, v -> openSearch());
-      addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+      scroll.addView(row, new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+      addView(scroll, new android.widget.LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f));
+      // Interests: an icon beside the chips (not a chip of its own), always in reach while the chips scroll
+      interests = new android.widget.ImageView(context);
+      interests.setImageResource(R.drawable.baseline_tune_24);
+      interests.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+      interests.setContentDescription(Lang.getString(R.string.XgramFeedInterests));
+      interests.setOnClickListener(v -> openInterests());
+      org.thunderdog.challegram.tool.Views.setClickable(interests);
+      android.widget.LinearLayout.LayoutParams iconParams = new android.widget.LinearLayout.LayoutParams(Screen.dp(44f), Screen.dp(44f));
+      iconParams.rightMargin = Screen.dp(6f);
+      iconParams.topMargin = Screen.dp(2f);
+      addView(interests, iconParams);
       update();
     }
 
@@ -701,7 +670,11 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     void update () {
       style(forYou, mode == MODE_FOR_YOU);
       style(following, mode == MODE_FOLLOWING);
-      style(interests, false);
+      final boolean m3e = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+      interests.setColorFilter(m3e ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.icon));
+      android.graphics.drawable.ShapeDrawable mask = new android.graphics.drawable.ShapeDrawable(new android.graphics.drawable.shapes.OvalShape());
+      int pressed = m3e ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.icon);
+      interests.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf((pressed & 0x00ffffff) | 0x29000000), null, mask));
       style(search, mode == MODE_SEARCH);
       if (mode == MODE_SEARCH && query != null) {
         search.setText(query);
@@ -833,6 +806,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   @Override
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
+    live.add(this);
     recyclerView.setAdapter(adapter);
     recyclerView.setItemAnimator(null);
     recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
