@@ -130,7 +130,7 @@ public final class XgramUpdates {
 
   /** Looks for the test channel among this account's chats (by title, a channel); {@code onDone} on any thread. */
   public static void findTestChannel (@NonNull Tdlib tdlib, @Nullable Runnable onFound) {
-    tdlib.send(new TdApi.SearchChats(TEST_CHANNEL_TITLE, 20), (chats, error) -> {
+    tdlib.send(new TdApi.SearchChats(TEST_CHANNEL_TITLE, null, 20), (chats, error) -> {
       if (chats == null) {
         return;
       }
