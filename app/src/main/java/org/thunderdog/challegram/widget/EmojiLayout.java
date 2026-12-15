@@ -1405,7 +1405,8 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
         }
         case 1: {
           if (listener != null) {
-            listener.onSearchRequested(this, false);
+            // XGram: the sticker page searches stickers (its own search), the GIF page GIFs
+            listener.onSearchRequested(this, getCurrentEmojiSection() == org.thunderdog.challegram.telegram.EmojiMediaType.STICKER);
           }
           break;
         }

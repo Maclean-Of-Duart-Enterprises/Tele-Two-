@@ -5165,6 +5165,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
     com.fahadali.xgram.chats.XgramTextSelection.dismiss(this); // XGram: leaving the chat ends the text selection
     xgramCloseEmojiSearch(false); // XGram: leaving the chat ends the emoji search
+    xgramCloseMediaSearch(false); // and the sticker / GIF search
     saveDraft();
     com.fahadali.xgram.chats.XgramUndoSend.onComposerHidden(this); // XGram: Undo send, what was in sight (ghost read on send)
 
@@ -11579,6 +11580,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return true;
     }
 
+    if (!fromTop && xgramMediaSearch != null && xgramMediaSearch.getParent() != null) {
+      if (commit) {
+        xgramCloseMediaSearch(true); // XGram: Back leaves the sticker / GIF search for the panel
+      }
+      return true;
+    }
     if (!fromTop && xgramEmojiSearch != null && xgramEmojiSearch.getParent() != null) {
       if (commit) {
         xgramCloseEmojiSearch(true); // XGram: Back leaves the emoji search for the emoji panel
@@ -11861,7 +11868,67 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void onSearchRequested (EmojiLayout layout, boolean areStickers) {
-    setInputInlineBot(0, "@" + tdlib.getAnimationSearchBotUsername());
+    if (inputView == null || !canWriteMessages() || inPreviewMode) {
+      setInputInlineBot(0, "@" + tdlib.getAnimationSearchBotUsername());
+      return;
+    }
+    xgramOpenMediaSearch(!areStickers);
+  }
+
+  /**
+   * XGram, as Telegram: the sticker and GIF tabs search in a field of their own above the message box (with mood chips),
+   * not by typing @gif into the message; ← or Back brings the panel back.
+   */
+  private @Nullable com.fahadali.xgram.chats.XgramMediaSearch xgramMediaSearch;
+
+  private void xgramOpenMediaSearch (boolean gifs) {
+    if (xgramMediaSearch != null && xgramMediaSearch.getParent() != null) {
+      xgramCloseMediaSearch(false);
+    }
+    xgramMediaSearch = new com.fahadali.xgram.chats.XgramMediaSearch(context(), tdlib, gifs, new com.fahadali.xgram.chats.XgramMediaSearch.Host() {
+      @Override
+      public void onStickerPicked (View view, TGStickerObj sticker) {
+        if (onSendSticker(view, sticker, Td.newSendOptions())) {
+          xgramCloseMediaSearch(false);
+        }
+      }
+
+      @Override
+      public void onGifPicked (View view, TdApi.Animation animation) {
+        if (onSendGIF(view, animation)) {
+          xgramCloseMediaSearch(false);
+        }
+      }
+
+      @Override
+      public void onSearchClose () {
+        xgramCloseMediaSearch(true);
+      }
+
+      @Override
+      public long chatId () {
+        return getChatId();
+      }
+    });
+    xgramMediaSearch.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    final int index = bottomWrap.indexOfChild(inputView);
+    bottomWrap.addView(xgramMediaSearch, index >= 0 ? index : 0);
+    emojiState = false;
+    forceCloseEmojiKeyboard();
+    xgramMediaSearch.focus();
+  }
+
+  private boolean xgramCloseMediaSearch (boolean reopenPanel) {
+    if (xgramMediaSearch == null || xgramMediaSearch.getParent() == null) {
+      return false;
+    }
+    xgramMediaSearch.hideKeyboard();
+    bottomWrap.removeView(xgramMediaSearch);
+    xgramMediaSearch = null;
+    if (reopenPanel && !isDestroyed()) {
+      openEmojiKeyboard();
+    }
+    return true;
   }
 
   @Override

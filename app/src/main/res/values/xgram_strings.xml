@@ -1122,6 +1122,8 @@
   <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramFeed">Feed</string>
   <string name="XgramFactCheck">Fact check</string>
+  <string name="XgramSearchStickers">Search stickers</string>
+  <string name="XgramSearchGifs">Search GIFs</string>
   <string name="XgramAlbumPreview">Preview and reorder</string>
   <string name="XgramAlbumRemove">Remove from the album</string>
   <string name="XgramRoundFlash">Flash</string>
