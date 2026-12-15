@@ -2221,6 +2221,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     xgramSetSelectionBack(isFocused()); // XGram: Back closes the selection before the keyboard
     xgramInvalidateAppBarColor(); // XGram: corners, card backing and top tabs in the selection app bar color (the fade itself: startHeaderTransformAnimator)
     xgramUpdateSelectionToolbar(true); // XGram
+    xgramUpdateSelectionReactions(); // XGram
   }
 
   @Override
@@ -6276,6 +6277,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       headerView.updateButton(R.id.menu_messageActions, R.id.menu_btn_report, canReportSelectedMessages(totalButtonsCount) ? View.VISIBLE : View.GONE, 0);
     }
     xgramUpdateSelectionToolbar(true); // XGram
+    xgramUpdateSelectionReactions(); // XGram
   }
 
   private void copySelectedMessages () {
@@ -6609,6 +6611,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       // XGram M3E: the selection toolbar leaves now (even when the app bar is still opening and skips its close), and
       // at once for a controller reused for another chat (-2: no app bar close, so no onLeaveSelectMode)
       xgramUpdateSelectionToolbar(position == -1);
+      xgramUpdateSelectionReactions(); // XGram
       if (pagerContentAdapter != null) {
         iterateMediaTabs(c ->
           c.setInMediaSelectMode(false)
@@ -14383,6 +14386,36 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return canDeleteSelectedMessages();
     }
     return false;
+  }
+
+  // XGram, as Telegram: the reactions pill above the one selected message
+  private @Nullable com.fahadali.xgram.chats.XgramSelectionReactions xgramSelectionReactions;
+
+  private void xgramUpdateSelectionReactions () {
+    TGMessage one = null;
+    if (inSelectMode() && selectedMessageIds != null && selectedMessageIds.size() == 1 && !isDestroyed() && !inPreviewMode && !areScheduled) {
+      one = selectedMessageIds.valueAt(0);
+    }
+    if (one == null && xgramSelectionReactions == null) {
+      return;
+    }
+    if (xgramSelectionReactions == null) {
+      if (contentView == null) {
+        return;
+      }
+      xgramSelectionReactions = new com.fahadali.xgram.chats.XgramSelectionReactions(contentView, msg ->
+        com.fahadali.xgram.chats.XgramMessagePopup.newSelectionPill(this, msg, () -> finishSelectMode(-1), () -> {
+          finishSelectMode(-1);
+          if (!msg.isDestroyed()) {
+            PopupLayout sheet = showMessageOptions(null, msg, null, newMessageOptionDelegate(msg, null, null));
+            if (sheet != null && sheet.getBoundController() instanceof MessageOptionsPagerController) {
+              ((MessageOptionsPagerController) sheet.getBoundController()).xgramExpandPickerOnShow();
+            }
+          }
+        })
+      );
+    }
+    xgramSelectionReactions.setMessage(one);
   }
 
   private void xgramUpdateSelectionToolbar (boolean animated) {

@@ -560,6 +560,26 @@ public final class XgramMessagePopup {
     v.setOutlineProvider(android.view.ViewOutlineProvider.BACKGROUND);
   }
 
+  /**
+   * XGram, as Telegram: the reactions pill over the one selected message (XgramSelectionReactions); null when the
+   * message takes no reactions. {@code onReacted} after a reaction was sent, {@code onExpand}: every reaction.
+   */
+  @Nullable
+  public static View newSelectionPill (@NonNull ViewController<?> c, @NonNull TGMessage msg, @NonNull Runnable onReacted, @NonNull Runnable onExpand) {
+    if (!msg.canBeReacted() || XgramReactionBar.mode(msg, false) == XgramSettings.REACTION_BAR_OFF) {
+      return null;
+    }
+    MessageOptionsPagerController.State state = new MessageOptionsPagerController.State(msg, null, (v, reaction, isLongClick) -> {
+      if (onReactionClick(c, msg, v, reaction, isLongClick)) {
+        onReacted.run();
+      }
+    });
+    if (state.availableReactions == null || state.availableReactions.length == 0) {
+      return null;
+    }
+    return newPill(c.context(), state, XgramExpressive.isEnabled(), onExpand);
+  }
+
   /** The reactions pill: the strip, and the expand button (every reaction, in a grid in place of the popup). */
   private static View newPill (Context context, MessageOptionsPagerController.State state, boolean m3, @NonNull Runnable onExpand) {
     final FrameLayout pill = new FrameLayout(context) {
