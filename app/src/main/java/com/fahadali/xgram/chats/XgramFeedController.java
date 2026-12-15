@@ -82,6 +82,50 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
 
   /** "Following" of one chat folder's channels (Feed settings), 0 for every joined channel. */
   public static final String KEY_FOLDER = "xgram_feed_folder";
+  // The interests card: swiped away (or seen on 3 Feed opens) it stays away for two weeks
+  private static final String KEY_INTERESTS_HIDDEN_UNTIL = "xgram_feed_interests_hidden_until", KEY_INTERESTS_SEEN = "xgram_feed_interests_seen";
+  private static final long INTERESTS_HIDE_MS = 14L * 24 * 60 * 60 * 1000;
+  private static final int INTERESTS_SHOWS = 3;
+  private boolean interestsCountedThisSession;
+
+  private static boolean interestsHidden () {
+    return System.currentTimeMillis() < org.thunderdog.challegram.unsorted.Settings.instance().pmc().getLong(KEY_INTERESTS_HIDDEN_UNTIL, 0);
+  }
+
+  private static void hideInterestsForAWhile () {
+    org.thunderdog.challegram.unsorted.Settings.instance().pmc().putLong(KEY_INTERESTS_HIDDEN_UNTIL, System.currentTimeMillis() + INTERESTS_HIDE_MS);
+    org.thunderdog.challegram.unsorted.Settings.instance().pmc().putInt(KEY_INTERESTS_SEEN, 0);
+  }
+
+  /** The card showed in this Feed session: on its third session it goes away by itself next time. */
+  private void countInterestsShown () {
+    if (interestsCountedThisSession) {
+      return;
+    }
+    interestsCountedThisSession = true;
+    int seen = org.thunderdog.challegram.unsorted.Settings.instance().pmc().getInt(KEY_INTERESTS_SEEN, 0) + 1;
+    if (seen >= INTERESTS_SHOWS) {
+      hideInterestsForAWhile();
+    } else {
+      org.thunderdog.challegram.unsorted.Settings.instance().pmc().putInt(KEY_INTERESTS_SEEN, seen);
+    }
+  }
+
+  /** Swiped away: the card goes (what was picked but not saved is saved first) and stays away for a while. */
+  private void dismissInterests () {
+    if (!interestsPicked.isEmpty() && !interestsPicked.equals(interestsSaved)) {
+      saveInterests();
+    }
+    hideInterestsForAWhile();
+    for (int i = 0; i < posts.size(); i++) {
+      if (posts.get(i).interests) {
+        posts.remove(i);
+        adapter.notifyItemRemoved(i + 1);
+        break;
+      }
+    }
+    updateSavePill();
+  }
 
   private static int followingFolderId () {
     return org.thunderdog.challegram.unsorted.Settings.instance().pmc().getInt(KEY_FOLDER, 0);
@@ -296,7 +340,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
           for (Item existing : posts) {
             has |= existing.interests;
           }
-          if (!has && !interestsSavedThisSession && mode == MODE_FOR_YOU) { // only until saved, only in For you
+          if (!has && !interestsSavedThisSession && mode == MODE_FOR_YOU && !interestsHidden()) { // only until saved (or swiped away), only in For you
             posts.add(new Item());
           }
           break;
@@ -1774,6 +1818,7 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
 
     void load () {
+      countInterestsShown();
       title.setTextColor(Theme.getColor(ColorId.text));
       if (requested && !interestsReload) {
         restyle();
@@ -2036,6 +2081,36 @@ public final class XgramFeedController extends RecyclerViewController<Void> {
     }
     recyclerView.addOnItemTouchListener(pinchListener);
     recyclerView.addOnItemTouchListener(pullListener);
+    // The interests card swipes away sideways, like a notification
+    new androidx.recyclerview.widget.ItemTouchHelper(new androidx.recyclerview.widget.ItemTouchHelper.SimpleCallback(0, androidx.recyclerview.widget.ItemTouchHelper.START | androidx.recyclerview.widget.ItemTouchHelper.END) {
+      @Override
+      public int getSwipeDirs (@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder holder) {
+        return holder.itemView instanceof InterestsCardView ? super.getSwipeDirs(rv, holder) : 0;
+      }
+
+      @Override
+      public boolean onMove (@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder from, @NonNull RecyclerView.ViewHolder to) {
+        return false;
+      }
+
+      @Override
+      public void onChildDraw (@NonNull Canvas c, @NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder holder, float dX, float dY, int actionState, boolean active) {
+        super.onChildDraw(c, rv, holder, dX, dY, actionState, active);
+        holder.itemView.setAlpha(1f - Math.min(1f, Math.abs(dX) / Math.max(1, holder.itemView.getWidth())));
+      }
+
+      @Override
+      public void clearView (@NonNull RecyclerView rv, @NonNull RecyclerView.ViewHolder holder) {
+        super.clearView(rv, holder);
+        holder.itemView.setAlpha(1f);
+      }
+
+      @Override
+      public void onSwiped (@NonNull RecyclerView.ViewHolder holder, int direction) {
+        holder.itemView.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        dismissInterests();
+      }
+    }).attachToRecyclerView(recyclerView);
     recyclerView.setAdapter(adapter);
     recyclerView.setItemAnimator(null);
     recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
