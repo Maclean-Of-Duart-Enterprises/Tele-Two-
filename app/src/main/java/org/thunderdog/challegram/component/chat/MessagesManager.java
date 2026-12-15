@@ -2997,6 +2997,9 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
             }
           }
           case TGMessage.REMOVE_COMPLETELY: {
+            if (messageIds.length <= 20 && com.fahadali.xgram.history.XgramDeleted.isSelfDeleted(tdlib, item.getChatId(), messageId)) {
+              com.fahadali.xgram.chats.XgramDust.play(item.findCurrentView()); // XGram: as Telegram, what you delete turns to dust
+            }
             xgramArmListAnimation(); // XGram: the message fades out and the gap closes on a spring
             TGMessage removed = adapter.removeItem(index);
             if (controller.unselectMessage(messageId, removed)) {
