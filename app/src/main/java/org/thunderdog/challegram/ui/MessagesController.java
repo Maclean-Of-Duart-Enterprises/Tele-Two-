@@ -2650,6 +2650,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
           saveMessage(true);
         } else if (areScheduled) {
           tdlib.ui().showScheduleOptions(this, getChatId(), false, (modifiedSendOptions, disableMarkdown) -> send(modifiedSendOptions), null, null);
+        } else if (com.fahadali.xgram.chats.XgramAiTools.rewriteBeforeSend(this)) {
+          // XGram: this chat rewrites what is sent in its style first (it sends when the new text is in)
         } else {
           send(null);
         }

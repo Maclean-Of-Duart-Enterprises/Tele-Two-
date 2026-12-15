@@ -65,6 +65,8 @@
   <item type="id" name="btn_xgramNoLinkPreviews" />
   <item type="id" name="btn_xgramCodeBlock" />
   <item type="id" name="btn_xgramDate" />
+  <item type="id" name="btn_xgramAiAlwaysOn" />
+  <item type="id" name="btn_xgramAiAlwaysOff" />
   <item type="id" name="btn_xgramAlbumPreview" />
   <item type="id" name="xgramSimilarChannels" />
   <item type="id" name="btn_xgramShowLinkPreview" />

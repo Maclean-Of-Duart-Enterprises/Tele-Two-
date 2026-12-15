@@ -140,6 +140,76 @@ public final class XgramAiTools {
     }));
   }
 
+  // XGram, as Telegram's "Always use in this chat": every message sent in the chat is first rewritten in a style
+
+  private static @Nullable String xgramLastStyle;
+  private static boolean xgramRewriting, xgramRewriteBypass;
+
+  private static String alwaysKey (MessagesController m) {
+    return "xgram_ai_always_" + m.tdlib().id() + "_" + m.getChatId();
+  }
+
+  @Nullable
+  public static String alwaysStyle (MessagesController m) {
+    if (m == null || m.getChatId() == 0 || !XgramSettings.instance().aiTools()) {
+      return null;
+    }
+    String style = Settings.instance().getString(alwaysKey(m), null);
+    return StringUtils.isEmpty(style) ? null : style;
+  }
+
+  private static void setAlwaysStyle (MessagesController m, @Nullable String style) {
+    if (style == null) {
+      Settings.instance().remove(alwaysKey(m));
+      UI.showToast(R.string.XgramAiAlwaysStopped, Toast.LENGTH_SHORT);
+    } else {
+      Settings.instance().putString(alwaysKey(m), style);
+      UI.showToast(Lang.getString(R.string.XgramAiAlwaysStarted, style), Toast.LENGTH_LONG);
+    }
+  }
+
+  /**
+   * Send was pressed: with a style always on in this chat, the text is rewritten first, then sent (the original goes
+   * if the rewrite fails). True when it took over the send.
+   */
+  public static boolean rewriteBeforeSend (MessagesController m) {
+    if (xgramRewriteBypass) {
+      return false;
+    }
+    final String style = alwaysStyle(m);
+    final InputView input = m.xgramInputView();
+    if (style == null || input == null || m.isEditingMessage() || m.isSecretChat() || input.isEmpty()) {
+      return false;
+    }
+    if (xgramRewriting) {
+      return true; // one at a time
+    }
+    final TdApi.FormattedText text = input.getOutputText(true);
+    if (text == null || StringUtils.isEmpty(text.text) || text.text.trim().isEmpty()) {
+      return false;
+    }
+    xgramRewriting = true;
+    final long chatId = m.getChatId();
+    m.tdlib().send(new TdApi.ComposeTextWithAi(text, "", style, false), (result, error) -> m.tdlib().ui().post(() -> {
+      xgramRewriting = false;
+      if (m.isDestroyed() || m.getChatId() != chatId) {
+        return;
+      }
+      if (result != null && !StringUtils.isEmpty(result.text)) {
+        input.setInput(TD.toCharSequence(result), true, true);
+      } else if (error != null) {
+        UI.showToast(R.string.XgramAiAlwaysFailed, Toast.LENGTH_SHORT);
+      }
+      xgramRewriteBypass = true;
+      try {
+        m.xgramSendInput();
+      } finally {
+        xgramRewriteBypass = false;
+      }
+    }));
+    return true;
+  }
+
   // AI editor (long-press on Send)
 
   /** Adds "AI editor" to the send button's long-press menu when something is typed. */
@@ -169,6 +239,9 @@ public final class XgramAiTools {
     }
     items.add(item(R.id.btn_xgramAiTranslate, R.string.XgramAiTranslate, R.drawable.baseline_translate_24));
     items.add(item(R.id.btn_xgramAiEmojify, R.string.XgramAiEmojify, R.drawable.baseline_emoticon_outline_24));
+    if (alwaysStyle(m) != null) {
+      items.add(item(R.id.btn_xgramAiAlwaysOff, R.string.XgramAiAlwaysOff, R.drawable.baseline_cancel_24));
+    }
     items.add(item(R.id.btn_cancel, R.string.Cancel, R.drawable.baseline_cancel_24));
     m.showOptions(new ViewController.Options(Lang.getString(R.string.XgramAiEditorInfo), Lang.getString(R.string.XgramAiEditor), null, items.toArray(new ViewController.OptionItem[0]), Text.LINE_COUNT_UNLIMITED), (v, id) -> {
       if (id == R.id.btn_xgramAiFix) {
@@ -177,6 +250,8 @@ public final class XgramAiTools {
         pickStyle(m, text, styles);
       } else if (id == R.id.btn_xgramAiTranslate) {
         pickLanguage(m, language -> compose(m, text, language, "", false, Lang.getString(R.string.XgramAiTranslatedTo, Lang.getLanguageName(language, language))));
+      } else if (id == R.id.btn_xgramAiAlwaysOff) {
+        setAlwaysStyle(m, null);
       } else if (id == R.id.btn_xgramAiEmojify) {
         compose(m, text, "", "", true, Lang.getString(R.string.XgramAiEmojify));
       }
@@ -194,6 +269,7 @@ public final class XgramAiTools {
     }, (v, id) -> {
       int index = id - STYLE_ID_BASE;
       if (index >= 0 && index < styles.length) {
+        xgramLastStyle = styles[index].name; // XGram: offered as "Always use this style in this chat" with the result
         compose(m, text, "", styles[index].name, false, styleTitle(styles[index]));
       }
       return true;
@@ -221,6 +297,9 @@ public final class XgramAiTools {
   }
 
   private static void compose (MessagesController m, TdApi.FormattedText original, String toLanguageCode, String styleName, boolean addEmojis, String title) {
+    if (StringUtils.isEmpty(styleName)) {
+      xgramLastStyle = null;
+    }
     Tdlib tdlib = m.tdlib();
     Pending pending = showProgress(m, R.string.XgramAiWorking);
     tdlib.send(new TdApi.ComposeTextWithAi(original, toLanguageCode, styleName, addEmojis), (result, error) -> tdlib.ui().post(() -> {
@@ -240,11 +319,23 @@ public final class XgramAiTools {
 
   /** The new text with Apply (replaces what was typed), Copy and Cancel. Nothing is sent. */
   private static void showResult (MessagesController m, String title, TdApi.FormattedText preview, TdApi.FormattedText result) {
-    showSheet(m, title, preview, null, new ViewController.OptionItem[] {
-      new ViewController.OptionItem(R.id.btn_xgramAiApply, Lang.getString(R.string.Apply), ViewController.OptionColor.BLUE, R.drawable.baseline_check_24),
-      item(R.id.btn_copyText, R.string.Copy, R.drawable.baseline_content_copy_24),
-      item(R.id.btn_cancel, R.string.Cancel, R.drawable.baseline_cancel_24)
-    }, (v, id) -> {
+    final String style = xgramLastStyle;
+    final java.util.ArrayList<ViewController.OptionItem> rows = new java.util.ArrayList<>();
+    rows.add(new ViewController.OptionItem(R.id.btn_xgramAiApply, Lang.getString(R.string.Apply), ViewController.OptionColor.BLUE, R.drawable.baseline_check_24));
+    if (style != null && !m.isEditingMessage()) {
+      rows.add(item(R.id.btn_xgramAiAlwaysOn, R.string.XgramAiAlwaysOn, R.drawable.baseline_auto_awesome_24));
+    }
+    rows.add(item(R.id.btn_copyText, R.string.Copy, R.drawable.baseline_content_copy_24));
+    rows.add(item(R.id.btn_cancel, R.string.Cancel, R.drawable.baseline_cancel_24));
+    showSheet(m, title, preview, null, rows.toArray(new ViewController.OptionItem[0]), (v, id) -> {
+      if (id == R.id.btn_xgramAiAlwaysOn && style != null) {
+        setAlwaysStyle(m, style);
+        InputView input = m.xgramInputView();
+        if (input != null && !m.isDestroyed()) {
+          input.setInput(TD.toCharSequence(result), true, true);
+        }
+        return true;
+      }
       if (id == R.id.btn_xgramAiApply) {
         InputView input = m.xgramInputView();
         if (input != null && !m.isDestroyed()) {
