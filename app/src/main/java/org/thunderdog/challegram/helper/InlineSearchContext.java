@@ -957,8 +957,60 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
       }
     }
 
+    if (xgramSearchWordEmoji(cursorPosition)) {
+      return true;
+    }
+
     setCurrentMode(MODE_NONE);
 
+    return true;
+  }
+
+  /**
+   * XGram, as Telegram (SuggestEmojiView): a short message (under 52 characters) that ends, at the cursor, in a word
+   * naming an emoji ("love") suggests the emoji with exactly that keyword; a tap puts it in place of the word.
+   */
+  private boolean xgramSearchWordEmoji (int cursorPosition) {
+    final String text = currentText;
+    if (text == null || text.length() >= 52 || cursorPosition != text.length()) {
+      return false;
+    }
+    int start = text.length();
+    while (start > 0 && Character.isLetter(text.charAt(start - 1))) {
+      start--;
+    }
+    final int end = text.length();
+    if (end - start < 2 || (start > 0 && !Character.isWhitespace(text.charAt(start - 1)))) {
+      return false;
+    }
+    final String word = text.substring(start, end);
+    final int wordStart = start;
+    if (lastInlineResultsType != TYPE_EMOJI_SUGGESTIONS) {
+      hideResults();
+    }
+    setCurrentMode(MODE_EMOJI_SUGGESTION);
+    tdlib.send(new TdApi.SearchEmojis(word.toLowerCase(Locale.ROOT), U.getInputLanguages()), (keywords, error) -> {
+      if (keywords == null) {
+        return;
+      }
+      final ArrayList<InlineResult<?>> results = new ArrayList<>();
+      final Set<String> added = new LinkedHashSet<>();
+      for (TdApi.EmojiKeyword keyword : keywords.emojiKeywords) {
+        if (keyword.keyword != null && keyword.keyword.equalsIgnoreCase(word) && added.add(Emoji.cleanupEmoji(keyword.emoji))) {
+          results.add(new InlineResultEmojiSuggestion(context, tdlib, new N.Suggestion(keyword.emoji, keyword.keyword, null), word).setTarget(wordStart, end));
+        }
+      }
+      tdlib.ui().post(() -> {
+        if (currentMode != MODE_EMOJI_SUGGESTION || !StringUtils.equalsOrBothEmpty(text, currentText)) {
+          return;
+        }
+        if (results.isEmpty()) {
+          hideResults();
+        } else {
+          showEmojiSuggestions(results);
+        }
+      });
+    });
     return true;
   }
 
