@@ -1354,7 +1354,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     emojiButton = new ImageView(context);
     emojiButton.setId(R.id.msg_emoji);
     emojiButton.setScaleType(ImageView.ScaleType.CENTER);
-    emojiButton.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(EmojiLayout.getTargetIcon(true)));
+    emojiButton.setImageResource(xgramEmojiIconRes = com.fahadali.xgram.appearance.XgramIconPack.map(EmojiLayout.getTargetIcon(true)));
     emojiButton.setColorFilter(Theme.iconColor());
     addThemeFilterListener(emojiButton, ColorId.icon);
     emojiButton.setOnClickListener(this);
@@ -11628,10 +11628,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
       setEmojiShown(true, true);
       if (emojiState) {
-        emojiButton.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_keyboard_24));
+        xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_keyboard_24));
         emojiKeyboardFrameLayout.hideKeyboard(inputView);
       } else {
-        emojiButton.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_direction_arrow_down_24));
+        xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_direction_arrow_down_24));
       }
     }
   }
@@ -11667,13 +11667,52 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
+  // XGram: as Telegram, the emoji/keyboard button morphs between its icons (out: shrink and turn, in: grow back)
+  // instead of swapping them in one frame
+  private int xgramEmojiIconRes;
+
+  private void xgramSwapEmojiIcon (int res) {
+    if (emojiButton == null) {
+      return;
+    }
+    if (xgramEmojiIconRes == res) {
+      return;
+    }
+    final boolean animate = xgramEmojiIconRes != 0 && emojiButton.isAttachedToWindow() && emojiButton.isShown() && !Settings.instance().needReduceMotion();
+    xgramEmojiIconRes = res;
+    emojiButton.animate().cancel();
+    if (!animate) {
+      emojiButton.setImageResource(res);
+      emojiButton.setScaleX(1f);
+      emojiButton.setScaleY(1f);
+      emojiButton.setRotation(0f);
+      emojiButton.setAlpha(1f);
+      return;
+    }
+    emojiButton.animate()
+      .scaleX(.3f).scaleY(.3f).rotation(-45f).alpha(0f)
+      .setDuration(110L)
+      .setInterpolator(AnimatorUtils.ACCELERATE_INTERPOLATOR)
+      .withEndAction(() -> {
+        emojiButton.setImageResource(xgramEmojiIconRes);
+        emojiButton.setRotation(45f);
+        emojiButton.animate()
+          .scaleX(1f).scaleY(1f).rotation(0f).alpha(1f)
+          .setDuration(180L)
+          .setInterpolator(AnimatorUtils.OVERSHOOT_INTERPOLATOR)
+          .withEndAction(null)
+          .start();
+      })
+      .start();
+  }
+
   private void forceCloseEmojiKeyboard () {
     if (emojiShown) {
       if (emojiKeyboardFrameLayout != null) {
         emojiKeyboardFrameLayout.setVisible(false);
       }
       setEmojiShown(false, false);
-      emojiButton.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
+      xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
     }
   }
 
@@ -11690,7 +11729,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
         emojiKeyboardFrameLayout.showKeyboard(inputView);
       }
       setEmojiShown(false, true);
-      emojiButton.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
+      xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
     }
   }
 
@@ -16949,7 +16988,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   public void onInputSelectionExistChanged (InputView v, boolean hasSelection) {
     textInputHasSelection = hasSelection;
     if (!emojiShown) {
-      emojiButton.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
+      xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
     }
   }
 
