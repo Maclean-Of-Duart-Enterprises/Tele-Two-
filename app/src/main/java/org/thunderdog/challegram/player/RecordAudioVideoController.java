@@ -1854,6 +1854,7 @@ public class RecordAudioVideoController implements
       final TGRecord record = new TGRecord(tdlib, generation, duration, waveform);
       if (awaitingVoiceResult()) {
         if (voiceCloseMode == CLOSE_MODE_SEND) {
+          com.fahadali.xgram.chats.XgramVoiceFly.capture(voiceVideoButtonView, com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive)); // XGram
           sendAudioNote(new TdApi.InputMessageVoiceNote(new TdApi.InputVoiceNote(record.toInputFile(), record.getDuration(), record.getWaveform()), null, obtainSelfDestructType()), Td.newSendOptions());
         } else {
           audioPreviewView.processRecord(voiceRecord = record);

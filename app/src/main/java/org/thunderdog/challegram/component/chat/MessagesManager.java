@@ -2515,6 +2515,8 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     }
     if (message.isOutgoing() && message.isSending() && !message.isOld() && message instanceof org.thunderdog.challegram.data.TGMessageText) {
       com.fahadali.xgram.chats.XgramTextFly.onSentMessageShown(message); // XGram: the typed text flies into this bubble
+    } else if (message.isOutgoing() && message.isSending() && !message.isOld()) {
+      com.fahadali.xgram.chats.XgramVoiceFly.onSentMessageShown(message); // XGram: the record button's circle flies into a voice bubble
     }
     if (!loader.canLoadBottom()) {
       controller.xgramUndoBubblesBeforeNewMessage(message); // XGram: Undo send, the faded bubble this message takes the place of
