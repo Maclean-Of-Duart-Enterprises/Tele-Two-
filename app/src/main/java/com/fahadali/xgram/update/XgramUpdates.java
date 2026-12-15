@@ -79,20 +79,39 @@ public final class XgramUpdates {
   // Local state: whether the post of the installed build was a Stable release or a CI build.
   private static final String KEY_INSTALLED_CODE = "xgram_update_installed_code";
   private static final String KEY_INSTALLED_STABLE = "xgram_update_installed_stable";
+  private static final String KEY_INSTALLED_TEST = "xgram_update_installed_test";
 
-  /** The kind of the installed build, as its post in @XGramTD or @XGramci said: 1 Stable, 0 CI build, -1 not seen yet. */
+  public static final int KIND_UNKNOWN = -1, KIND_CI = 0, KIND_STABLE = 1, KIND_TEST = 2;
+
+  /** The kind of the installed build, as its post said: {@link #KIND_STABLE}, {@link #KIND_CI}, {@link #KIND_TEST}, or -1 not seen yet. */
   public static int installedKind () {
     if (pmc().getInt(KEY_INSTALLED_CODE, 0) != BuildConfig.ORIGINAL_VERSION_CODE) {
-      return -1;
+      return KIND_UNKNOWN;
     }
-    return pmc().getBoolean(KEY_INSTALLED_STABLE, false) ? 1 : 0;
+    if (pmc().getBoolean(KEY_INSTALLED_STABLE, false)) {
+      return KIND_STABLE;
+    }
+    return pmc().getBoolean(KEY_INSTALLED_TEST, false) ? KIND_TEST : KIND_CI;
   }
 
-  private static void noteInstalledPost (boolean isStable) {
-    // The same build can be posted as a CI build first and as Stable later: Stable wins.
-    if (pmc().getInt(KEY_INSTALLED_CODE, 0) != BuildConfig.ORIGINAL_VERSION_CODE || (isStable && !pmc().getBoolean(KEY_INSTALLED_STABLE, false))) {
+  /** The installed build's kind, for "Installed version": "Stable", "CI build" or "Test build". */
+  public static @StringRes int kindName (int kind) {
+    switch (kind) {
+      case KIND_STABLE: return R.string.XgramUpdateKindStable;
+      case KIND_TEST: return R.string.XgramUpdateKindTest;
+      default: return R.string.XgramUpdateKindCi;
+    }
+  }
+
+  private static void noteInstalledPost (boolean isStable, boolean isTest) {
+    // The same build can be posted as a test build, then as a CI build, then as Stable: the later kind wins.
+    final boolean sameBuild = pmc().getInt(KEY_INSTALLED_CODE, 0) == BuildConfig.ORIGINAL_VERSION_CODE;
+    final boolean wasStable = sameBuild && pmc().getBoolean(KEY_INSTALLED_STABLE, false);
+    final boolean wasTest = sameBuild && pmc().getBoolean(KEY_INSTALLED_TEST, false);
+    if (!sameBuild || (isStable && !wasStable) || (!isStable && !isTest && wasTest)) {
       pmc().putInt(KEY_INSTALLED_CODE, BuildConfig.ORIGINAL_VERSION_CODE);
       pmc().putBoolean(KEY_INSTALLED_STABLE, isStable);
+      pmc().putBoolean(KEY_INSTALLED_TEST, !isStable && isTest);
     }
   }
 
@@ -175,6 +194,15 @@ public final class XgramUpdates {
       case CHANNEL_OFF: return R.string.XgramUpdateChannelOff;
       case CHANNEL_TEST: return R.string.XgramUpdateChannelTest;
       default: return R.string.XgramUpdateChannelStable;
+    }
+  }
+
+  /** For the connected buttons when all four channels show: "CI", "Test". */
+  public static @StringRes int channelShortName (int channel) {
+    switch (channel) {
+      case CHANNEL_CI: return R.string.XgramUpdateChannelCiShort;
+      case CHANNEL_TEST: return R.string.XgramUpdateChannelTestShort;
+      default: return channelName(channel);
     }
   }
 
@@ -491,7 +519,7 @@ public final class XgramUpdates {
           return name.versionCode < exactCode ? VERDICT_NOT_NEWER : VERDICT_SKIP;
         }
         if (exactCode == BuildConfig.ORIGINAL_VERSION_CODE) {
-          noteInstalledPost(isStable);
+          noteInstalledPost(isStable, isTestCaption(caption));
         }
         String sha256 = captionSha256(caption);
         sourceFound = newFound(message, content, name, caption, sha256 != null ? sha256 : "", isStable);
@@ -514,7 +542,7 @@ public final class XgramUpdates {
         return VERDICT_SKIP;
       }
       if (name.versionCode == BuildConfig.ORIGINAL_VERSION_CODE) {
-        noteInstalledPost(isStable);
+        noteInstalledPost(isStable, isTestCaption(caption));
       }
       if (source.stableOnly && !isStable) {
         return VERDICT_SKIP;
@@ -724,6 +752,10 @@ public final class XgramUpdates {
 
   static boolean isStableCaption (String caption) {
     return firstLine(caption).contains("· Stable");
+  }
+
+  static boolean isTestCaption (String caption) {
+    return firstLine(caption).contains("· Test build");
   }
 
   /**

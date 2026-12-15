@@ -333,7 +333,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
         } else if (id == R.id.btn_xgramUpdateInstalled) {
           // The build's own kind, from its post; the channel picked above is a separate setting.
           int kind = XgramUpdates.installedKind();
-          view.setData(kind == -1 ? BuildConfig.VERSION_NAME : Lang.getString(R.string.XgramUpdateInstalledValue, BuildConfig.VERSION_NAME, Lang.getString(kind == 1 ? R.string.XgramUpdateKindStable : R.string.XgramUpdateKindCi)));
+          view.setData(kind == -1 ? BuildConfig.VERSION_NAME : Lang.getString(R.string.XgramUpdateInstalledValue, BuildConfig.VERSION_NAME, Lang.getString(XgramUpdates.kindName(kind))));
         } else if (id == R.id.btn_xgramUpdateCheck) {
           if (!(item.getData() instanceof XgramSettingsSearch.Entry)) { // a search result keeps its title
             bindUpdateCheck(view, isUpdate);
@@ -1450,7 +1450,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       link(R.id.btn_xgramUpdateChannel, R.string.XgramUpdateChannel),
       link(R.id.btn_xgramUpdateMode, R.string.XgramUpdateMode)
     );
-    items.add(description(R.string.XgramUpdateChannelInfo));
+    items.add(description(XgramUpdates.testChatId() != 0 ? R.string.XgramUpdateChannelInfoTest : R.string.XgramUpdateChannelInfo));
     addRows(items,
       new ListItem(ListItem.TYPE_SETTING, R.id.btn_xgramUpdateCheck, R.drawable.baseline_system_update_24, R.string.CheckForUpdates),
       new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_xgramUpdateInstalled, R.drawable.baseline_info_24, R.string.XgramUpdateInstalled)
@@ -1634,7 +1634,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       titles[i] = Lang.getString(XgramUpdates.channelName(channels[i]));
       ids[i] = i + 1;
     }
-    showOptions(Lang.getString(R.string.XgramUpdateChannelInfo), ids, titles, null, null, (itemView, optionId) -> {
+    showOptions(Lang.getString(XgramUpdates.testChatId() != 0 ? R.string.XgramUpdateChannelInfoTest : R.string.XgramUpdateChannelInfo), ids, titles, null, null, (itemView, optionId) -> {
       int channel = channels[optionId - 1];
       if (channel != XgramUpdates.channel()) {
         XgramUpdates.setChannel(channel);

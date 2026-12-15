@@ -970,6 +970,7 @@ public final class XgramLogs {
     switch (XgramUpdates.installedKind()) {
       case 1: return "Stable";
       case 0: return "CI build";
+      case 2: return "Test build";
       default: return "not known yet (no update check since it was installed)";
     }
   }

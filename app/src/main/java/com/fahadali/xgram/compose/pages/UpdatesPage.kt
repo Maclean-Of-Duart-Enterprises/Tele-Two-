@@ -113,7 +113,8 @@ fun UpdatesPage() {
     group {
       buttons(
         R.id.btn_xgramUpdateChannel, s(R.string.XgramUpdateChannel),
-        options = CHANNELS.map { s(XgramUpdates.channelName(it)) to it },
+        // Four buttons don't fit "CI builds" and "Test builds": short names then
+        options = CHANNELS.let { channels -> channels.map { s(if (channels.size > 3) XgramUpdates.channelShortName(it) else XgramUpdates.channelName(it)) to it } },
         selected = channel
       ) { picked ->
         if (picked != XgramUpdates.channel()) {
@@ -141,7 +142,7 @@ fun UpdatesPage() {
         )
       }
     }
-    description(R.string.XgramUpdateChannelInfo)
+    description(if (XgramUpdates.testChatId() != 0L) R.string.XgramUpdateChannelInfoTest else R.string.XgramUpdateChannelInfo)
 
     group {
       val icon = R.drawable.baseline_system_update_24
@@ -205,7 +206,7 @@ fun UpdatesPage() {
       val installed = if (kind == -1) {
         BuildConfig.VERSION_NAME
       } else {
-        s(R.string.XgramUpdateInstalledValue, BuildConfig.VERSION_NAME, s(if (kind == 1) R.string.XgramUpdateKindStable else R.string.XgramUpdateKindCi))
+        s(R.string.XgramUpdateInstalledValue, BuildConfig.VERSION_NAME, s(XgramUpdates.kindName(kind)))
       }
       value(R.id.btn_xgramUpdateInstalled, s(R.string.XgramUpdateInstalled), installed, icon = R.drawable.baseline_info_24) {
         com.fahadali.xgram.appearance.XgramR5SheetsInfo.copy(BuildConfig.VERSION_NAME) // XGram M3E r6: the "Copied" snackbar
