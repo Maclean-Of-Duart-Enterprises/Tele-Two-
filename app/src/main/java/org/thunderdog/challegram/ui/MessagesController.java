@@ -12972,6 +12972,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
       content = new TdApi.InputMessageDice(msg.text.trim(), clearInput);
     } else {
       content = new TdApi.InputMessageText(msg, com.fahadali.xgram.chats.XgramLinkFixer.apply(chatId, msg, linkPreviewOptions, tdlib.maxMessageTextLength()), clearInput); // XGram: link preview fixer
+      if (clearInput && inputView != null && (initialSendOptions == null || initialSendOptions.schedulingState == null)) {
+        com.fahadali.xgram.chats.XgramTextFly.capture(inputView); // XGram: as Telegram, the text flies into its bubble
+      }
     }
 
     boolean forceUpdateOrderOfInstalledStickerSets = Settings.instance().getNewSetting(Settings.SETTING_FLAG_DYNAMIC_ORDER_EMOJI_PACKS);

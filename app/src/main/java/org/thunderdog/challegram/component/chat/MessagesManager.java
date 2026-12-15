@@ -2513,6 +2513,9 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     } else if (message.isSending() && !message.isOld() && controller.wallpaper() != null) {
       controller.wallpaper().xgramSwitchToNextPosition(); // XGram: as Telegram, a gradient wallpaper moves on each sent message
     }
+    if (message.isOutgoing() && message.isSending() && !message.isOld() && message instanceof org.thunderdog.challegram.data.TGMessageText) {
+      com.fahadali.xgram.chats.XgramTextFly.onSentMessageShown(message); // XGram: the typed text flies into this bubble
+    }
     if (!loader.canLoadBottom()) {
       controller.xgramUndoBubblesBeforeNewMessage(message); // XGram: Undo send, the faded bubble this message takes the place of
       boolean atBottom = manager.findFirstVisibleItemPosition() == 0;
