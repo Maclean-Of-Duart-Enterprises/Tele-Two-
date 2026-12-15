@@ -216,6 +216,9 @@ jobs:
   test_post:
     name: Post to the test channel
     needs: [plan, build]
+    permissions:
+      contents: read
+      actions: read   # the earlier runs, for the notes
     if: needs.plan.outputs.skip != 'true' && inputs.test_post == true && needs.build.result == 'success'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
