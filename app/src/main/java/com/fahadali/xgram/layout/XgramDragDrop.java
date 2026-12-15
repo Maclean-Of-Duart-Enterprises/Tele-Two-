@@ -154,7 +154,7 @@ public final class XgramDragDrop {
     if (uris.isEmpty() || !canSendFiles(c, input)) {
       return payload;
     }
-    receiveFiles(c, input, uris, clip.getDescription(), null);
+    receiveFiles(c, input, uris, clip.getDescription(), null, payload.getSource() == ContentInfoCompat.SOURCE_CLIPBOARD);
     if (rest.isEmpty()) {
       return null;
     }
@@ -217,7 +217,7 @@ public final class XgramDragDrop {
   }
 
   /** Copies the files, asks, then sends them to the open chat with its reply, topic and silent mode. */
-  private static void receiveFiles (MessagesController c, InputView input, List<Uri> uris, @Nullable ClipDescription description, @Nullable Object permissions) {
+  private static void receiveFiles (MessagesController c, InputView input, List<Uri> uris, @Nullable ClipDescription description, @Nullable Object permissions, boolean pasted) {
     final long chatId = c.getChatId();
     copyAsync(uris, description, permissions, files -> {
       if (files.isEmpty()) {
@@ -227,6 +227,9 @@ public final class XgramDragDrop {
       if (c.isDestroyed() || c.getChatId() != chatId) {
         deleteFiles(files);
         return;
+      }
+      if (pasted && files.size() == 1 && isEditablePhoto(files.get(0)) && openPastedPhoto(c, files.get(0))) {
+        return; // XGram: as Telegram, one pasted picture opens in the photo editor, with a caption, before it is sent
       }
       confirm(c, chatId, files, null, asFiles -> sendToOpenChat(c, input, chatId, files, asFiles));
     });
@@ -365,7 +368,7 @@ public final class XgramDragDrop {
         if (!canSendFiles(c, input)) {
           return text.length() > 0;
         }
-        receiveFiles(c, input, uris, clip.getDescription(), requestPermissions(v, event));
+        receiveFiles(c, input, uris, clip.getDescription(), requestPermissions(v, event), false);
       }
       return true;
     }
@@ -509,6 +512,76 @@ public final class XgramDragDrop {
   // Shared parts
 
   /** The files, ready to send. */
+  private static boolean isEditablePhoto (Dropped file) {
+    String mime = file.mimeType.toLowerCase(java.util.Locale.ROOT);
+    return mime.equals("image/jpeg") || mime.equals("image/png") || mime.equals("image/webp") || mime.equals("image/heic") || mime.equals("image/heif") || mime.equals("image/bmp");
+  }
+
+  /** XGram: one pasted picture in the photo editor (crop, draw, caption, send options), as a gallery pick; false when it can't be read. */
+  private static boolean openPastedPhoto (MessagesController c, Dropped dropped) {
+    android.graphics.BitmapFactory.Options bounds = new android.graphics.BitmapFactory.Options();
+    bounds.inJustDecodeBounds = true;
+    android.graphics.BitmapFactory.decodeFile(dropped.file.getPath(), bounds);
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0 || c.context() == null) {
+      return false;
+    }
+    final long chatId = c.getChatId();
+    final org.thunderdog.challegram.loader.ImageGalleryFile file = new org.thunderdog.challegram.loader.ImageGalleryFile(-1, dropped.file.getPath(), dropped.file.lastModified(), bounds.outWidth, bounds.outHeight, -1, false);
+    final Tdlib tdlib = c.tdlib();
+    org.thunderdog.challegram.mediaview.MediaViewController viewer = new org.thunderdog.challegram.mediaview.MediaViewController(c.context(), tdlib);
+    org.thunderdog.challegram.mediaview.data.MediaStack stack = new org.thunderdog.challegram.mediaview.data.MediaStack(c.context(), tdlib);
+    stack.set(new MediaItem(c.context(), tdlib, file));
+    org.thunderdog.challegram.mediaview.MediaViewController.Args args = org.thunderdog.challegram.mediaview.MediaViewController.Args.fromGallery(c, new org.thunderdog.challegram.mediaview.MediaViewDelegate() {
+      @Override
+      public org.thunderdog.challegram.mediaview.MediaViewThumbLocation getTargetLocation (int indexInStack, MediaItem item) {
+        return null; // opens and closes with a fade
+      }
+
+      @Override
+      public void setMediaItemVisible (int index, MediaItem item, boolean isVisible) { }
+    }, new org.thunderdog.challegram.mediaview.MediaSelectDelegate() {
+      @Override
+      public boolean isMediaItemSelected (int index, MediaItem item) {
+        return false;
+      }
+
+      @Override
+      public void setMediaItemSelected (int index, MediaItem item, boolean isSelected) { }
+
+      @Override
+      public int getSelectedMediaCount () {
+        return 0;
+      }
+
+      @Override
+      public long getOutputChatId () {
+        return chatId;
+      }
+
+      @Override
+      public boolean canDisableMarkdown () {
+        return file.canDisableMarkdown();
+      }
+
+      @Override
+      public ArrayList<org.thunderdog.challegram.loader.ImageFile> getSelectedMediaItems (boolean copy) {
+        return null;
+      }
+    }, new org.thunderdog.challegram.mediaview.MediaSpoilerSendDelegate() {
+      @Override
+      public boolean sendSelectedItems (View view, ArrayList<org.thunderdog.challegram.loader.ImageFile> images, TdApi.MessageSendOptions options, boolean disableMarkdown, boolean asFiles, boolean showCaptionAboveMedia, boolean hasSpoiler) {
+        if (c.isDestroyed() || c.getChatId() != chatId) {
+          return false;
+        }
+        return c.sendPhotosAndVideosCompressed(new org.thunderdog.challegram.loader.ImageGalleryFile[] {(org.thunderdog.challegram.loader.ImageGalleryFile) images.get(0)}, false, options, disableMarkdown, asFiles, showCaptionAboveMedia, hasSpoiler);
+      }
+    }, stack, c.areScheduledOnly());
+    args.setReceiverChatId(chatId);
+    viewer.setArguments(args);
+    viewer.open();
+    return true;
+  }
+
   private static final class Dropped {
     final File file;
     final String mimeType;
