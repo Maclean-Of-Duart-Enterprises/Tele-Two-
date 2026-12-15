@@ -1122,6 +1122,11 @@
   <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramFeed">Feed</string>
   <string name="XgramFactCheck">Fact check</string>
+  <string name="XgramTextFormatDate">Date</string>
+  <string name="XgramTextDateTitle">Show as a date</string>
+  <string name="XgramTextDateToday">Today at %1$s</string>
+  <string name="XgramTextDateTomorrow">Tomorrow at %1$s</string>
+  <string name="XgramTextDateFuture">%1$s at %2$s</string>
   <string name="XgramGreetingTitle">No messages here yet</string>
   <string name="XgramGreetingText">Send a message or tap the greeting below.</string>
   <string name="XgramGreetingSend">Send greeting sticker</string>

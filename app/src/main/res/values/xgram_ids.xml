@@ -64,6 +64,7 @@
   <item type="id" name="btn_xgramKeepViewOnce" />
   <item type="id" name="btn_xgramNoLinkPreviews" />
   <item type="id" name="btn_xgramCodeBlock" />
+  <item type="id" name="btn_xgramDate" />
   <item type="id" name="btn_xgramShowLinkPreview" />
   <item type="id" name="btn_xgramGhostExclude" />
   <item type="id" name="btn_xgramReadUpToHere" />

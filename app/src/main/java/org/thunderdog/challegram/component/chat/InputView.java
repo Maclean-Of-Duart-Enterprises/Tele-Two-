@@ -336,6 +336,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
             } else if (itemId == R.id.btn_link) {
               overrideResId = R.string.TextFormatLink;
               type = null;
+            } else if (itemId == R.id.btn_xgramDate) { // XGram: as Telegram, a date each reader sees in their own time
+              overrideResId = R.string.XgramTextFormatDate;
+              type = null;
             } else if (itemId == R.id.btn_quote) {
               overrideResId = R.string.TextFormatQuote;
               type = new TdApi.TextEntityTypeBlockQuote();
@@ -377,6 +380,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
         }
         if (item.getItemId() == R.id.btn_xgramCodeBlock) {
           return xgramPickCodeBlock();
+        }
+        if (item.getItemId() == R.id.btn_xgramDate) {
+          return xgramPickDate();
         }
         return setSpan(item.getItemId());
       }
@@ -501,6 +507,28 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       return false;
     }
     setSpan(selection.start, selection.end, type);
+    return true;
+  }
+
+  /**
+   * XGram, as Telegram's Date: the selected text becomes a date (TextEntityTypeDateTime) that each reader sees written
+   * in their own language and time zone; the date and time come from the app's date and time picker.
+   */
+  private boolean xgramPickDate () {
+    TextSelection selection = getTextSelection();
+    if (selection == null || selection.isEmpty() || controller == null) {
+      return false;
+    }
+    final int start = selection.start, end = selection.end;
+    final CharSequence selected = getText().subSequence(start, end).toString();
+    controller.showDateTimePicker(Lang.getString(R.string.XgramTextDateTitle), R.string.XgramTextDateToday, R.string.XgramTextDateTomorrow, R.string.XgramTextDateFuture, millis -> {
+      Editable text = getText();
+      if (text == null || end > text.length() || !selected.toString().equals(text.subSequence(start, end).toString())) {
+        return; // the text changed under the picker
+      }
+      TdApi.TextEntityTypeDateTime dateTime = new TdApi.TextEntityTypeDateTime((int) (millis / 1000L), new TdApi.DateTimeFormattingTypeAbsolute(new TdApi.DateTimePartPrecisionShort(), new TdApi.DateTimePartPrecisionLong(), false));
+      setSpan(start, end, dateTime);
+    }, null);
     return true;
   }
 
