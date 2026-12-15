@@ -92,6 +92,56 @@ public final class XgramMessageEffects {
     });
   }
 
+  // Big animated emoji: as Telegram, a tap plays its full-screen effect over the chat and sends the tap, so the other
+  // person sees it too (updateAnimatedEmojiMessageClicked)
+
+  /** A tap on a big animated emoji message: its effect, when Telegram has one for that emoji. */
+  public static void clickAnimatedEmoji (TGMessage msg, @Nullable View view) {
+    final TdApi.Message message = msg.getMessage();
+    if (message == null || message.id == 0 || msg.isSending() || view == null) {
+      return;
+    }
+    final Tdlib tdlib = msg.tdlib();
+    tdlib.send(new TdApi.ClickAnimatedEmojiMessage(message.chatId, message.id), (sticker, error) -> {
+      if (sticker != null) {
+        UI.post(() -> {
+          View current = msg.findCurrentView();
+          playEmojiEffect(msg, current != null ? current : view, sticker);
+        });
+      }
+    });
+  }
+
+  /** The other person tapped a big animated emoji in this chat: the same effect plays here. */
+  public static void onAnimatedEmojiClicked (TGMessage msg, TdApi.Sticker sticker) {
+    playEmojiEffect(msg, msg.findCurrentView(), sticker);
+  }
+
+  private static void playEmojiEffect (TGMessage msg, @Nullable View view, TdApi.Sticker sticker) {
+    if (view == null || !view.isAttachedToWindow() || msg.isDestroyed()) {
+      return;
+    }
+    final TdApi.Message message = msg.getMessage();
+    final int[] location = new int[2];
+    view.getLocationOnScreen(location);
+    final int size = Math.min(Screen.currentWidth(), Screen.dp(320f));
+    // from the emoji across the chat, as Telegram: the effect's centre a quarter of its size inside, towards the middle
+    final int left = location[0] + msg.getActualLeftContentEdge(), right = location[0] + msg.getActualRightContentEdge();
+    final int cx = message != null && message.isOutgoing ? right - size / 3 : left + size / 3;
+    final int cy = location[1] + view.getMeasuredHeight() / 2;
+    final Tdlib tdlib = msg.tdlib();
+    TGStickerObj animation = new TGStickerObj(tdlib, sticker, null, sticker.fullType);
+    if (animation.getFullAnimation() != null) {
+      animation.getFullAnimation().setPlayOnce(true);
+      animation.getFullAnimation().setLooped(false);
+    }
+    msg.context().reactionsOverlayManager().addOverlay(
+      new ReactionsOverlayView.ReactionInfo(msg.context().reactionsOverlayManager())
+        .setSticker(animation, true)
+        .setPosition(new Point(cx, cy), size)
+    );
+  }
+
   private static @Nullable TdApi.Sticker animationOf (TdApi.MessageEffect effect) {
     if (effect.type == null) {
       return null;

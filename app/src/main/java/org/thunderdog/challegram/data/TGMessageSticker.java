@@ -855,6 +855,9 @@ public class TGMessageSticker extends TGMessage implements AnimatedEmojiListener
             case SPECIAL_TYPE_ANIMATED_EMOJI:
             default: {
               tapProcessed = openOrLoopSticker(view, sticker, Settings.instance().getNewSetting(Settings.SETTING_FLAG_NO_ANIMATED_STICKERS_LOOP));
+              if (specialType == SPECIAL_TYPE_ANIMATED_EMOJI && sticker != null && Td.customEmojiId(sticker) == 0) {
+                com.fahadali.xgram.chats.XgramMessageEffects.clickAnimatedEmoji(this, view); // XGram: its full-screen effect, seen by both sides
+              }
               break;
             }
           }

@@ -4571,6 +4571,20 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
   }
 
   @Override
+  public void onAnimatedEmojiMessageClicked (long chatId, long messageId, TdApi.Sticker sticker) {
+    // XGram: the other person tapped a big animated emoji: its effect plays here too, as in Telegram
+    tdlib.ui().post(() -> {
+      if (loader.getChatId() != chatId || !controller.isFocused()) {
+        return;
+      }
+      int index = adapter.indexOfMessageContainer(messageId);
+      if (index != -1) {
+        com.fahadali.xgram.chats.XgramMessageEffects.onAnimatedEmojiClicked(adapter.getItem(index), sticker);
+      }
+    });
+  }
+
+  @Override
   public void xgramOnMessageFactCheckChanged (long chatId, long messageId, @Nullable TdApi.FactCheck factCheck) {
     int sentMessageIndex = indexOfSentMessage(chatId, messageId);
     if (sentMessageIndex != -1) {
