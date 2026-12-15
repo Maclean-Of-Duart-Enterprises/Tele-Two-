@@ -1713,7 +1713,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     // In the field's end column, over the attach button (which sits on the last line), on the first line: never on the text
     final float size = Screen.dp(XGRAM_AI_SIZE);
     final float column = Math.max(size, getPaddingRight());
-    final float cx = getWidth() - column / 2f + getScrollX();
+    // Over the attach button where it shows (in Expressive the field ends before this view does), else the end column
+    final float attachX = controller != null ? controller.xgramAttachCenterXIn(this) : Float.NaN;
+    final float cx = (Float.isNaN(attachX) ? getWidth() - column / 2f : attachX) + getScrollX();
     final float top = getScrollY() + Math.max(Screen.dp(2f), getPaddingTop() - Screen.dp(4f));
     out.set(cx - size / 2f, top, cx + size / 2f, top + size);
   }

@@ -14930,6 +14930,18 @@ public class MessagesController extends ViewController<MessagesController.Argume
     return xgramAttachReversed ? -shift : shift;
   }
 
+  private final int[] xgramAttachAt = new int[2], xgramAttachTargetAt = new int[2];
+
+  /** XGram: the attach button's centre x in {@code target}'s coordinates (the AI button lines up over it), NaN when it isn't shown. */
+  public float xgramAttachCenterXIn (View target) {
+    if (mediaButton == null || mediaButton.getVisibility() != View.VISIBLE || mediaButton.getWidth() == 0 || attachButtons == null || attachButtons.getVisibility() != View.VISIBLE) {
+      return Float.NaN;
+    }
+    mediaButton.getLocationInWindow(xgramAttachAt);
+    target.getLocationInWindow(xgramAttachTargetAt);
+    return xgramAttachAt[0] - xgramAttachTargetAt[0] + mediaButton.getWidth() / 2f;
+  }
+
   /** Without a record button the icon buttons keep the field's 8dp end margin, so they stay inside it. */
   private void xgramUpdateAttachPadding () {
     if (!com.fahadali.xgram.appearance.XgramExpressive.isEnabled() || attachButtons == null || recordButton == null) {
