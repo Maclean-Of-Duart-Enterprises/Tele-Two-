@@ -56,7 +56,114 @@ public class VoiceWaveformView extends View implements FactorAnimator.Target {
 
   public void clearData () {
     waveform.setData(null);
+    trimStart = 0f;
+    trimEnd = 1f;
+    draggingHandle = 0;
     invalidate();
+  }
+
+  // XGram, as Telegram: two handles on the waveform cut the start and the end off before sending (Android 10+, where
+  // the voice note can be cut: XgramVoiceTrim)
+
+  private float trimStart = 0f, trimEnd = 1f;
+  private int draggingHandle; // 0: none, -1: start, 1: end
+
+  public static boolean canTrim () {
+    return android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q;
+  }
+
+  public float getTrimStart () {
+    return trimStart;
+  }
+
+  public float getTrimEnd () {
+    return trimEnd;
+  }
+
+  public boolean isTrimmed () {
+    return trimStart > .001f || trimEnd < .999f;
+  }
+
+  private float waveStartX () {
+    return waveLeft + (com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? Screen.dp(4f) : 0);
+  }
+
+  private float toFraction (float x) {
+    if (org.thunderdog.challegram.core.Lang.rtl() && com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
+      x = getMeasuredWidth() - x; // the waveform is drawn mirrored (Expressive)
+    }
+    final int width = calculateWaveformWidth();
+    return width > 0 ? Math.max(0f, Math.min(1f, (x - waveStartX()) / width)) : 0f;
+  }
+
+  @Override
+  public boolean onTouchEvent (android.view.MotionEvent e) {
+    if (!canTrim() || record == null || record.getDuration() < 2 || calculateWaveformWidth() <= 0) {
+      return super.onTouchEvent(e);
+    }
+    final float f = toFraction(e.getX());
+    switch (e.getActionMasked()) {
+      case android.view.MotionEvent.ACTION_DOWN: {
+        final float slop = Screen.dp(24f) / (float) calculateWaveformWidth();
+        final float toStart = Math.abs(f - trimStart), toEnd = Math.abs(f - trimEnd);
+        if (Math.min(toStart, toEnd) > slop) {
+          return false;
+        }
+        draggingHandle = toStart < toEnd || (toStart == toEnd && f < trimStart) ? -1 : 1;
+        if (getParent() != null) {
+          getParent().requestDisallowInterceptTouchEvent(true);
+        }
+        performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        return true;
+      }
+      case android.view.MotionEvent.ACTION_MOVE: {
+        if (draggingHandle == 0) {
+          return false;
+        }
+        final float minGap = Math.max(.05f, 1f / record.getDuration()); // at least a second
+        if (draggingHandle < 0) {
+          trimStart = Math.max(0f, Math.min(f, trimEnd - minGap));
+        } else {
+          trimEnd = Math.min(1f, Math.max(f, trimStart + minGap));
+        }
+        seekStr = Strings.buildDuration(Math.max(1, Math.round(record.getDuration() * (trimEnd - trimStart))));
+        invalidate();
+        return true;
+      }
+      case android.view.MotionEvent.ACTION_UP:
+      case android.view.MotionEvent.ACTION_CANCEL: {
+        final boolean was = draggingHandle != 0;
+        draggingHandle = 0;
+        invalidate();
+        return was;
+      }
+    }
+    return draggingHandle != 0;
+  }
+
+  private void drawTrim (Canvas c, int centerY, int height) {
+    if (!canTrim() || record == null || record.getDuration() < 2) {
+      return;
+    }
+    final float left = waveStartX(), width = calculateWaveformWidth();
+    final float xs = left + width * trimStart, xe = left + width * trimEnd;
+    final float half = Math.min(height, Screen.dp(32f)) / 2f;
+    final boolean m3 = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+    final int track = m3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.SECONDARY_CONTAINER) : Theme.fillingColor();
+    final int handle = m3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(org.thunderdog.challegram.theme.ColorId.fillingPositive);
+    xgramPaint.setColor(me.vkryl.core.ColorUtils.alphaColor(.7f, track));
+    if (trimStart > 0f) {
+      c.drawRect(left - Screen.dp(2f), centerY - half, xs, centerY + half, xgramPaint);
+    }
+    if (trimEnd < 1f) {
+      c.drawRect(xe, centerY - half, left + width + Screen.dp(2f), centerY + half, xgramPaint);
+    }
+    xgramPaint.setColor(handle);
+    final float w = Screen.dp(draggingHandle != 0 ? 4f : 3f), r = w / 2f;
+    xgramTrack.set(xs - w, centerY - half + Screen.dp(4f), xs, centerY + half - Screen.dp(4f));
+    c.drawRoundRect(xgramTrack, r, r, xgramPaint);
+    xgramTrack.set(xe, centerY - half + Screen.dp(4f), xe + w, centerY + half - Screen.dp(4f));
+    c.drawRoundRect(xgramTrack, r, r, xgramPaint);
   }
 
   private TGRecord record;
@@ -65,6 +172,8 @@ public class VoiceWaveformView extends View implements FactorAnimator.Target {
   public void processRecord (final TGRecord record) {
     this.record = record;
     this.seekStr = Strings.buildDuration(record.getDuration());
+    this.trimStart = 0f; // XGram
+    this.trimEnd = 1f;
 
     Background.instance().post(() -> {
       final byte[] waveform = record.getWaveform() != null ? record.getWaveform() : N.getWaveform(record.getPath());
@@ -140,6 +249,7 @@ public class VoiceWaveformView extends View implements FactorAnimator.Target {
         c.scale(-1f, 1f, width / 2f, centerY);
       }
       waveform.draw(c, 1f, waveLeft + Screen.dp(4f), centerY);
+      drawTrim(c, centerY, height); // XGram
       c.restoreToCount(saveCount);
       return;
     }
@@ -150,6 +260,7 @@ public class VoiceWaveformView extends View implements FactorAnimator.Target {
     }
 
     waveform.draw(c, 1f, waveLeft, centerY);
+    drawTrim(c, centerY, height); // XGram
   }
 
   private final Paint xgramPaint = new Paint(Paint.ANTI_ALIAS_FLAG);

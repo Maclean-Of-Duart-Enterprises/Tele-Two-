@@ -2186,7 +2186,26 @@ public class RecordAudioVideoController implements
     setRecordModeImpl(RECORD_MODE_NONE);
 
     final var record = voiceRecord;
-    if (initialSendOptions != null && record != null) {
+    if (initialSendOptions != null && record != null && audioPreviewView.isTrimmed() && record.getPath() != null) {
+      // XGram, as Telegram: only the part between the handles goes; the whole recording when it can't be cut
+      final long durationUs = record.getDuration() * 1_000_000L;
+      final long startUs = (long) (durationUs * audioPreviewView.getTrimStart());
+      final long endUs = (long) (durationUs * audioPreviewView.getTrimEnd());
+      final int trimmedDuration = Math.max(1, Math.round((endUs - startUs) / 1_000_000f));
+      final TdApi.MessageSelfDestructType selfDestructType = obtainSelfDestructType();
+      Background.instance().post(() -> {
+        java.io.File cut = com.fahadali.xgram.chats.XgramVoiceTrim.trim(record.getPath(), startUs, endUs);
+        if (cut != null) {
+          byte[] waveform = N.getWaveform(cut.getPath());
+          tdlib.client().send(new TdApi.DeleteFile(record.getFileId()), tdlib.silentHandler());
+          sendAudioNote(new TdApi.InputMessageVoiceNote(new TdApi.InputVoiceNote(new TdApi.InputFileLocal(cut.getPath()), trimmedDuration, waveform), null, selfDestructType), initialSendOptions);
+        } else {
+          byte[] waveform = record.getWaveform() != null ? record.getWaveform() : N.getWaveform(record.getPath());
+          sendAudioNote(new TdApi.InputMessageVoiceNote(new TdApi.InputVoiceNote(record.toInputFile(), record.getDuration(), waveform), null, selfDestructType), initialSendOptions);
+        }
+      });
+      Recorder.instance().finish(false);
+    } else if (initialSendOptions != null && record != null) {
       if (record.getWaveform() == null) {
         Background.instance().post(() -> {
           byte[] waveform = N.getWaveform(record.getPath());
