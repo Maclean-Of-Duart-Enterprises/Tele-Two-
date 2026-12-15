@@ -1683,7 +1683,8 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   private int xgramAiBasePaddingRight = -1;
 
   private boolean xgramWantsAiButton () {
-    return controller != null && !controller.isSecretChat() && controller.getChatId() != 0 && isEnabled() && getLineCount() > 2;
+    return controller != null && !controller.isSecretChat() && controller.getChatId() != 0 && isEnabled() && getLineCount() > 2 &&
+      com.fahadali.xgram.XgramSettings.instance().aiTools();
   }
 
   /** The AI button (the first slot) shows only with AI tools on; the article editor's (the next slot) always. */
@@ -1705,21 +1706,16 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       return;
     }
     xgramAiShown = show;
-    if (show) {
-      xgramAiBasePaddingRight = getPaddingRight();
-      setPadding(getPaddingLeft(), getPaddingTop(), xgramAiBasePaddingRight + Screen.dp(XGRAM_AI_SIZE), getPaddingBottom());
-    } else if (xgramAiBasePaddingRight != -1) {
-      setPadding(getPaddingLeft(), getPaddingTop(), xgramAiBasePaddingRight, getPaddingBottom());
-      xgramAiBasePaddingRight = -1;
-    }
     invalidate();
   }
 
   private void xgramAiRect (android.graphics.RectF out) {
+    // In the field's end column, over the attach button (which sits on the last line), on the first line: never on the text
     final float size = Screen.dp(XGRAM_AI_SIZE);
-    final float right = getWidth() - (xgramAiBasePaddingRight != -1 ? xgramAiBasePaddingRight : 0) + getScrollX();
-    final float top = getScrollY() + Math.max(Screen.dp(2f), getPaddingTop() - Screen.dp(6f));
-    out.set(right - size, top, right, top + size);
+    final float column = Math.max(size, getPaddingRight());
+    final float cx = getWidth() - column / 2f + getScrollX();
+    final float top = getScrollY() + Math.max(Screen.dp(2f), getPaddingTop() - Screen.dp(4f));
+    out.set(cx - size / 2f, top, cx + size / 2f, top + size);
   }
 
   private final android.graphics.RectF xgramAiRectF = new android.graphics.RectF();
@@ -1728,9 +1724,6 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     if (!xgramAiShown) {
       return;
     }
-    // XGram: the article editor's button (Telegram's expand), under the AI button when that shows
-    xgramSlotRect(xgramAiSlot() ? 1 : 0, xgramArticleRectF);
-    xgramDrawSlotIcon(c, xgramArticleRectF, R.drawable.xgram_open_in_full_24, xgramArticlePressed);
     if (!xgramAiSlot()) {
       return;
     }
@@ -1814,9 +1807,6 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       xgramAiPressed = false;
       xgramArticlePressed = false;
       return false;
-    }
-    if (xgramArticlePressed || (e.getActionMasked() == MotionEvent.ACTION_DOWN && xgramArticleTouch(e))) {
-      return e.getActionMasked() == MotionEvent.ACTION_DOWN || xgramArticleTouch(e);
     }
     if (!xgramAiSlot()) {
       return false;

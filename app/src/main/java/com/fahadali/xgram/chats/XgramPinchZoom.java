@@ -115,6 +115,10 @@ public final class XgramPinchZoom {
     final ViewGroup decor = (ViewGroup) activity.getWindow().getDecorView();
     final int[] decorAt = new int[2];
     decor.getLocationInWindow(decorAt);
+    // nothing behind the chat (the swipe back, the tab swipes) may take this gesture over now
+    if (list.getParent() != null) {
+      list.getParent().requestDisallowInterceptTouchEvent(true);
+    }
     target = view;
     startSpan = span(e);
     startFocusX = fx;

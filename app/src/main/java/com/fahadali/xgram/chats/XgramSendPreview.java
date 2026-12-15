@@ -126,11 +126,15 @@ public final class XgramSendPreview {
 
   /** Puts the preview into the menu's popup: the chat dims, the preview sits right above the menu, at its end edge. */
   public static void attach (ViewGroup popup, View menu, View preview) {
-    final View dim = new View(popup.getContext());
-    dim.setBackgroundColor(0x66000000);
-    dim.setAlpha(0f);
-    popup.addView(dim, 0, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    dim.animate().alpha(1f).setDuration(180L).start();
+    // The popup's first child must stay the menu (PopupLayout#getContentChild): the dim is the popup's own background,
+    // the preview goes after the menu
+    final android.graphics.drawable.ColorDrawable dim = new android.graphics.drawable.ColorDrawable(0x66000000);
+    dim.setAlpha(0);
+    popup.setBackground(dim);
+    final android.animation.ValueAnimator fade = android.animation.ValueAnimator.ofInt(0, 255);
+    fade.setDuration(180L);
+    fade.addUpdateListener(a -> dim.setAlpha((int) a.getAnimatedValue()));
+    fade.start();
     popup.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     preview.setAlpha(0f);
     final ViewTreeObserver.OnPreDrawListener place = () -> {

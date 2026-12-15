@@ -1134,6 +1134,7 @@
   <string name="XgramVoiceTextFailed">Couldn\'t transcribe</string>
   <string name="XgramVoiceTextNone">No words heard</string>
   <string name="XgramArticle">Article</string>
+  <string name="XgramArticleOpen">Write as an article</string>
   <string name="XgramArticleHint">Write a long message: headings, lists, quotes, code, tables…</string>
   <string name="XgramSearchStickers">Search stickers</string>
   <string name="XgramSearchGifs">Search GIFs</string>

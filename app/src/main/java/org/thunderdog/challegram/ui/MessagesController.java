@@ -420,6 +420,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
       items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramShowLinkPreview, Lang.getString(R.string.XgramShowLinkPreview), R.drawable.baseline_link_24));
     }
     com.fahadali.xgram.chats.XgramAiTools.addSendMenuItem(this, items); // XGram: Telegram's AI editor
+    if (!isEditingMessage() && inputView != null && !isSecretChat() && inputView.getLineCount() > 2) {
+      // XGram: Telegram's article editor (a rich message) for a long text
+      items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramArticle, Lang.getString(R.string.XgramArticleOpen), R.drawable.xgram_open_in_full_24));
+    }
     if (!isEditingMessage() && chat != null && ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && tdlib.availableMessageEffectIds().length > 0) {
       // XGram: message effects (official Telegram's), private chats only
       items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramSendWithEffect, Lang.getString(R.string.XgramSendWithEffect), R.drawable.baseline_auto_awesome_24));
@@ -535,6 +539,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
       draftContext.xgramShowPreview();
       updateReplyBarVisibility(true);
       inputView.setTextChangedSinceChatOpened(true);
+    } else if (viewId == R.id.btn_xgramArticle) { // XGram: the article editor
+      com.fahadali.xgram.chats.XgramArticleEditor.open(this);
     } else if (viewId == R.id.btn_xgramAiEditor) { // XGram: Telegram's AI editor
       com.fahadali.xgram.chats.XgramAiTools.openEditor(this);
     } else if (viewId == R.id.btn_xgramUndoSendNow) { // XGram: Undo send
