@@ -260,4 +260,4 @@ jobs:
           COMMIT: ${{ needs.plan.outputs.head }}
         run: |
           bash scripts/ci/publish-telegram.sh --dir publish --version "$VERSION" --commit "$COMMIT" \
-            --notes notes/test.txt --kind ci --to channel --send
+            --notes notes/test.txt --kind test --to channel --send

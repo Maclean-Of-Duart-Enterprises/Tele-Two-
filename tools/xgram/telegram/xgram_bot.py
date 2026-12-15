@@ -733,7 +733,7 @@ def cmd_topic_create(args, cfg, api):
     return 0
 
 # Stable releases are tested builds posted in Updates; CI builds are every new build in the CI channel.
-KINDS = {"stable": ("📦", "Stable"), "ci": ("⚙️", "CI build")}
+KINDS = {"stable": ("📦", "Stable"), "ci": ("⚙️", "CI build"), "test": ("🧪", "Test build")}  # test: the owner's private test channel
 
 def build_heading(version, kind):
     emoji, label = KINDS[kind]
@@ -1057,7 +1057,7 @@ def build_parser():
         ("--notes", {"help": "release notes: .html = Telegram HTML, other files = plain text, - = stdin"}),
         ("--to", {"default": "channel", "help": TARGET_HELP + " (default: channel)"}),
         ("--announce", {"metavar": "TOPIC", "help": "also announce in this topic, e.g. updates"}),
-        ("--kind", {"choices": sorted(KINDS), "help": "label the build Stable or CI build "
+        ("--kind", {"choices": sorted(KINDS), "help": "label the build Stable, CI build or Test build "
                                                      "(default: ci when posting to the channel, stable elsewhere)"}),
         ("--pin", dict(flag, help="pin the release post (the notes, or the first APK)")), ("--silent", flag))
     add("serve", cmd_serve, "answer /start /help /latest (long polling)",
