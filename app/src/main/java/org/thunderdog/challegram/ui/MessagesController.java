@@ -1874,6 +1874,19 @@ public class MessagesController extends ViewController<MessagesController.Argume
     contentView.addView(bottomSpace);
     contentView.addView(bottomWrap);
     contentView.addView(messagesView);
+    if (previewMode == PREVIEW_MODE_NONE) {
+      com.fahadali.xgram.chats.XgramImeSlide.attach(contentView, new com.fahadali.xgram.chats.XgramImeSlide.Target() {
+        @Override
+        public View anchor () {
+          return bottomWrap;
+        }
+
+        @Override
+        public void setImeOffset (float px) {
+          xgramSetImeOffset(px);
+        }
+      });
+    }
     contentView.addView(xgramSideTabs); // XGram
     contentView.addView(bottomShadowView);
 
@@ -9121,11 +9134,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
     float y = -getReplyOffset();
     float offset = -getAttachedFilesOffset();
     final float keyboardOffset = -getKeyboardOffset();
-    final float xgramUndoOffset = -xgramUndoBarOffset(); // XGram: the Undo send bar
+    final float xgramUndoOffset = -xgramUndoBarOffset() + xgramImeOffset; // XGram: the Undo send bar; the chat riding on the keyboard
     messagesView.setTranslationY(y + offset + keyboardOffset + xgramUndoOffset);
     bottomShadowView.setTranslationY(y + offset + keyboardOffset + xgramUndoOffset);
     if (replyBarView != null) {
-      replyBarView.setTranslationY(y + keyboardOffset);
+      replyBarView.setTranslationY(y + keyboardOffset + xgramImeOffset);
     }
     if (xgramSideTabs != null) {
       // XGram: the floating topic tabs end above the reply preview, attached files and the Undo send bar (the reply's X stays reachable)
@@ -10284,11 +10297,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private void updateButtonsY () {
     float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - getKeyboardOffset();
 
-    sendButton.setTranslationY(y);
-    emojiButton.setTranslationY(y);
-    attachButtons.setTranslationY(y);
-    xgramTypingAttach.setTranslationY(y);
-    messageSenderButton.setTranslationY(y);
+    final float shown = y + xgramImeOffset; // XGram: riding on the keyboard (not a new place for the frame callbacks below)
+    sendButton.setTranslationY(shown);
+    emojiButton.setTranslationY(shown);
+    attachButtons.setTranslationY(shown);
+    xgramTypingAttach.setTranslationY(shown);
+    messageSenderButton.setTranslationY(shown);
 
     if (prevButtonsY != y) {
       prevButtonsY = y;
@@ -11636,7 +11650,22 @@ public class MessagesController extends ViewController<MessagesController.Argume
     updateButtonsY();
     updateReplyView();
     if (bottomWrap != null) {
-      bottomWrap.setTranslationY(translationY);
+      bottomWrap.setTranslationY(translationY + xgramImeOffset);
+    }
+  }
+
+  // XGram, as Telegram: the chat slides with the keyboard (XgramImeSlide), on top of its own offsets
+  private float xgramImeOffset;
+
+  private void xgramSetImeOffset (float px) {
+    if (xgramImeOffset == px) {
+      return;
+    }
+    xgramImeOffset = px;
+    updateReplyView();
+    updateButtonsY();
+    if (bottomWrap != null) {
+      bottomWrap.setTranslationY(-getKeyboardOffset() + px);
     }
   }
 
