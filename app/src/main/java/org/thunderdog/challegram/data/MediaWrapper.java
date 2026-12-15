@@ -1082,6 +1082,9 @@ public class MediaWrapper implements FileProgressComponent.SimpleListener, FileP
         cellLeft, cellTop, cellRight, cellBottom,
         spoilerFactor
       );
+      if (view != null && DrawAlgorithms.xgramParticlesMove()) {
+        view.postInvalidateDelayed(33L); // XGram: the particles' next frame
+      }
     }
 
     if (selectionPadding > 0) {

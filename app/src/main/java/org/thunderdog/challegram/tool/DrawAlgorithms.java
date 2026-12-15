@@ -120,19 +120,52 @@ public class DrawAlgorithms {
   }
 
   public static void drawParticles (Canvas c, float topLeftRadius, float topRightRadius, float bottomRightRadius, float bottomLeftRadius, float left, float top, float right, float bottom, float alpha) {
-    // TODO
+    // XGram: as Telegram, hidden media is covered by drifting white particles (Telegram X drew a fire icon here);
+    // standing still with Reduce motion. The caller redraws while it shows (xgramParticlesMove).
+    final float width = right - left, height = bottom - top;
+    if (width <= 0 || height <= 0 || alpha <= 0f) {
+      return;
+    }
+    final boolean still = org.thunderdog.challegram.unsorted.Settings.instance().needReduceMotion();
+    final float t = still ? 0f : (android.os.SystemClock.uptimeMillis() % 1000000L) / 1000f;
+    final float cell = Screen.dp(7f);
+    final int count = (int) Math.min(900, Math.max(24, width * height / (cell * cell)));
+    if (xgramParticlePoints == null || xgramParticlePoints.length < count * 2) {
+      xgramParticlePoints = new float[count * 2];
+    }
+    if (xgramParticlePaint == null) {
+      xgramParticlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+      xgramParticlePaint.setStyle(Paint.Style.STROKE);
+      xgramParticlePaint.setStrokeCap(Paint.Cap.ROUND);
+    }
+    xgramParticlePaint.setStrokeWidth(Screen.dp(1.7f));
+    final float drift = Screen.dp(6f);
+    final int saveCount = Views.save(c);
+    c.clipRect(left, top, right, bottom);
+    for (int group = 0; group < 3; group++) {
+      int n = 0;
+      for (int i = group; i < count; i += 3) {
+        // fixed pseudo-random place, phase and speed per particle
+        int h = i * 0x9E3779B1;
+        h ^= h >>> 15; h *= 0x85EBCA6B; h ^= h >>> 13;
+        final float sx = (h & 0x3FF) / 1023f, sy = ((h >>> 10) & 0x3FF) / 1023f, phase = ((h >>> 20) & 0xFF) / 255f * 6.2832f;
+        final float speed = .3f + ((h >>> 28) & 0xF) / 15f * .7f;
+        xgramParticlePoints[n++] = left + sx * width + (float) Math.sin(t * speed + phase) * drift;
+        xgramParticlePoints[n++] = top + sy * height + (float) Math.cos(t * speed * .7f + phase) * drift;
+      }
+      final float flicker = still ? .7f : .4f + .6f * (.5f + .5f * (float) Math.sin(t * 1.7f + group * 2.094f));
+      xgramParticlePaint.setColor(ColorUtils.alphaColor(alpha * flicker, 0xffffffff));
+      c.drawPoints(xgramParticlePoints, 0, n, xgramParticlePaint);
+    }
+    Views.restore(c, saveCount);
+  }
 
-    float centerX = left + (right - left) / 2f;
-    float centerY = top + (bottom - top) / 2f;
+  private static float[] xgramParticlePoints;
+  private static Paint xgramParticlePaint;
 
-    Drawable drawable = Drawables.get(R.drawable.deproko_baseline_whatshot_16);
-
-    c.drawCircle(centerX, centerY,
-      Math.max(drawable.getMinimumWidth(), drawable.getMinimumHeight()) / 2f * 1.65f,
-      Paints.fillingPaint(ColorUtils.alphaColor(alpha, 0x44000000))
-    );
-
-    Drawables.drawCentered(c, drawable, centerX, centerY, PorterDuffPaint.get(ColorId.white, alpha));
+  /** XGram: whether drawn particles move (a redraw is due about 30 times a second while they show). */
+  public static boolean xgramParticlesMove () {
+    return !org.thunderdog.challegram.unsorted.Settings.instance().needReduceMotion();
   }
   public static void drawReceiver (Canvas c, Receiver preview, Receiver receiver, boolean clearPreview, boolean needPlaceholder, int left, int top, int right, int bottom) {
     drawReceiver(c, preview, receiver, clearPreview, needPlaceholder, left, top, right, bottom, 1f, 1f);
