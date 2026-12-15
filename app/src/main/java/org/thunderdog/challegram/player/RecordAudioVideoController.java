@@ -110,6 +110,14 @@ public class RecordAudioVideoController implements
   private RecordLockView lockView;
   private CameraControlButton switchCameraButton;
   private RecordControllerButton switchCameraButtonWrap;
+  // XGram, as Telegram: a flash for round videos (the screen lights up the face for the front camera) and pinch zoom
+  private RecordControllerButton xgramFlashButton;
+  private android.widget.ImageView xgramFlashIcon;
+  private View xgramScreenFlash;
+  private boolean xgramFlashOn, xgramFrontFace = true;
+  private float xgramSavedBrightness = Float.NaN;
+  private android.view.ScaleGestureDetector xgramPinch;
+  private float xgramPinchStartRatio;
   private RecordDisposableSwitchButton disposableSwitchButton;
   private RecordDurationView durationView;
   private FrameLayoutFix inputOverlayView;
@@ -288,6 +296,9 @@ public class RecordAudioVideoController implements
 
         @Override
         public boolean onTouchEvent (MotionEvent event) {
+          if (Math.max(recordFactor, editFactor) != 0f && xgramPinchTouch(event)) {
+            return true; // XGram: two fingers zoom the round video's camera
+          }
           return Math.max(recordFactor, editFactor) != 0f && super.onTouchEvent(event);
         }
       };
@@ -296,6 +307,12 @@ public class RecordAudioVideoController implements
       this.videoBackgroundView = new RecordBackgroundView(context);
       this.videoBackgroundView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
       this.rootLayout.addView(videoBackgroundView);
+
+      this.xgramScreenFlash = new View(context); // XGram: the front camera's flash, a bright screen around the circle
+      this.xgramScreenFlash.setBackgroundColor(0xfffff8ec);
+      this.xgramScreenFlash.setAlpha(0f);
+      this.xgramScreenFlash.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+      this.rootLayout.addView(xgramScreenFlash);
 
       this.inputOverlayView = new FrameLayoutFix(context) {
         @Override
@@ -437,6 +454,18 @@ public class RecordAudioVideoController implements
       this.switchCameraButtonWrap.addView(switchCameraButton);
       this.rootLayout.addView(switchCameraButtonWrap);
 
+      // XGram: the flash button, under Switch camera
+      this.xgramFlashButton = new RecordControllerButton(context);
+      this.xgramFlashButton.init(null);
+      this.xgramFlashButton.setContentDescription(Lang.getString(R.string.XgramRoundFlash));
+      this.xgramFlashIcon = new android.widget.ImageView(context);
+      this.xgramFlashIcon.setScaleType(android.widget.ImageView.ScaleType.CENTER);
+      this.xgramFlashIcon.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_flash_off_24));
+      this.xgramFlashButton.addView(xgramFlashIcon, FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+      this.xgramFlashButton.setOnClickListener(v -> xgramSetFlash(!xgramFlashOn));
+      this.xgramFlashButton.setAlpha(0f);
+      this.rootLayout.addView(xgramFlashButton);
+
       this.disposableSwitchButton = new RecordDisposableSwitchButton(context);
       this.disposableSwitchButton.init(null);
       this.disposableSwitchButton.setOnClickListener(v -> disposableSwitchButton.toggleActive(true));
@@ -446,6 +475,8 @@ public class RecordAudioVideoController implements
         final float z = Screen.dp(com.fahadali.xgram.appearance.XgramExpressive.ELEVATION_3) + Screen.dp(1f);
         this.switchCameraButtonWrap.setOutlineProvider(null);
         this.switchCameraButtonWrap.setTranslationZ(z);
+        this.xgramFlashButton.setOutlineProvider(null);
+        this.xgramFlashButton.setTranslationZ(z);
         this.disposableSwitchButton.setOutlineProvider(null);
         this.disposableSwitchButton.setTranslationZ(z);
       }
@@ -777,6 +808,7 @@ public class RecordAudioVideoController implements
 
     lockView.setTranslationX(cx - lockView.getMeasuredWidth() / 2);
     switchCameraButtonWrap.setTranslationX(cx - switchCameraButtonWrap.getMeasuredWidth() / 2f);
+    xgramFlashButton.setTranslationX(cx - xgramFlashButton.getMeasuredWidth() / 2f);
     disposableSwitchButton.setTranslationX(cx - disposableSwitchButton.getMeasuredWidth() / 2f);
     updateLockY();
 
@@ -797,6 +829,8 @@ public class RecordAudioVideoController implements
     lockView.setScaleY(scale);
     switchCameraButtonWrap.setScaleX(scale);
     switchCameraButtonWrap.setScaleY(scale);
+    xgramFlashButton.setScaleX(scale);
+    xgramFlashButton.setScaleY(scale);
     disposableSwitchButton.setScaleX(scale);
     disposableSwitchButton.setScaleY(scale);
 
@@ -819,6 +853,7 @@ public class RecordAudioVideoController implements
     final View[] buttons = xgramToolbarButtons;
     buttons[0] = switchCameraButtonWrap;
     buttons[1] = disposableSwitchButton;
+    buttons[2] = xgramFlashButton;
     for (View button : buttons) {
       if (button == null || button.getVisibility() != View.VISIBLE || button.getAlpha() <= 0f || button.getMeasuredWidth() == 0) {
         continue;
@@ -844,7 +879,7 @@ public class RecordAudioVideoController implements
     xgramToolbar.setAlpha(Math.min(1f, alpha));
   }
 
-  private final View[] xgramToolbarButtons = new View[2];
+  private final View[] xgramToolbarButtons = new View[3];
 
   /** The preview circle and its ring spring in from .4 (SPATIAL_DEFAULT) while the video note shows; Reduce motion snaps. */
   private void xgramAnimateCircle (boolean visible) {
@@ -890,6 +925,8 @@ public class RecordAudioVideoController implements
       } else if (Views.isValid(switchCameraButtonWrap)) {
         y -= size + pad;
       }
+      xgramFlashButton.setTranslationY(y); // XGram
+      y -= (size + pad) * xgramFlashButton.getAlpha();
       disposableSwitchButton.setTranslationY(y);
       xgramSyncToolbar();
       return;
@@ -905,6 +942,9 @@ public class RecordAudioVideoController implements
         y -= switchCameraButtonWrap.getMeasuredHeight();
       }
     }
+
+    xgramFlashButton.setTranslationY(y); // XGram
+    y -= xgramFlashButton.getMeasuredHeight() * xgramFlashButton.getAlpha();
 
     disposableSwitchButton.setTranslationY(y);
     if (Views.isValid(disposableSwitchButton)) {
@@ -974,6 +1014,67 @@ public class RecordAudioVideoController implements
   @Override
   public void onCameraSwitched (boolean isForward, boolean toFrontFace) {
     switchCameraButton.spinAround(isForward, toFrontFace);
+    xgramFrontFace = toFrontFace; // XGram: the screen flash is for the front camera
+    if (!toFrontFace && xgramFlashOn) {
+      xgramSetFlash(false);
+    }
+    xgramFlashButton.setAlpha(toFrontFace && recordingVideo && recordMode != RECORD_MODE_VIDEO_EDIT ? 1f : 0f);
+    updateLockY();
+  }
+
+  /** XGram: the screen flash on or off (full screen brightness while it is on). */
+  private void xgramSetFlash (boolean on) {
+    if (xgramFlashOn == on) {
+      return;
+    }
+    xgramFlashOn = on;
+    xgramFlashIcon.setImageResource(com.fahadali.xgram.appearance.XgramIconPack.map(on ? R.drawable.baseline_flash_on_24 : R.drawable.baseline_flash_off_24));
+    xgramFlashButton.setActive(on, true);
+    xgramScreenFlash.animate().alpha(on ? .92f : 0f).setDuration(180L).start();
+    final android.view.Window window = context.getWindow();
+    if (window != null) {
+      final android.view.WindowManager.LayoutParams attrs = window.getAttributes();
+      if (on) {
+        xgramSavedBrightness = attrs.screenBrightness;
+        attrs.screenBrightness = 1f;
+      } else if (!Float.isNaN(xgramSavedBrightness)) {
+        attrs.screenBrightness = xgramSavedBrightness;
+        xgramSavedBrightness = Float.NaN;
+      }
+      window.setAttributes(attrs);
+    }
+  }
+
+  /** XGram: pinch zoom on the round video's camera while it records. */
+  private boolean xgramPinchTouch (MotionEvent event) {
+    if (!recordingVideo || ownedCamera == null || recordMode == RECORD_MODE_VIDEO_EDIT) {
+      return false;
+    }
+    if (xgramPinch == null) {
+      xgramPinch = new android.view.ScaleGestureDetector(context, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
+        private float factor = 1f;
+
+        @Override
+        public boolean onScaleBegin (android.view.ScaleGestureDetector detector) {
+          factor = 1f;
+          xgramPinchStartRatio = ownedCamera != null ? ownedCamera.getLegacyManager().xgramZoomRatio() : 0f;
+          return xgramPinchStartRatio > 0f;
+        }
+
+        @Override
+        public boolean onScale (android.view.ScaleGestureDetector detector) {
+          if (ownedCamera == null) {
+            return false;
+          }
+          factor *= detector.getScaleFactor();
+          final float min = ownedCamera.getLegacyManager().xgramMinZoomRatio(), max = ownedCamera.getLegacyManager().xgramMaxZoomRatio();
+          ownedCamera.getLegacyManager().xgramPinchZoom(Math.max(min, Math.min(max, xgramPinchStartRatio * factor)));
+          return true;
+        }
+      });
+    }
+    xgramPinch.onTouchEvent(event);
+    return event.getPointerCount() > 1 || xgramPinch.isInProgress();
   }
 
   private float translateX, translateY;
@@ -1504,6 +1605,11 @@ public class RecordAudioVideoController implements
       progressView.setScaleY(videoScale);
     }
     switchCameraButtonWrap.setAlpha(recordingVideo ? editRange : 0);
+    xgramFlashButton.setAlpha(recordingVideo && recordMode != RECORD_MODE_VIDEO_EDIT && xgramFrontFace ? editRange : 0); // XGram
+    xgramScreenFlash.setAlpha(xgramFlashOn && recordingVideo && recordMode != RECORD_MODE_VIDEO_EDIT && xgramFrontFace ? .92f * editRange : 0f);
+    if ((editRange == 0f || recordMode == RECORD_MODE_VIDEO_EDIT) && xgramFlashOn) {
+      xgramSetFlash(false);
+    }
     disposableSwitchButton.setAlpha(editRange);
 
     updateMuteAlpha();

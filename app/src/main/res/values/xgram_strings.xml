@@ -1122,6 +1122,7 @@
   <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramFeed">Feed</string>
   <string name="XgramFactCheck">Fact check</string>
+  <string name="XgramRoundFlash">Flash</string>
   <string name="XgramSimilarChannels">Similar channels</string>
   <string name="XgramSimilarClose">Close similar channels</string>
   <string name="XgramTextFormatDate">Date</string>
