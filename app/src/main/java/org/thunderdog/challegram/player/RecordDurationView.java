@@ -337,6 +337,11 @@ public class RecordDurationView extends View {
     }
   }
 
+  /** XGram: where the red dot is (its centre from the view's left), for the bin animation of a cancelled recording. */
+  public static int xgramDotCenterX () {
+    return circleCenterX;
+  }
+
   public static int width () {
     if (circleRadius == 0) {
       initSizes();

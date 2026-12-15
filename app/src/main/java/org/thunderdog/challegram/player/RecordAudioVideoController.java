@@ -351,6 +351,7 @@ public class RecordAudioVideoController implements
       this.cancelView.setAlpha(0f);
       this.cancelView.setOnClickListener(v -> {
         if (isReleased) {
+          com.fahadali.xgram.chats.XgramRecordBin.play(durationView); // XGram: as Telegram, the recording goes in the bin
           stopRecording(CLOSE_MODE_CANCEL, false);
         }
       });
@@ -780,6 +781,9 @@ public class RecordAudioVideoController implements
     updateLockY();
 
     if (closeFactor * recordFactor == 1f) {
+      if (recordMode != RECORD_MODE_NONE) {
+        com.fahadali.xgram.chats.XgramRecordBin.play(durationView); // XGram: slid to cancel: the recording goes in the bin
+      }
       stopRecording(CLOSE_MODE_CANCEL, false);
     }
   }
