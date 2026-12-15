@@ -95,6 +95,14 @@ public class MessagesAdapter extends RecyclerView.Adapter<MessagesHolder> {
       case ListItem.TYPE_CHAT_EMPTY: {
         if (holder.itemView instanceof com.fahadali.xgram.appearance.XgramR5Chat.EmptyChatView) {
           manager.xgramBindEmptyChat((com.fahadali.xgram.appearance.XgramR5Chat.EmptyChatView) holder.itemView, items != null); // XGram M3E
+        } else if (holder.itemView instanceof MessagesHolder.XgramClassicEmpty) {
+          MessagesHolder.XgramClassicEmpty empty = (MessagesHolder.XgramClassicEmpty) holder.itemView;
+          manager.setEmptyText(empty.text, items != null);
+          org.thunderdog.challegram.component.sticker.TGStickerObj greeting = items != null ? manager.xgramClassicGreeting() : null;
+          empty.greeting.bind(greeting, manager::xgramSendGreetingSticker); // XGram
+          if (greeting != null) {
+            empty.text.setText(org.thunderdog.challegram.core.Lang.getString(org.thunderdog.challegram.R.string.XgramGreetingTitle) + "\n" + org.thunderdog.challegram.core.Lang.getString(org.thunderdog.challegram.R.string.XgramGreetingText));
+          }
         } else {
           manager.setEmptyText((TextView) holder.itemView, items != null);
         }

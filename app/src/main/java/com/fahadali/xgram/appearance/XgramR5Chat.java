@@ -411,6 +411,34 @@ public final class XgramR5Chat {
       card.setVisibility(View.GONE);
       loading.setVisibility(View.VISIBLE);
       onSayHi = null;
+      bindGreeting(null, null, null);
+    }
+
+    private @Nullable com.fahadali.xgram.chats.XgramGreetingSticker.StickerButton greeting;
+
+    /**
+     * XGram, as Telegram: an empty private chat's greeting sticker in the card under the text, in place of the burst;
+     * tapping it sends it. Null {@code sticker} takes it away. Call after {@link #bind}.
+     */
+    public void bindGreeting (@Nullable org.thunderdog.challegram.telegram.Tdlib tdlib, @Nullable org.thunderdog.challegram.component.sticker.TGStickerObj sticker, @Nullable Runnable onSend) {
+      if (sticker != null && tdlib != null && greeting == null) {
+        greeting = new com.fahadali.xgram.chats.XgramGreetingSticker.StickerButton(getContext(), tdlib);
+        LinearLayout.LayoutParams params = new LinearLayout.LayoutParams(Screen.dp(com.fahadali.xgram.chats.XgramGreetingSticker.SIZE), Screen.dp(com.fahadali.xgram.chats.XgramGreetingSticker.SIZE));
+        params.topMargin = Screen.dp(12f);
+        greeting.setLayoutParams(params);
+        card.addView(greeting, card.indexOfChild(chip));
+      }
+      if (greeting != null) {
+        greeting.bind(sticker, onSend);
+      }
+      burst.setVisibility(sticker != null ? View.GONE : View.VISIBLE);
+      if (sticker != null) {
+        title.setText(Lang.getString(R.string.XgramGreetingTitle));
+        title.setVisibility(View.VISIBLE);
+        body.setText(Lang.getString(R.string.XgramGreetingText));
+        body.setVisibility(View.VISIBLE);
+        body.setGravity(Gravity.CENTER);
+      }
     }
 
     /**
@@ -421,6 +449,10 @@ public final class XgramR5Chat {
       loading.setVisibility(View.GONE);
       card.setVisibility(View.VISIBLE);
       burst.setIcon(iconRes);
+      burst.setVisibility(View.VISIBLE);
+      if (greeting != null) {
+        greeting.bind(null, null); // XGram: bindGreeting puts it back
+      }
       title.setText(titleText);
       title.setVisibility(titleText != null && titleText.length() > 0 ? View.VISIBLE : View.GONE);
       body.setText(bodyText);

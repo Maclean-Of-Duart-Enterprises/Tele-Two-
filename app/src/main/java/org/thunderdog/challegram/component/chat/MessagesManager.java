@@ -3536,6 +3536,69 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
       com.fahadali.xgram.appearance.XgramR5Chat.englishOr(R.string.XgramR5ChatEmptyTitle, R.string.NoMessages),
       com.fahadali.xgram.appearance.XgramR5Chat.englishOr(R.string.XgramR5ChatEmptyText, 0),
       false, controller.xgramCanSayHi() ? controller::xgramSayHi : null);
+    if (xgramGreetingApplies()) {
+      if (xgramGreetingSticker != null && xgramGreetingChatId == loader.getChatId()) {
+        view.bindGreeting(tdlib, xgramGreetingSticker, this::xgramSendGreeting);
+      } else {
+        xgramLoadGreeting();
+      }
+    }
+  }
+
+  // XGram: as Telegram, a greeting sticker in an empty private chat (both designs); tapping it sends it
+
+  private @Nullable org.thunderdog.challegram.component.sticker.TGStickerObj xgramGreetingSticker;
+  private long xgramGreetingChatId;
+  private boolean xgramGreetingLoading;
+
+  private boolean xgramGreetingApplies () {
+    return loader.getSpecialMode() == MessagesLoader.SPECIAL_MODE_NONE && !controller.isSecretChat() && !controller.inPreviewSearchMode() &&
+      controller.xgramCanSayHi() && com.fahadali.xgram.chats.XgramGreetingSticker.applies(tdlib, loader.getChatId());
+  }
+
+  private void xgramLoadGreeting () {
+    final long chatId = loader.getChatId();
+    if (xgramGreetingChatId != chatId) {
+      xgramGreetingChatId = chatId;
+      xgramGreetingSticker = null;
+      xgramGreetingLoading = false;
+    }
+    if (xgramGreetingLoading) {
+      return;
+    }
+    xgramGreetingLoading = true;
+    com.fahadali.xgram.chats.XgramGreetingSticker.load(tdlib, sticker -> {
+      if (xgramGreetingChatId != chatId || loader.getChatId() != chatId || sticker == null) {
+        return;
+      }
+      xgramGreetingSticker = sticker;
+      if (adapter.getItemCount() == 1 && adapter.getItemViewType(0) == ListItem.TYPE_CHAT_EMPTY) {
+        adapter.notifyItemChanged(0);
+      }
+    });
+  }
+
+  private void xgramSendGreeting () {
+    if (xgramGreetingSticker != null && xgramGreetingApplies()) {
+      View view = controller.getMessagesView();
+      controller.onSendSticker(view, xgramGreetingSticker, Td.newSendOptions());
+    }
+  }
+
+  /** XGram: the classic design's empty chat: the greeting sticker under "No messages" (null when it has none). */
+  public @Nullable org.thunderdog.challegram.component.sticker.TGStickerObj xgramClassicGreeting () {
+    if (!xgramGreetingApplies()) {
+      return null;
+    }
+    if (xgramGreetingSticker == null || xgramGreetingChatId != loader.getChatId()) {
+      xgramLoadGreeting();
+      return null;
+    }
+    return xgramGreetingSticker;
+  }
+
+  public void xgramSendGreetingSticker () {
+    xgramSendGreeting();
   }
 
   public void setEmptyText (TextView view, boolean isLoaded) {

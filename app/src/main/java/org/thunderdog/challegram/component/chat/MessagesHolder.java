@@ -130,11 +130,14 @@ public class MessagesHolder extends RecyclerView.ViewHolder {
           }
         };
         view.setTextSize(TypedValue.COMPLEX_UNIT_DIP, Settings.instance().getChatFontSize());
-        view.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        view.setLayoutParams(new FrameLayoutFix.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         if (themeProvider != null) {
           themeProvider.addThemeInvalidateListener(view);
         }
-        return new MessagesHolder(view);
+        // XGram: the text in a frame with the greeting sticker under it (an empty private chat, as Telegram)
+        XgramClassicEmpty frame = new XgramClassicEmpty(context, view, new com.fahadali.xgram.chats.XgramGreetingSticker.StickerButton(context, manager.controller().tdlib()));
+        frame.setLayoutParams(new RecyclerView.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+        return new MessagesHolder(frame);
       }
       case ListItem.TYPE_SECRET_CHAT_INFO:
       case ListItem.TYPE_SECRET_CHAT_INFO_BUBBLE: {
@@ -294,6 +297,24 @@ public class MessagesHolder extends RecyclerView.ViewHolder {
           return new MessagesHolder(messageView);
         }
       }
+    }
+  }
+
+  /** XGram: the classic empty chat: Telegram X's text, and the greeting sticker under it when the chat has one. */
+  public static final class XgramClassicEmpty extends FrameLayoutFix {
+    public final TextView text;
+    public final com.fahadali.xgram.chats.XgramGreetingSticker.StickerButton greeting;
+
+    XgramClassicEmpty (Context context, TextView text, com.fahadali.xgram.chats.XgramGreetingSticker.StickerButton greeting) {
+      super(context);
+      this.text = text;
+      this.greeting = greeting;
+      addView(text);
+      FrameLayoutFix.LayoutParams params = new FrameLayoutFix.LayoutParams(Screen.dp(com.fahadali.xgram.chats.XgramGreetingSticker.SIZE), Screen.dp(com.fahadali.xgram.chats.XgramGreetingSticker.SIZE), Gravity.CENTER);
+      params.topMargin = Screen.dp(com.fahadali.xgram.chats.XgramGreetingSticker.SIZE) / 2 + Screen.dp(36f);
+      greeting.setLayoutParams(params);
+      greeting.bind(null, null);
+      addView(greeting);
     }
   }
 }
