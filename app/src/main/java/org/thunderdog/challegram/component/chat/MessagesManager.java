@@ -2898,6 +2898,17 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     }
   }
 
+  // XGram: a fact check added, changed or removed under a message
+  public void xgramUpdateMessageFactCheck (long messageId, @Nullable TdApi.FactCheck factCheck) {
+    if (xgramDeferWhileSliding(() -> xgramUpdateMessageFactCheck(messageId, factCheck))) {
+      return;
+    }
+    int index = adapter.indexOfMessageContainer(messageId);
+    if (index != -1) {
+      adapter.getItem(index).xgramSetFactCheck(messageId, factCheck);
+    }
+  }
+
   public void updateMessageIsPinned (long messageId, boolean isPinned) {
     if (xgramDeferWhileSliding(() -> updateMessageIsPinned(messageId, isPinned))) {
       return; // XGram, frame drops
@@ -4492,6 +4503,20 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     tdlib.ui().post(() -> {
       if (loader.getChatId() == chatId) {
         updateMessageUnreadReactions(messageId, unreadReactions);
+      }
+    });
+  }
+
+  @Override
+  public void xgramOnMessageFactCheckChanged (long chatId, long messageId, @Nullable TdApi.FactCheck factCheck) {
+    int sentMessageIndex = indexOfSentMessage(chatId, messageId);
+    if (sentMessageIndex != -1) {
+      sentMessages.get(sentMessageIndex).factCheck = factCheck;
+      return;
+    }
+    tdlib.ui().post(() -> {
+      if (loader.getChatId() == chatId) {
+        xgramUpdateMessageFactCheck(messageId, factCheck);
       }
     });
   }

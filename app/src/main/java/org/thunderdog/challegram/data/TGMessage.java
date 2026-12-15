@@ -454,6 +454,8 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       this.sender = new TdlibSender(tdlib, msg.chatId, sender, manager, !msg.isOutgoing && isDemoChat());
     }
 
+    xgramPendingFactCheck = msg.factCheck; // XGram: as Telegram, a fact check under the message (set up with the layout)
+
     this.isPinned = new Counter.Builder()
       .noBackground()
       .allBold(false)
@@ -7007,6 +7009,42 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return changed;
   }
 
+  // XGram: Fact check (updateMessageFactCheck): independent fact checkers' note, shown under the message as Telegram does
+
+  private boolean xgramFactCheckFooter;
+  private @Nullable TdApi.FactCheck xgramPendingFactCheck;
+
+  private void xgramApplyFactCheck (@Nullable TdApi.FactCheck factCheck) {
+    if (factCheck != null && factCheck.text != null && !StringUtils.isEmpty(factCheck.text.text)) {
+      setFooter(Lang.getString(R.string.XgramFactCheck), factCheck.text.text, factCheck.text.entities);
+      xgramFactCheckFooter = true;
+    } else if (xgramFactCheckFooter) {
+      footerTitle = null;
+      footerText = null;
+      xgramFactCheckFooter = false;
+    }
+  }
+
+  public boolean xgramSetFactCheck (long messageId, @Nullable TdApi.FactCheck factCheck) {
+    synchronized (this) {
+      int i = indexOfMessageInternal(messageId);
+      if (i >= 0) {
+        combinedMessages.get(i).factCheck = factCheck;
+      } else if (i == MESSAGE_INDEX_SELF) {
+        msg.factCheck = factCheck;
+      } else {
+        return false;
+      }
+    }
+    if (xgramFactCheckFooter || !hasFooter()) { // never over the event log's own footer
+      xgramPendingFactCheck = null;
+      xgramApplyFactCheck(factCheck);
+      rebuildLayout();
+      requestLayout();
+    }
+    return true;
+  }
+
   public boolean setIsPinned (long messageId, boolean isPinned) {
     boolean changed;
     synchronized (this) {
@@ -8463,6 +8501,13 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   private int trimmedFooterTitleWidth;
 
   private void buildFooter () {
+    if (xgramPendingFactCheck != null) {
+      TdApi.FactCheck factCheck = xgramPendingFactCheck;
+      xgramPendingFactCheck = null;
+      if (!hasFooter()) {
+        xgramApplyFactCheck(factCheck);
+      }
+    }
     if (!hasFooter()) {
       return;
     }

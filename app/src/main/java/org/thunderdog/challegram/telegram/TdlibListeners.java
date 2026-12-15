@@ -873,6 +873,20 @@ public class TdlibListeners {
     );
   }
 
+  // XGram: updateMessageFactCheck
+
+  void xgramUpdateMessageFactCheck (TdApi.UpdateMessageFactCheck update) {
+    List<TdApi.Message> messages = pendingMessages.get(update.chatId + "_" + update.messageId);
+    if (messages != null) {
+      for (TdApi.Message message : messages) {
+        message.factCheck = update.factCheck;
+      }
+    }
+    runMessageUpdate(update.chatId, listener ->
+      listener.xgramOnMessageFactCheckChanged(update.chatId, update.messageId, update.factCheck)
+    );
+  }
+
   // updateMessageContainsUnreadPollVotes
 
   void updateMessageContainsUnreadPollVotes (TdApi.UpdateMessageContainsUnreadPollVotes update) {

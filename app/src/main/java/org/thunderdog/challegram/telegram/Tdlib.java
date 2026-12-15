@@ -8439,7 +8439,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   @TdlibThread
   private void updateMessageFactCheck (TdApi.UpdateMessageFactCheck update) {
-    // TODO
+    listeners.xgramUpdateMessageFactCheck(update); // XGram: fact checks under messages
   }
   
   @TdlibThread

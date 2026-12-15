@@ -1121,6 +1121,7 @@
   <string name="XgramSendAsRound">Send as round video</string>
   <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramFeed">Feed</string>
+  <string name="XgramFactCheck">Fact check</string>
   <string name="XgramFeedEmpty">No posts yet. Posts from the channels in your chat list show here.</string>
   <string name="XgramFeedEnd">That\'s everything from your channels</string>
   <string name="XgramFeedViews">%1$s views</string>
