@@ -100,6 +100,12 @@ fun UpdatesPage() {
     onDispose { updater.removeListener(listener) }
   }
 
+  // The owner's test channel: looked up when the page opens, so Test builds shows without waiting for a check
+  DisposableEffect(Unit) {
+    XgramUpdates.findTestChannel(host.tdlib) { host.changed() }
+    onDispose { }
+  }
+
   SettingsPage(title = str(R.string.XgramUpdates)) {
     val channel = XgramUpdates.channel()
     val state = updater.state()

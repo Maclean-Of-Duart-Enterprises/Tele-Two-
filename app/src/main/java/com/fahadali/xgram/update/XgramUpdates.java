@@ -128,24 +128,36 @@ public final class XgramUpdates {
       new int[] {CHANNEL_STABLE, CHANNEL_CI, CHANNEL_OFF};
   }
 
-  /** Looks for the test channel among this account's chats (by title, a channel); {@code onDone} on any thread. */
+  /**
+   * Looks for the test channel among this account's chats (a channel titled {@link #TEST_CHANNEL_TITLE}): the chats
+   * TDLib already knows first, then the server's search. {@code onFound} runs on the UI thread when it is newly found.
+   */
   public static void findTestChannel (@NonNull Tdlib tdlib, @Nullable Runnable onFound) {
-    tdlib.send(new TdApi.SearchChats(TEST_CHANNEL_TITLE, null, 20), (chats, error) -> {
-      if (chats == null) {
-        return;
-      }
-      for (long chatId : chats.chatIds) {
-        TdApi.Chat chat = tdlib.chat(chatId);
-        if (chat != null && TEST_CHANNEL_TITLE.equals(chat.title) && tdlib.isChannel(chatId)) {
-          final boolean isNew = testChatId() != chatId;
-          pmc().putLong(KEY_TEST_CHAT, chatId);
-          if (isNew && onFound != null) {
-            onFound.run();
-          }
-          return;
-        }
+    tdlib.send(new TdApi.SearchChats(TEST_CHANNEL_TITLE, null, 50), (chats, error) -> {
+      if (!pickTestChannel(tdlib, chats, onFound)) {
+        tdlib.send(new TdApi.SearchChatsOnServer(TEST_CHANNEL_TITLE, null, 50), (serverChats, serverError) ->
+          pickTestChannel(tdlib, serverChats, onFound)
+        );
       }
     });
+  }
+
+  private static boolean pickTestChannel (@NonNull Tdlib tdlib, @Nullable TdApi.Chats chats, @Nullable Runnable onFound) {
+    if (chats == null) {
+      return false;
+    }
+    for (long chatId : chats.chatIds) {
+      TdApi.Chat chat = tdlib.chat(chatId);
+      if (chat != null && chat.title != null && TEST_CHANNEL_TITLE.equalsIgnoreCase(chat.title.trim()) && tdlib.isChannel(chatId)) {
+        final boolean isNew = testChatId() != chatId;
+        pmc().putLong(KEY_TEST_CHAT, chatId);
+        if (isNew && onFound != null) {
+          org.thunderdog.challegram.tool.UI.post(onFound);
+        }
+        return true;
+      }
+    }
+    return false;
   }
 
   public static void setChannel (int channel) {

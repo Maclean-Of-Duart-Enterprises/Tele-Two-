@@ -282,6 +282,14 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
 
   @Override
   protected void onCreateView (Context context, CustomRecyclerView recyclerView) {
+    // The owner's test channel: looked up now, so Test builds shows in the update channels without waiting for a check
+    if (section() == SECTION_UPDATES) {
+      XgramUpdates.findTestChannel(tdlib, () -> {
+        if (!isDestroyed()) {
+          updateUpdateRows();
+        }
+      });
+    }
     adapter = new SettingsAdapter(this) {
       @Override
       protected void setValuedSetting (ListItem item, SettingView view, boolean isUpdate) {
