@@ -2510,6 +2510,8 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
     }
     if (!message.isOutgoing()) {
       controller.checkSwitchPm(message.getMessage());
+    } else if (message.isSending() && !message.isOld() && controller.wallpaper() != null) {
+      controller.wallpaper().xgramSwitchToNextPosition(); // XGram: as Telegram, a gradient wallpaper moves on each sent message
     }
     if (!loader.canLoadBottom()) {
       controller.xgramUndoBubblesBeforeNewMessage(message); // XGram: Undo send, the faded bubble this message takes the place of

@@ -245,6 +245,31 @@ public class WallpaperView extends View implements ThemeChangeListener, ChatStyl
     animator.animateTo(1f);
   }
 
+  // XGram: as Telegram, a freeform gradient's colors step to their next spot on each sent message (500 ms, its curve)
+  private int xgramPhase;
+  private android.animation.ValueAnimator xgramPhaseAnimator;
+
+  public void xgramSwitchToNextPosition () {
+    if ((xgramPhaseAnimator != null && xgramPhaseAnimator.isRunning()) || org.thunderdog.challegram.unsorted.Settings.instance().needReduceMotion() || !xgramMoves(wallpaper) || xgramCovered(wallpaper) || isAnimatingChanges()) {
+      return;
+    }
+    xgramPhase = xgramPhase == 0 ? 7 : xgramPhase - 1;
+    final int phase = xgramPhase;
+    final android.view.animation.Interpolator curve = new org.thunderdog.challegram.charts.CubicBezierInterpolator(0.33, 0.0, 0.0, 1.0);
+    xgramPhaseAnimator = android.animation.ValueAnimator.ofFloat(0f, 1f);
+    xgramPhaseAnimator.setDuration(500L);
+    xgramPhaseAnimator.addUpdateListener(a -> {
+      if (gradientCache.setFreeformPhase(phase, curve.getInterpolation((float) a.getAnimatedValue()))) {
+        invalidate();
+      }
+    });
+    xgramPhaseAnimator.start();
+  }
+
+  private static boolean xgramMoves (@Nullable TGBackground background) {
+    return background != null && (background.isFillFreeformGradient() || background.isPatternBackgroundFreeformGradient());
+  }
+
   private boolean isAnimatingChanges () {
     return animator != null && animator.isAnimating();
   }
@@ -305,6 +330,9 @@ public class WallpaperView extends View implements ThemeChangeListener, ChatStyl
 
   @Override
   public void performDestroy () {
+    if (xgramPhaseAnimator != null) {
+      xgramPhaseAnimator.cancel(); // XGram
+    }
     receiver.destroy();
     if (preview != null) {
       preview.destroy();

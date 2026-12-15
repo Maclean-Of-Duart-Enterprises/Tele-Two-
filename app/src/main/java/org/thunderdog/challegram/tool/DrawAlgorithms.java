@@ -1288,8 +1288,6 @@ public class DrawAlgorithms {
   }
 
   public static class GradientCache {
-    private static final float[] MCG_CENTERS_X = new float[] { 0.9f, 0.3f, 0.7f, 0.2f };
-    private static final float[] MCG_CENTERS_Y = new float[] { 0.1f, 0.3f, 0.7f, 0.9f };
 
     private final Paint paint;
 
@@ -1303,6 +1301,42 @@ public class DrawAlgorithms {
     private int[] freeformColors;
     private RadialGradient[] freeformGradients;
     private float freeformAlpha;
+    private int freeformWidth, freeformHeight;
+
+    // XGram: Telegram's 8 spots that a freeform gradient's colors step through on each sent message (MotionBackgroundDrawable),
+    // color i sits on spot phase + 2 * XGRAM_SLOT[i]; phase 0 at rest is close to Telegram X's old fixed centers
+    private static final float[] XGRAM_SPOTS = new float[] {
+      0.80f, 0.10f,  0.60f, 0.20f,  0.35f, 0.25f,  0.25f, 0.60f,
+      0.20f, 0.90f,  0.40f, 0.80f,  0.65f, 0.75f,  0.75f, 0.40f
+    };
+    private static final int[] XGRAM_SLOT = new int[] {0, 1, 3, 2};
+    private int freeformPhase;
+    private float freeformProgress = 1f;
+
+    /** XGram: where the colors are: moving from phase + 1 to phase, progress 0..1 (already eased). */
+    public boolean setFreeformPhase (int phase, float progress) {
+      if (this.freeformPhase != phase || this.freeformProgress != progress) {
+        this.freeformPhase = phase;
+        this.freeformProgress = progress;
+        this.freeformColors = null; // rebuilt on the next draw
+        return true;
+      }
+      return false;
+    }
+
+    private float xgramSpot (int i, int phase, boolean y) {
+      int pos = (phase + XGRAM_SLOT[i % 4] * 2) % 8;
+      return XGRAM_SPOTS[pos * 2 + (y ? 1 : 0)];
+    }
+
+    private float xgramCenter (int i, boolean y) {
+      float to = xgramSpot(i, freeformPhase, y);
+      if (freeformProgress >= 1f) {
+        return to;
+      }
+      float from = xgramSpot(i, (freeformPhase + 1) % 8, y);
+      return from + (to - from) * freeformProgress;
+    }
 
     public boolean set (int fromX, int fromY, int toX, int toY, int topColor, int bottomColor) {
       if (this.lastStartX != fromX || this.lastStartY != fromY || this.lastEndX != toX || this.lastEndY != toY || this.topColor != topColor || this.bottomColor != bottomColor) {
@@ -1322,9 +1356,11 @@ public class DrawAlgorithms {
     }
 
     public boolean set (int width, int height, int[] freeformColors, float alpha) {
-      if (!Arrays.equals(freeformColors, this.freeformColors) || this.freeformAlpha != alpha) {
+      if (!Arrays.equals(freeformColors, this.freeformColors) || this.freeformAlpha != alpha || this.freeformWidth != width || this.freeformHeight != height) {
         this.freeformColors = freeformColors;
         this.freeformAlpha = alpha;
+        this.freeformWidth = width;
+        this.freeformHeight = height;
 
         float radius = (float) Math.min(Screen.currentHeight(), Screen.currentWidth());
 
@@ -1336,8 +1372,8 @@ public class DrawAlgorithms {
 
         for (int i = 0; i < freeformColors.length; i++) {
           this.freeformGradients[i] = new RadialGradient(
-            MCG_CENTERS_X[i] * width,
-            MCG_CENTERS_Y[i] * height,
+            xgramCenter(i, false) * width, // XGram: Telegram X had fixed centers here
+            xgramCenter(i, true) * height,
             radius,
             ColorUtils.alphaColor(alpha, ColorUtils.color(255, freeformColors[i])),
             Color.TRANSPARENT,
