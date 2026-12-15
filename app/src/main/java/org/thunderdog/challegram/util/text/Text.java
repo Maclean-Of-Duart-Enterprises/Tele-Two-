@@ -261,9 +261,30 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
       return isRevealed.getFloatValue() != 1f;
     }
 
+    // XGram: as Telegram, hidden text is a cloud of drifting particles (instead of a flat block), which scatter away
+    // from the finger as the text fades in. With Reduce motion the particles stand still.
+    private final RectF xgramBounds = new RectF();
+    private float[] xgramSeeds; // per particle: x, y (0..1 of the bounds), phase, speed
+    private float[] xgramPoints;
+    private float xgramRevealX = Float.NaN, xgramRevealY;
+
     public void build () {
       // all parts have been added
-      // TODO finish building proper particles
+      path.computeBounds(xgramBounds, true);
+      final float cell = Screen.dp(4.5f);
+      int count = (int) Math.min(600, Math.max(8, (xgramBounds.width() * xgramBounds.height()) / (cell * cell)));
+      xgramSeeds = new float[count * 4];
+      xgramPoints = new float[count * 2];
+      long seed = 0x9E3779B97F4A7C15L ^ ((long) offset * 31 + length);
+      for (int i = 0; i < xgramSeeds.length; i++) {
+        seed ^= seed << 13; seed ^= seed >>> 7; seed ^= seed << 17;
+        xgramSeeds[i] = (float) ((seed >>> 11) & 0xFFFFFF) / (float) 0x1000000;
+      }
+    }
+
+    void xgramSetRevealOrigin (float x, float y) {
+      xgramRevealX = x;
+      xgramRevealY = y;
     }
 
     public void setPressed (boolean isPressed, boolean animated) {
@@ -271,8 +292,45 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
     }
 
     public void draw (Canvas c, int iconColor) {
-      // TODO proper particles
-      c.drawPath(path, Paints.fillingPaint(ColorUtils.alphaColor(1f - getContentAlpha(), iconColor)));
+      final float revealed = getContentAlpha();
+      if (xgramSeeds == null || xgramBounds.isEmpty()) {
+        c.drawPath(path, Paints.fillingPaint(ColorUtils.alphaColor(1f - revealed, iconColor)));
+        return;
+      }
+      final boolean still = Settings.instance().needReduceMotion();
+      final float t = still ? 0f : (SystemClock.uptimeMillis() % 1000000L) / 1000f;
+      final float drift = Screen.dp(2.5f);
+      final float ox = Float.isNaN(xgramRevealX) ? xgramBounds.centerX() : xgramRevealX;
+      final float oy = Float.isNaN(xgramRevealX) ? xgramBounds.centerY() : xgramRevealY;
+      final float spread = revealed * 1.4f;
+      final int count = xgramPoints.length / 2;
+      final Paint paint = xgramParticlePaint();
+      final int saved = Views.save(c);
+      if (revealed == 0f) {
+        c.clipPath(path);
+      }
+      // three brightness groups, each with its own flicker, drawn in one call each
+      for (int group = 0; group < 3; group++) {
+        int n = 0;
+        for (int i = group; i < count; i += 3) {
+          final float sx = xgramSeeds[i * 4], sy = xgramSeeds[i * 4 + 1], phase = xgramSeeds[i * 4 + 2] * 6.2832f, speed = .6f + xgramSeeds[i * 4 + 3] * 1.2f;
+          float x = xgramBounds.left + sx * xgramBounds.width() + (float) Math.sin(t * speed + phase) * drift;
+          float y = xgramBounds.top + sy * xgramBounds.height() + (float) Math.cos(t * speed * .8f + phase) * drift;
+          if (spread > 0f) {
+            x += (x - ox) * spread;
+            y += (y - oy) * spread;
+          }
+          xgramPoints[n++] = x;
+          xgramPoints[n++] = y;
+        }
+        final float flicker = still ? .75f : .45f + .55f * (.5f + .5f * (float) Math.sin(t * 2.1f + group * 2.094f));
+        paint.setColor(ColorUtils.alphaColor(flicker * (1f - revealed), iconColor));
+        c.drawPoints(xgramPoints, 0, n, paint);
+      }
+      Views.restore(c, saved);
+      if (!still) {
+        xgramScheduleFrame();
+      }
     }
 
     public float getContentAlpha () {
@@ -319,6 +377,7 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   private void revealSpoiler (TextPart part) {
     Spoiler spoiler = findSpoiler(part.getSpoiler());
     if (spoiler != null) {
+      spoiler.xgramSetRevealOrigin(touchX, touchY - lastStartY); // XGram: the particles scatter away from the finger
       spoiler.isRevealed.setValue(true, true);
     }
   }
@@ -4743,6 +4802,34 @@ public class Text implements Runnable, Emoji.CountLimiter, CounterTextPart, List
   }
 
   private ViewProvider viewProvider;
+
+  // XGram: the spoiler particles' next frame (about 30 per second, one request at a time per text)
+  private boolean xgramFramePending;
+  private final Runnable xgramFrame = () -> {
+    xgramFramePending = false;
+    if (viewProvider != null) {
+      viewProvider.invalidate();
+    }
+  };
+
+  private void xgramScheduleFrame () {
+    if (!xgramFramePending && viewProvider != null) {
+      xgramFramePending = true;
+      UI.post(xgramFrame, 33L);
+    }
+  }
+
+  private static Paint xgramParticlePaint;
+
+  private static Paint xgramParticlePaint () {
+    if (xgramParticlePaint == null) {
+      xgramParticlePaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+      xgramParticlePaint.setStyle(Paint.Style.STROKE);
+      xgramParticlePaint.setStrokeCap(Paint.Cap.ROUND);
+    }
+    xgramParticlePaint.setStrokeWidth(Screen.dp(1.6f));
+    return xgramParticlePaint;
+  }
 
   private static class PressHighlight {
     public final int causePartIndex;
