@@ -1619,7 +1619,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
   }
 
   private void showUpdateChannelOptions () {
-    int[] channels = {XgramUpdates.CHANNEL_STABLE, XgramUpdates.CHANNEL_CI, XgramUpdates.CHANNEL_OFF};
+    int[] channels = XgramUpdates.channels(); // Test builds only where the test channel is known
     String[] titles = new String[channels.length];
     int[] ids = new int[channels.length];
     for (int i = 0; i < channels.length; i++) {

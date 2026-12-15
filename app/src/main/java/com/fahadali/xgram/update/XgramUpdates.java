@@ -60,7 +60,13 @@ import me.vkryl.leveldb.LevelDB;
 public final class XgramUpdates {
   private XgramUpdates () { }
 
-  public static final int CHANNEL_STABLE = 0, CHANNEL_CI = 1, CHANNEL_OFF = 2;
+  public static final int CHANNEL_STABLE = 0, CHANNEL_CI = 1, CHANNEL_OFF = 2, CHANNEL_TEST = 3;
+  /**
+   * The owner's private test channel (each test build is posted there): a choice only for an account in a channel of
+   * this title. Its id is found on the phone and kept there (never in the code); nobody else has such a channel.
+   */
+  public static final String TEST_CHANNEL_TITLE = "XGramTesting";
+  private static final String KEY_TEST_CHAT = "xgram_update_test_chat"; // local state, not exported
 
   public static final String STABLE_GROUP = "XGramTD", CI_CHANNEL = "XGramci";
   public static final int STABLE_TOPIC_ID = 3;
@@ -105,7 +111,41 @@ public final class XgramUpdates {
 
   public static int channel () {
     int channel = pmc().getInt(KEY_CHANNEL, CHANNEL_STABLE);
-    return channel == CHANNEL_CI || channel == CHANNEL_OFF ? channel : CHANNEL_STABLE;
+    if (channel == CHANNEL_TEST && testChatId() == 0) {
+      return CHANNEL_STABLE;
+    }
+    return channel == CHANNEL_CI || channel == CHANNEL_OFF || channel == CHANNEL_TEST ? channel : CHANNEL_STABLE;
+  }
+
+  public static long testChatId () {
+    return pmc().getLong(KEY_TEST_CHAT, 0);
+  }
+
+  /** The choices, with Test builds only when the test channel is known on this phone. */
+  public static int[] channels () {
+    return testChatId() != 0 ?
+      new int[] {CHANNEL_STABLE, CHANNEL_CI, CHANNEL_TEST, CHANNEL_OFF} :
+      new int[] {CHANNEL_STABLE, CHANNEL_CI, CHANNEL_OFF};
+  }
+
+  /** Looks for the test channel among this account's chats (by title, a channel); {@code onDone} on any thread. */
+  public static void findTestChannel (@NonNull Tdlib tdlib, @Nullable Runnable onFound) {
+    tdlib.send(new TdApi.SearchChats(TEST_CHANNEL_TITLE, 20), (chats, error) -> {
+      if (chats == null) {
+        return;
+      }
+      for (long chatId : chats.chatIds) {
+        TdApi.Chat chat = tdlib.chat(chatId);
+        if (chat != null && TEST_CHANNEL_TITLE.equals(chat.title) && tdlib.isChannel(chatId)) {
+          final boolean isNew = testChatId() != chatId;
+          pmc().putLong(KEY_TEST_CHAT, chatId);
+          if (isNew && onFound != null) {
+            onFound.run();
+          }
+          return;
+        }
+      }
+    });
   }
 
   public static void setChannel (int channel) {
@@ -121,6 +161,7 @@ public final class XgramUpdates {
     switch (channel) {
       case CHANNEL_CI: return R.string.XgramUpdateChannelCi;
       case CHANNEL_OFF: return R.string.XgramUpdateChannelOff;
+      case CHANNEL_TEST: return R.string.XgramUpdateChannelTest;
       default: return R.string.XgramUpdateChannelStable;
     }
   }
@@ -216,17 +257,27 @@ public final class XgramUpdates {
     final String username;
     final @Nullable TdApi.MessageTopic topicId;
     final boolean stableOnly;
+    final long chatId; // a private channel known by its id (the test channel), else 0
 
     Source (String username, @Nullable TdApi.MessageTopic topicId, boolean stableOnly) {
+      this(username, topicId, stableOnly, 0);
+    }
+
+    Source (String username, @Nullable TdApi.MessageTopic topicId, boolean stableOnly, long chatId) {
       this.username = username;
       this.topicId = topicId;
       this.stableOnly = stableOnly;
+      this.chatId = chatId;
     }
   }
 
   private static List<Source> sources (int channel) {
     List<Source> sources = new ArrayList<>(2);
     if (channel == CHANNEL_CI) {
+      sources.add(new Source(CI_CHANNEL, null, false));
+    } else if (channel == CHANNEL_TEST) {
+      // Test builds, and whatever CI posts that is newer
+      sources.add(new Source(TEST_CHANNEL_TITLE, null, false, testChatId()));
       sources.add(new Source(CI_CHANNEL, null, false));
     } else if (channel == CHANNEL_STABLE) {
       sources.add(new Source(STABLE_GROUP, new TdApi.MessageTopicForum(STABLE_TOPIC_ID), true));
@@ -250,6 +301,9 @@ public final class XgramUpdates {
         return;
       }
       checkedThisProcess = true;
+      if (testChatId() == 0) {
+        findTestChannel(tdlib, null); // the owner's: Test builds shows in the update channels from then on
+      }
       List<Source> sources = sources(channel);
       new Search(tdlib, sources, false, (found, error) -> {
         if (channel() != channel) {
@@ -352,6 +406,18 @@ public final class XgramUpdates {
       Source source = sources.get(sourceIndex);
       page = 0;
       sourceFound = sourceFallback = null;
+      if (source.chatId != 0) {
+        tdlib.send(new TdApi.GetChat(source.chatId), (chat, error) -> {
+          if (error != null) {
+            fail(source.username + ": " + error.message);
+            next();
+          } else {
+            chatId = chat.id;
+            searchPage(source, 0);
+          }
+        });
+        return;
+      }
       tdlib.send(new TdApi.SearchPublicChat(source.username), (chat, error) -> {
         if (error != null) {
           fail("@" + source.username + ": " + error.message);

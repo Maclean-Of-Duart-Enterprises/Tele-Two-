@@ -57,7 +57,8 @@ import org.thunderdog.challegram.tool.Strings
 import org.thunderdog.challegram.unsorted.Settings
 import org.thunderdog.challegram.util.AppUpdater
 
-private val CHANNELS = listOf(XgramUpdates.CHANNEL_STABLE, XgramUpdates.CHANNEL_CI, XgramUpdates.CHANNEL_OFF)
+// XGram: Test builds only where the owner's test channel is known (XgramUpdates.channels)
+private val CHANNELS get() = XgramUpdates.channels().toList()
 
 private val MODES = listOf(
   Settings.AUTO_UPDATE_MODE_PROMPT, Settings.AUTO_UPDATE_MODE_WIFI_ONLY, Settings.AUTO_UPDATE_MODE_ALWAYS, Settings.AUTO_UPDATE_MODE_NEVER

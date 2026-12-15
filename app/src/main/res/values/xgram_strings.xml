@@ -1122,6 +1122,7 @@
   <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramFeed">Feed</string>
   <string name="XgramFactCheck">Fact check</string>
+  <string name="XgramUpdateChannelTest">Test builds</string>
   <string name="XgramAiAlwaysOn">Always use this style in this chat</string>
   <string name="XgramAiAlwaysOff">Stop rewriting in this chat</string>
   <string name="XgramAiAlwaysStarted">Messages you send here will be rewritten in the %1$s style first</string>

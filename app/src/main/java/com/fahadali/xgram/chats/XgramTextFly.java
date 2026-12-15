@@ -113,7 +113,6 @@ public final class XgramTextFly {
     final float toScale = fromTextSize > 0 ? toTextSize / fromTextSize : 1f;
     final float[] state = {0f};
     final View layer = new View(view.getContext()) {
-      @Override
       private final int[] where = new int[2], decorWhere = new int[2];
       private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
 
