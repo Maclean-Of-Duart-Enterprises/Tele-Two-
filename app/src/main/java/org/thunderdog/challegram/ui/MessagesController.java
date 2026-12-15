@@ -2459,6 +2459,20 @@ public class MessagesController extends ViewController<MessagesController.Argume
           tdlib.send(new TdApi.AddChatMember(chat.id, tdlib.myUserId(), 0), tdlib.errorHandler());
         }
       });
+    } else if (tdlib.isChannel(chat.id) && contentView != null) {
+      final long chatId = chat.id;
+      tdlib.send(new TdApi.AddChatMember(chatId, tdlib.myUserId(), 0), (ok, error) -> {
+        if (error != null) {
+          UI.showError(error);
+        } else {
+          // XGram: as Telegram, similar channels right after joining one
+          runOnUiThreadOptional(() -> {
+            if (getChatId() == chatId && contentView != null) {
+              com.fahadali.xgram.chats.XgramSimilarChannels.show(this, contentView, R.id.msg_bottom, chatId);
+            }
+          });
+        }
+      });
     } else {
       tdlib.send(new TdApi.AddChatMember(chat.id, tdlib.myUserId(), 0), tdlib.errorHandler());
     }
@@ -5088,6 +5102,9 @@ public class MessagesController extends ViewController<MessagesController.Argume
   public void onCleanAfterHide () {
     super.onCleanAfterHide();
     collapsePinnedMessagesBar(false);
+    if (contentView != null) {
+      com.fahadali.xgram.chats.XgramSimilarChannels.remove(contentView); // XGram: the card belongs to the chat it came up in
+    }
     if (xgramPull != null) {
       xgramPull.clearHold(); // XGram: the next unread chat covered this one; its messages held up until now
     }
