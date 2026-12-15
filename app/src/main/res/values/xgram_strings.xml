@@ -1122,6 +1122,12 @@
   <string name="XgramSendAsRoundTooLong">Round videos can be up to a minute long. Trim the video first.</string>
   <string name="XgramFeed">Feed</string>
   <string name="XgramFactCheck">Fact check</string>
+  <string name="XgramVoiceTranscribe">Transcribe</string>
+  <string name="XgramVoiceTranscribing">Transcribing…</string>
+  <string name="XgramVoiceTextEdit">Edit</string>
+  <string name="XgramVoiceTextSend">Send as text</string>
+  <string name="XgramVoiceTextFailed">Couldn\'t transcribe</string>
+  <string name="XgramVoiceTextNone">No words heard</string>
   <string name="XgramArticle">Article</string>
   <string name="XgramArticleHint">Write a long message: headings, lists, quotes, code, tables…</string>
   <string name="XgramSearchStickers">Search stickers</string>

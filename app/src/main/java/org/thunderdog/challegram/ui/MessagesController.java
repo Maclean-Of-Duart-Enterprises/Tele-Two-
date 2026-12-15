@@ -11909,6 +11909,13 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
+  /** XGram: sends what is in the message box, as the Send button does (the voice preview's "Send as text"). */
+  public void xgramSendInput () {
+    if (sendButton != null && inputView != null && inputView.getText().length() > 0) {
+      onClick(sendButton);
+    }
+  }
+
   @Override
   public void onSearchRequested (EmojiLayout layout, boolean areStickers) {
     if (inputView == null || !canWriteMessages() || inPreviewMode) {

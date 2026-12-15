@@ -133,6 +133,7 @@ public class RecordAudioVideoController implements
   private VideoTimelineView videoTimelineView;
   private SimpleVideoPlayer videoPreviewView;
   private VoiceWaveformView audioPreviewView;
+  private com.fahadali.xgram.chats.XgramVoiceTranscript xgramTranscript; // XGram
   private ImageView muteIcon;
 
   private boolean preferVideoMode;
@@ -322,6 +323,36 @@ public class RecordAudioVideoController implements
       };
       this.inputOverlayView.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(49f), Gravity.BOTTOM));
       this.rootLayout.addView(inputOverlayView);
+
+      // XGram, as Telegram: the voice preview's text (on the phone), to edit or send instead of the voice
+      this.xgramTranscript = new com.fahadali.xgram.chats.XgramVoiceTranscript(context, new com.fahadali.xgram.chats.XgramVoiceTranscript.Host() {
+        @Override
+        public Tdlib tdlib () {
+          return tdlib;
+        }
+
+        @Override
+        public int recordFileId () {
+          return voiceRecord != null ? voiceRecord.getFileId() : 0;
+        }
+
+        @Override
+        public void useText (String text, boolean send) {
+          if (text == null || text.isEmpty() || !hasValidOutputTarget() || targetController.xgramInputView() == null) {
+            return;
+          }
+          final MessagesController target = targetController;
+          closeAudioEditMode(null); // the voice goes; its words stay
+          target.xgramInputView().setInput(text, false, true);
+          if (send) {
+            target.xgramSendInput();
+          }
+        }
+      });
+      this.xgramTranscript.setLayoutParams(com.fahadali.xgram.chats.XgramVoiceTranscript.layoutParams());
+      this.xgramTranscript.setAlpha(0f);
+      this.xgramTranscript.setVisibility(View.INVISIBLE);
+      this.rootLayout.addView(xgramTranscript);
 
       this.slideHintView = new NoScrollTextView(context) {
         private int prevWidth;
@@ -759,6 +790,12 @@ public class RecordAudioVideoController implements
     videoTimelineView.setTranslationY(editDy);
     audioPreviewView.setAlpha(editFactor);
     audioPreviewView.setTranslationY(editDy);
+    if (xgramTranscript != null) {
+      final float transcriptAlpha = recordMode == RECORD_MODE_AUDIO_EDIT && com.fahadali.xgram.chats.XgramVoiceTranscript.isSupported() ? editFactor : 0f;
+      xgramTranscript.setAlpha(transcriptAlpha);
+      xgramTranscript.setTranslationY(editDy);
+      xgramTranscript.setVisibility(transcriptAlpha > 0f ? View.VISIBLE : View.INVISIBLE);
+    }
   }
 
   private void updateTranslations () {
@@ -1858,6 +1895,9 @@ public class RecordAudioVideoController implements
           sendAudioNote(new TdApi.InputMessageVoiceNote(new TdApi.InputVoiceNote(record.toInputFile(), record.getDuration(), record.getWaveform()), null, obtainSelfDestructType()), Td.newSendOptions());
         } else {
           audioPreviewView.processRecord(voiceRecord = record);
+          if (xgramTranscript != null) {
+            xgramTranscript.reset(); // XGram: a new recording's text
+          }
         }
       }
     });
