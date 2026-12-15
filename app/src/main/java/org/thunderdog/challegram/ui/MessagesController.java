@@ -433,6 +433,45 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   @Override
+  public View xgramCreatePreview (View view, Runnable hide) {
+    // XGram, as Telegram: long-press Send shows the message as it will go, with the effects above it (private chats)
+    if (view != sendButton || isEditingMessage() || inputView == null || chat == null || inPreviewMode) {
+      return null;
+    }
+    final boolean effects = ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && tdlib.availableMessageEffectIds().length > 0;
+    return com.fahadali.xgram.chats.XgramSendPreview.create(this, effects, new com.fahadali.xgram.chats.XgramSendPreview.Actions() {
+      @Override
+      public void send () {
+        hide.run();
+        ReplyInfo replyInfo = getCurrentReplyId();
+        TdApi.MessageSendOptions sendOptions = Td.newSendOptions(getInputSuggestedPostInfo(replyInfo), false);
+        pickDateOrProceed(sendOptions, (modifiedSendOptions, disableMarkdown) -> MessagesController.this.send(modifiedSendOptions, true));
+      }
+
+      @Override
+      public void sendWithEffect (long effectId) {
+        hide.run();
+        ReplyInfo replyInfo = getCurrentReplyId();
+        TdApi.MessageSendOptions sendOptions = Td.newSendOptions(getInputSuggestedPostInfo(replyInfo), false);
+        pickDateOrProceed(sendOptions, (modifiedSendOptions, disableMarkdown) -> {
+          modifiedSendOptions.effectId = effectId;
+          xgramUndoBypass = true;
+          try {
+            MessagesController.this.send(modifiedSendOptions, true);
+          } finally {
+            xgramUndoBypass = false;
+          }
+        });
+      }
+
+      @Override
+      public void close () {
+        hide.run();
+      }
+    });
+  }
+
+  @Override
   public boolean onHapticMenuItemClick (View view, View parentView, HapticMenuHelper.MenuItem item) {
     final int viewId = view.getId();
     if (viewId == R.id.btn_setMsgSender) {

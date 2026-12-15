@@ -37,6 +37,8 @@ public class HapticMenuHelper implements View.OnTouchListener, View.OnLongClickL
   public interface Provider {
     List<MenuItem> onCreateHapticMenu (View view);
     default int getAnchorMode (View view) { return MenuMoreWrap.ANCHOR_MODE_RIGHT; }
+    /** XGram: a preview shown above the menu (the message about to be sent), or null. {@code hide} closes the menu. */
+    default @androidx.annotation.Nullable View xgramCreatePreview (View view, Runnable hide) { return null; }
   }
 
   public interface OnItemClickListener {
@@ -333,6 +335,10 @@ public class HapticMenuHelper implements View.OnTouchListener, View.OnLongClickL
       }
     });
     hapticMenu.showMoreView(moreWrap);
+    final View xgramPreview = provider.xgramCreatePreview(view, this::hideMenu);
+    if (xgramPreview != null) {
+      com.fahadali.xgram.chats.XgramSendPreview.attach(hapticMenu, moreWrap, xgramPreview); // XGram: as Telegram's send preview
+    }
   }
 
   public void hideMenu () {
