@@ -1683,9 +1683,21 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   private int xgramAiBasePaddingRight = -1;
 
   private boolean xgramWantsAiButton () {
-    return controller != null && !controller.isSecretChat() && controller.getChatId() != 0 && isEnabled() &&
-      com.fahadali.xgram.XgramSettings.instance().aiTools() && getLineCount() > 2;
+    return controller != null && !controller.isSecretChat() && controller.getChatId() != 0 && isEnabled() && getLineCount() > 2;
   }
+
+  /** The AI button (the first slot) shows only with AI tools on; the article editor's (the next slot) always. */
+  private boolean xgramAiSlot () {
+    return com.fahadali.xgram.XgramSettings.instance().aiTools();
+  }
+
+  private void xgramSlotRect (int slot, android.graphics.RectF out) {
+    xgramAiRect(out);
+    out.offset(0, slot * Screen.dp(XGRAM_AI_SIZE));
+  }
+
+  private final android.graphics.RectF xgramArticleRectF = new android.graphics.RectF();
+  private boolean xgramArticlePressed;
 
   private void xgramCheckAiButton () {
     final boolean show = xgramWantsAiButton();
@@ -1716,6 +1728,12 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     if (!xgramAiShown) {
       return;
     }
+    // XGram: the article editor's button (Telegram's expand), under the AI button when that shows
+    xgramSlotRect(xgramAiSlot() ? 1 : 0, xgramArticleRectF);
+    xgramDrawSlotIcon(c, xgramArticleRectF, R.drawable.xgram_open_in_full_24, xgramArticlePressed);
+    if (!xgramAiSlot()) {
+      return;
+    }
     xgramAiRect(xgramAiRectF);
     final boolean m3 = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
     if (xgramAiPressed) {
@@ -1734,9 +1752,73 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     }
   }
 
+  private void xgramDrawSlotIcon (Canvas c, android.graphics.RectF rect, int iconRes, boolean pressed) {
+    final boolean m3 = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+    if (pressed) {
+      final int pressedColor = m3 ? com.fahadali.xgram.appearance.XgramExpressive.withAlpha(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY), .12f) : Theme.getColor(ColorId.fillingPressed);
+      c.drawCircle(rect.centerX(), rect.centerY(), rect.width() / 2f, Paints.fillingPaint(pressedColor));
+    }
+    final android.graphics.drawable.Drawable icon = Drawables.get(getResources(), com.fahadali.xgram.appearance.XgramIconPack.map(iconRes));
+    if (icon != null) {
+      final int color = m3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.icon);
+      final float scale = Screen.dp(20f) / (float) Math.max(1, icon.getMinimumWidth());
+      final int save = Views.save(c);
+      c.translate(rect.centerX(), rect.centerY());
+      c.scale(scale, scale);
+      Drawables.draw(c, icon, -icon.getMinimumWidth() / 2f, -icon.getMinimumHeight() / 2f, Paints.getPorterDuffPaint(color));
+      Views.restore(c, save);
+    }
+  }
+
+  private boolean xgramArticleTouch (MotionEvent e) {
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN: {
+        xgramSlotRect(xgramAiSlot() ? 1 : 0, xgramArticleRectF);
+        final float slop = Screen.dp(4f);
+        if (e.getX() + getScrollX() >= xgramArticleRectF.left - slop && e.getX() + getScrollX() <= xgramArticleRectF.right + slop &&
+          e.getY() + getScrollY() >= xgramArticleRectF.top - slop && e.getY() + getScrollY() <= xgramArticleRectF.bottom + slop) {
+          xgramArticlePressed = true;
+          invalidate();
+          return true;
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_MOVE:
+        return xgramArticlePressed;
+      case MotionEvent.ACTION_UP: {
+        if (xgramArticlePressed) {
+          xgramArticlePressed = false;
+          invalidate();
+          performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+          if (controller != null) {
+            com.fahadali.xgram.chats.XgramArticleEditor.open(controller);
+          }
+          return true;
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_CANCEL: {
+        if (xgramArticlePressed) {
+          xgramArticlePressed = false;
+          invalidate();
+          return true;
+        }
+        return false;
+      }
+    }
+    return false;
+  }
+
   private boolean xgramAiTouch (MotionEvent e) {
     if (!xgramAiShown) {
       xgramAiPressed = false;
+      xgramArticlePressed = false;
+      return false;
+    }
+    if (xgramArticlePressed || (e.getActionMasked() == MotionEvent.ACTION_DOWN && xgramArticleTouch(e))) {
+      return e.getActionMasked() == MotionEvent.ACTION_DOWN || xgramArticleTouch(e);
+    }
+    if (!xgramAiSlot()) {
       return false;
     }
     switch (e.getActionMasked()) {
