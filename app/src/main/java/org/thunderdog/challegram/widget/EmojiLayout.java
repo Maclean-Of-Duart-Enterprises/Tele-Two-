@@ -88,6 +88,8 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
     /** XGram: Telegram's emoji search on the emoji page; false where there is no message box to search in. */
     default boolean xgramCanSearchEmoji () { return false; }
     default void xgramOnEmojiSearch (EmojiLayout layout) {}
+    /** XGram: the panel's tab row was dragged up (dy < 0) or down: true when the panel can grow / shrink. */
+    default boolean xgramOnPanelDrag (EmojiLayout layout, float dy, boolean finished) { return false; }
 
     default long getOutputChatId () { return 0; }
 
@@ -328,8 +330,47 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
 
     int headerSize = getHeaderSize();
     headerView = new FrameLayoutFix(getContext()) {
+      // XGram, as Telegram: dragging the tab row up grows the panel to the whole chat, down shrinks it back
+      private float xgramDownY, xgramDownX;
+      private boolean xgramDragging;
+
+      @Override
+      public boolean onInterceptTouchEvent (MotionEvent event) {
+        switch (event.getActionMasked()) {
+          case MotionEvent.ACTION_DOWN:
+            xgramDownX = event.getX();
+            xgramDownY = event.getY();
+            xgramDragging = false;
+            break;
+          case MotionEvent.ACTION_MOVE: {
+            final float dy = event.getY() - xgramDownY, dx = event.getX() - xgramDownX;
+            if (!xgramDragging && Math.abs(dy) > Screen.getTouchSlop() * 1.5f && Math.abs(dy) > Math.abs(dx) * 1.5f && listener != null && listener.xgramOnPanelDrag(EmojiLayout.this, dy, false)) {
+              xgramDragging = true;
+              getParent().requestDisallowInterceptTouchEvent(true);
+              return true;
+            }
+            break;
+          }
+        }
+        return super.onInterceptTouchEvent(event);
+      }
+
       @Override
       public boolean onTouchEvent (MotionEvent event) {
+        if (xgramDragging) {
+          final float dy = event.getY() - xgramDownY;
+          switch (event.getActionMasked()) {
+            case MotionEvent.ACTION_MOVE:
+              listener.xgramOnPanelDrag(EmojiLayout.this, dy, false);
+              break;
+            case MotionEvent.ACTION_UP:
+            case MotionEvent.ACTION_CANCEL:
+              xgramDragging = false;
+              listener.xgramOnPanelDrag(EmojiLayout.this, dy, true);
+              break;
+          }
+          return true;
+        }
         super.onTouchEvent(event);
         return true;
       }

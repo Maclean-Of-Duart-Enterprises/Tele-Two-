@@ -11580,6 +11580,12 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return true;
     }
 
+    if (!fromTop && xgramPanelExpanded) {
+      if (commit) {
+        xgramSetPanelExpanded(false); // XGram: Back shrinks the grown panel first
+      }
+      return true;
+    }
     if (!fromTop && xgramMediaSearch != null && xgramMediaSearch.getParent() != null) {
       if (commit) {
         xgramCloseMediaSearch(true); // XGram: Back leaves the sticker / GIF search for the panel
@@ -11773,6 +11779,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void forceCloseEmojiKeyboard () {
+    if (xgramPanelExpanded && emojiKeyboardFrameLayout != null) {
+      xgramPanelExpanded = false; // XGram: the panel goes at its own height
+      emojiKeyboardFrameLayout.requestAdditionalHeight(0, null);
+    }
     if (emojiShown) {
       if (emojiKeyboardFrameLayout != null) {
         emojiKeyboardFrameLayout.setVisible(false);
@@ -11787,6 +11797,10 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void closeEmojiKeyboard (boolean byKeyboardOpen) {
+    if (xgramPanelExpanded && emojiKeyboardFrameLayout != null) {
+      xgramPanelExpanded = false; // XGram: the panel goes at its own height
+      emojiKeyboardFrameLayout.requestAdditionalHeight(0, null);
+    }
     if (emojiShown) {
       if (emojiKeyboardFrameLayout != null) {
         emojiKeyboardFrameLayout.setVisible(false);
@@ -11929,6 +11943,44 @@ public class MessagesController extends ViewController<MessagesController.Argume
       openEmojiKeyboard();
     }
     return true;
+  }
+
+  // XGram, as Telegram: the emoji / sticker / GIF panel grows to the whole chat when its tab row is dragged up
+  private boolean xgramPanelExpanded;
+
+  @Override
+  public boolean xgramOnPanelDrag (EmojiLayout layout, float dy, boolean finished) {
+    if (emojiKeyboardFrameLayout == null || !emojiShown || messagesView == null) {
+      return false;
+    }
+    if (!finished) {
+      return xgramPanelExpanded ? dy > 0 : dy < 0;
+    }
+    if (!xgramPanelExpanded && dy < -Screen.dp(40f)) {
+      xgramSetPanelExpanded(true);
+    } else if (xgramPanelExpanded && dy > Screen.dp(40f)) {
+      xgramSetPanelExpanded(false);
+    }
+    return true;
+  }
+
+  private void xgramSetPanelExpanded (boolean expanded) {
+    if (emojiKeyboardFrameLayout == null || xgramPanelExpanded == expanded) {
+      return;
+    }
+    int extra = 0;
+    if (expanded) {
+      final int[] panel = new int[2], list = new int[2];
+      emojiKeyboardFrameLayout.getLocationInWindow(panel);
+      messagesView.getLocationInWindow(list);
+      extra = Math.max(0, panel[1] - list[1] - Screen.dp(8f));
+      if (extra < Screen.dp(80f)) {
+        return; // no room to grow
+      }
+    }
+    xgramPanelExpanded = expanded;
+    emojiKeyboardFrameLayout.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+    emojiKeyboardFrameLayout.requestAdditionalHeight(extra, null);
   }
 
   @Override

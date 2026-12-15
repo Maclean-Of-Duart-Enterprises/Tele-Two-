@@ -174,6 +174,8 @@ public class KeyboardFrameLayout extends FrameLayoutFix implements ViewTreeObser
   }
 
   public void requestAdditionalHeight (int height, @Nullable Runnable doAfter) {
+    offset.setDuration(300L); // XGram: Telegram's 300 ms for the panel growing to the whole chat (was 1 s)
+    offset.setInterpolator(org.thunderdog.challegram.charts.CubicBezierInterpolator.EASE_OUT_QUINT);
     setContentAdditionalHeight(height, false);
     afterAnimationFinish = doAfter;
     offset.animateTo(height);
