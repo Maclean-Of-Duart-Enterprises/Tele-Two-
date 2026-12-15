@@ -92,7 +92,7 @@ public final class XgramTextFly {
       return;
     }
     // Its view comes with the next layout
-    UI.post(() -> fly(msg, bitmap), 16L);
+    UI.post(() -> fly(msg, bitmap));
   }
 
   private static void fly (TGMessage msg, Bitmap bitmap) {
@@ -108,31 +108,50 @@ public final class XgramTextFly {
     final int[] at = new int[2], decorAt = new int[2];
     view.getLocationInWindow(at);
     decor.getLocationInWindow(decorAt);
-    final float toX = at[0] - decorAt[0] + msg.getContentX();
-    final float toY = at[1] - decorAt[1] + msg.getContentY();
+    final float contentX = msg.getContentX(), contentY = msg.getContentY();
     final float toTextSize = Screen.sp(Settings.instance().getChatFontSize());
     final float toScale = fromTextSize > 0 ? toTextSize / fromTextSize : 1f;
     final float[] state = {0f};
     final View layer = new View(view.getContext()) {
       @Override
+      private final int[] where = new int[2], decorWhere = new int[2];
+      private final android.graphics.Paint paint = new android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG);
+
+      @Override
       protected void onDraw (Canvas c) {
         final float f = state[0];
+        // the bubble still moves into place (the list's own spring): aim at where it is now, every frame
+        float toX = fromX, toY = fromY;
+        if (view.getWindowToken() != null) {
+          view.getLocationInWindow(where);
+          decor.getLocationInWindow(decorWhere);
+          toX = where[0] - decorWhere[0] + contentX;
+          toY = where[1] - decorWhere[1] + contentY;
+        }
         final float x = fromX + (toX - fromX) * f, y = fromY + (toY - fromY) * f;
         final float scale = 1f + (toScale - 1f) * f;
+        // the last quarter cross-fades into the real bubble
+        paint.setAlpha(f < .75f ? 255 : (int) (255 * Math.max(0f, (1f - f) / .25f)));
         final int save = c.save();
         c.translate(x, y);
         c.scale(scale, scale);
-        c.drawBitmap(bitmap, 0, 0, null);
+        c.drawBitmap(bitmap, 0, 0, paint);
         c.restoreToCount(save);
       }
     };
+    layer.setLayerType(View.LAYER_TYPE_HARDWARE, null);
     decor.addView(layer, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
-    view.setVisibility(View.INVISIBLE);
+    view.animate().cancel(); // the list's own grow-in would fight the landing: the text brings the bubble in instead
+    view.setScaleX(1f);
+    view.setScaleY(1f);
+    view.setAlpha(0f);
     final ValueAnimator animator = ValueAnimator.ofFloat(0f, 1f);
-    animator.setDuration(250L);
-    animator.setInterpolator(CubicBezierInterpolator.EASE_OUT_QUINT);
+    animator.setDuration(340L);
+    animator.setInterpolator(new CubicBezierInterpolator(.2, .8, .2, 1)); // fast out, a long soft landing
     animator.addUpdateListener(a -> {
       state[0] = (float) a.getAnimatedValue();
+      // the real bubble fades in under the landing text
+      view.setAlpha(state[0] < .75f ? 0f : (state[0] - .75f) / .25f);
       layer.invalidate();
     });
     animator.addListener(new AnimatorListenerAdapter() {
@@ -143,7 +162,7 @@ public final class XgramTextFly {
           return;
         }
         done = true;
-        view.setVisibility(View.VISIBLE);
+        view.setAlpha(1f);
         decor.removeView(layer);
         bitmap.recycle();
       }
