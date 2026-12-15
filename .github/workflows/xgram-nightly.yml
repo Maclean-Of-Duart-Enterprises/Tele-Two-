@@ -220,10 +220,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
-      - name: Check out XGram (scripts and bot only)
+      - name: Check out XGram (scripts, bot and history for the notes)
         uses: actions/checkout@v5
         with:
-          fetch-depth: 1
+          fetch-depth: 300
           submodules: false
           lfs: false
           persist-credentials: false
@@ -243,10 +243,26 @@ jobs:
         id: collect
         run: bash scripts/ci/collect-apks.sh --merge artifacts --out publish
 
-      - name: Notes (the newest commit)
+      - name: Notes (every change since the previous test post)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ needs.plan.outputs.head }}
         run: |
           mkdir -p notes
-          git log -1 --format='%s' > notes/test.txt
+          # the head of the newest earlier run of this workflow whose test post went out
+          prev=""
+          for run in $(gh run list -R "$GITHUB_REPOSITORY" -w xgram-nightly.yml -b "$GITHUB_REF_NAME" -L 30 --json databaseId,headSha,conclusion --jq '.[] | select(.conclusion=="success") | "\(.databaseId):\(.headSha)"'); do
+            id=${run%%:*}; sha=${run#*:}
+            [[ "$id" == "$GITHUB_RUN_ID" ]] && continue
+            if gh run view "$id" -R "$GITHUB_REPOSITORY" --json jobs --jq '.jobs[] | select(.name=="Post to the test channel") | .conclusion' | grep -q success; then
+              prev=$sha; break
+            fi
+          done
+          if [[ -n "$prev" ]] && git cat-file -e "$prev" 2>/dev/null && [[ "$prev" != "$HEAD_SHA" ]]; then
+            git log --no-merges --format='• %s' "$prev..$HEAD_SHA" | head -40 > notes/test.txt
+          fi
+          [[ -s notes/test.txt ]] || git log -1 --format='• %s' > notes/test.txt
+          cat notes/test.txt
 
       - name: Post to the test channel
         env:
