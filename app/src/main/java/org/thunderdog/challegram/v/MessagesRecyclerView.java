@@ -78,7 +78,7 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
     }
   }
 
-  // XGram: with Expressive design a sent, arrived or deleted message animates once on springs (the new bubble grows
+  // XGram: (both designs) a sent, arrived or deleted message animates once on springs (the new bubble grows
   // from its tail while older messages slide up), then the list runs without an item animator again, as in Telegram X,
   // so history loads, edits and bubble merges never animate.
 
@@ -107,7 +107,7 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
 
   /** Call right before the adapter inserts or removes one live message. */
   public void xgramArmOnce () {
-    if (!com.fahadali.xgram.appearance.XgramExpressive.isEnabled() || !UI.inUiThread() || getWindowToken() == null || getWidth() == 0) {
+    if (!UI.inUiThread() || getWindowToken() == null || getWidth() == 0) { // XGram: both designs (classic too, as Telegram)
       return;
     }
     if (manager == null || !manager.controller().isFocused()) {

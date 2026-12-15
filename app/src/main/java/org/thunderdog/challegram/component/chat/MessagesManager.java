@@ -2463,7 +2463,7 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
 
   // Updates
 
-  /** XGram: one live message (not history, not sponsored) animates in with Expressive design. */
+  /** XGram: one live message (not history, not sponsored) animates in (both designs). */
   private void xgramArmMessageAnimation (TGMessage message) {
     if (!message.isOld() && !message.isSponsoredMessage()) {
       xgramArmListAnimation();
@@ -2476,7 +2476,7 @@ public class MessagesManager implements Client.ResultHandler, MessagesSearchMana
    */
   private void xgramArmListAnimation () {
     // XGram, frame drops: and only in a focused chat (not while it slides in: MessagesRecyclerView#xgramArmOnce checks it too)
-    if (!com.fahadali.xgram.appearance.XgramExpressive.isEnabled() || loader.isLoading() || loader.getSpecialMode() == MessagesLoader.SPECIAL_MODE_EVENT_LOG || !controller.isFocused()) {
+    if (loader.isLoading() || loader.getSpecialMode() == MessagesLoader.SPECIAL_MODE_EVENT_LOG || !controller.isFocused()) {
       return;
     }
     MessagesRecyclerView messagesView = controller.getMessagesView();
