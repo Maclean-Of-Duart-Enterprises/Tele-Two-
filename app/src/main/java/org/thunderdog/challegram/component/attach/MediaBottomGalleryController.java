@@ -522,6 +522,14 @@ public class MediaBottomGalleryController extends MediaBottomBaseController<Medi
         return true;
       }));
     }
+    // XGram, as Telegram: the album in the order it will go; drag to reorder, × to take one out
+    final List<ImageFile> xgramPicked = adapter.getSelectedPhotosAndVideosAsList(false);
+    if (xgramPicked != null && xgramPicked.size() >= 2) {
+      hapticItems.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramAlbumPreview, Lang.getString(R.string.XgramAlbumPreview), R.drawable.baseline_grid_view_24).setOnClickListener((view1, parentView, item) -> {
+        com.fahadali.xgram.chats.XgramAlbumPreview.show(context(), adapter.getSelectedPhotosAndVideosAsList(true), order -> adapter.xgramSetOrder(order));
+        return true;
+      }));
+    }
     // XGram: this batch's photos the other way than Settings › Chats and messages › Send photos in HD
     final List<ImageFile> xgramHdFiles = showingFoundImages ? null : adapter.getSelectedPhotosAndVideosAsList(false);
     if (com.fahadali.xgram.chats.XgramPhotoHd.hasPhotos(xgramHdFiles)) {

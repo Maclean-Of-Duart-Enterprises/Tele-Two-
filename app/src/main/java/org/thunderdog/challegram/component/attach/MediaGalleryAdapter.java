@@ -29,6 +29,7 @@ import org.thunderdog.challegram.loader.ImageFile;
 import org.thunderdog.challegram.tool.Screen;
 
 import java.util.ArrayList;
+import java.util.List;
 
 public class MediaGalleryAdapter extends RecyclerView.Adapter<MediaGalleryAdapter.MediaHolder> implements View.OnClickListener, View.OnLongClickListener, MeasuredAdapterDelegate, MediaGalleryImageView.ClickListener {
   public interface Callback {
@@ -352,6 +353,30 @@ public class MediaGalleryAdapter extends RecyclerView.Adapter<MediaGalleryAdapte
       return imageFiles;
     }
     return selected;
+  }
+
+  /**
+   * XGram: the album preview's order (XgramAlbumPreview): what it left out is no longer selected, the rest go in its
+   * order; the numbers on the visible cells follow.
+   */
+  public void xgramSetOrder (List<ImageFile> order) {
+    final ArrayList<ImageFile> removed = new ArrayList<>(selected);
+    removed.removeAll(order);
+    selected.clear();
+    selected.addAll(order);
+    for (ImageFile file : removed) {
+      int index = indexOfImage(file);
+      if (index != -1) {
+        View view = manager.findViewByPosition(showCamera ? index + 1 : index);
+        if (view instanceof MediaGalleryImageView) {
+          ((MediaGalleryImageView) view).setChecked(-1, true);
+        }
+      }
+    }
+    shiftCounters(0);
+    if (callback != null && !selected.isEmpty()) {
+      callback.onPhotoOrVideoSelected(selected.size(), selected.get(selected.size() - 1), selected.size() - 1);
+    }
   }
 
   public void setSelected (ImageFile imageFile, boolean isSelected) {
