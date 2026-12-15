@@ -324,6 +324,97 @@ public class ReplyComponent implements Client.ResultHandler, Destroyable {
     } else {
       textMediaReceiver.clear();
     }
+    xgramRequestPattern(textMediaReceiver); // XGram: after the text, which clears the keys above its own
+  }
+
+  // XGram, as Telegram: the sender's profile emoji (backgroundCustomEmojiId) tiled faintly at the end of the reply box,
+  // in the box's line color
+
+  private static final long XGRAM_PATTERN_KEY = Long.MAX_VALUE / 2;
+  // per emoji: from the box's end edge (dp), from its top (dp), size (dp), opacity
+  private static final float[][] XGRAM_PATTERN = {
+    {26f, 9f, 17f, .42f}, {52f, 3f, 13f, .30f}, {50f, 24f, 14f, .32f}, {76f, 13f, 12f, .22f},
+    {24f, 30f, 12f, .26f}, {100f, 4f, 10f, .14f}, {98f, 27f, 10f, .14f}
+  };
+  private volatile long xgramPatternId;
+  private @Nullable org.thunderdog.challegram.data.ComplexMediaItemCustomEmoji xgramPattern;
+  private boolean xgramPatternRequested;
+  private final android.graphics.Rect xgramPatternRect = new android.graphics.Rect();
+
+  private void xgramSetPatternSender (@Nullable TdApi.MessageSender sender) {
+    long id = 0;
+    if (sender != null) {
+      if (sender.getConstructor() == TdApi.MessageSenderUser.CONSTRUCTOR) {
+        TdApi.User user = tdlib.cache().user(((TdApi.MessageSenderUser) sender).userId);
+        id = user != null ? user.backgroundCustomEmojiId : 0;
+      } else if (sender.getConstructor() == TdApi.MessageSenderChat.CONSTRUCTOR) {
+        TdApi.Chat chat = tdlib.chat(((TdApi.MessageSenderChat) sender).chatId);
+        id = chat != null ? chat.backgroundCustomEmojiId : 0;
+      }
+    }
+    if (id != xgramPatternId) {
+      xgramPatternId = id;
+      xgramPattern = null;
+      xgramPatternRequested = false;
+    }
+  }
+
+  private void xgramRequestPattern (ComplexReceiver receiver) {
+    final long id = xgramPatternId;
+    if (id == 0 || !isMessageComponent()) {
+      return;
+    }
+    if (xgramPattern != null) {
+      xgramPattern.requestComplexMedia(receiver, XGRAM_PATTERN_KEY);
+      return;
+    }
+    if (xgramPatternRequested) {
+      return;
+    }
+    xgramPatternRequested = true;
+    org.thunderdog.challegram.telegram.TdlibEmojiManager.Entry entry = tdlib.emoji().findOrPostponeRequest(id, (context, loaded) -> UI.post(() -> {
+      if (xgramPatternId == id && xgramPattern == null && xgramBindPattern(loaded) && parent != null) {
+        parent.xgramInvalidateReply();
+      }
+    }));
+    if (entry != null) {
+      if (xgramBindPattern(entry)) {
+        xgramPattern.requestComplexMedia(receiver, XGRAM_PATTERN_KEY);
+      }
+    } else {
+      tdlib.emoji().performPostponedRequestsDelayed();
+    }
+  }
+
+  private boolean xgramBindPattern (@Nullable org.thunderdog.challegram.telegram.TdlibEmojiManager.Entry entry) {
+    if (entry == null || entry.isNotFound() || entry.value == null) {
+      return false;
+    }
+    xgramPattern = new org.thunderdog.challegram.data.ComplexMediaItemCustomEmoji(tdlib, entry.value, Screen.dp(20f));
+    if (xgramPattern.gifFile != null) {
+      xgramPattern.gifFile.setIsStill(true); // a still pattern, as Telegram's
+    }
+    return true;
+  }
+
+  private void xgramDrawPattern (Canvas c, ComplexReceiver receiver, float left, float top, float right, float bottom, boolean rtl, int color) {
+    final org.thunderdog.challegram.data.ComplexMediaItemCustomEmoji pattern = this.xgramPattern;
+    if (pattern == null || receiver == null || right - left < Screen.dp(120f)) {
+      return;
+    }
+    final int saved = c.saveLayer(left, top, right, bottom, null);
+    for (float[] item : XGRAM_PATTERN) {
+      final int size = Screen.dp(item[2]);
+      final int cx = (int) (rtl ? left + Screen.dp(item[0]) : right - Screen.dp(item[0]));
+      final int y = (int) (top + Screen.dp(item[1]));
+      xgramPatternRect.set(cx - size / 2, y, cx - size / 2 + size, y + size);
+      final org.thunderdog.challegram.loader.Receiver r = pattern.imageFile != null ? receiver.getImageReceiver(XGRAM_PATTERN_KEY) : receiver.getGifReceiver(XGRAM_PATTERN_KEY);
+      r.setPaintAlpha(item[3]);
+      pattern.draw(c, xgramPatternRect, 255, receiver, XGRAM_PATTERN_KEY, false);
+      r.restorePaintAlpha();
+    }
+    c.drawColor(color, android.graphics.PorterDuff.Mode.SRC_IN);
+    c.restoreToCount(saved);
   }
 
   public void requestPreview (DoubleImageReceiver receiver, ComplexReceiver textMediaReceiver) {
@@ -574,6 +665,13 @@ public class ReplyComponent implements Client.ResultHandler, Destroyable {
       }
       xgramBlockPath.rewind();
       xgramBlockPath.addRoundRect(rectF, blockRadius, blockRadius, Path.Direction.CW);
+      if (!hasPreview()) {
+        xgramDrawPattern(c, textMediaReceiver, rectF.left, rectF.top, rectF.right, rectF.bottom, rtl, lineColor);
+      }
+    } else if (isMessageComponent() && !isWhite && !hasPreview()) {
+      // XGram: classic design: the pattern at the end of the reply too
+      final int left = rtl ? endX - width : startX, right = rtl ? endX : startX + width;
+      xgramDrawPattern(c, textMediaReceiver, left, startY, right, startY + blockHeight, rtl, lineColor);
     }
 
     if (cornerDrawable != null) {
@@ -696,6 +794,7 @@ public class ReplyComponent implements Client.ResultHandler, Destroyable {
 
   public void set (@Nullable CharSequence forcedTitle, @NonNull TdApi.Message msg) {
     this.accentColor = tdlib.senderAccentColor(msg.senderId);
+    xgramSetPatternSender(msg.senderId); // XGram
     setTitleImpl(getTitle(forcedTitle, msg));
     setMessage(msg, false, false);
   }
@@ -1291,6 +1390,7 @@ public class ReplyComponent implements Client.ResultHandler, Destroyable {
       }
     }
     accentColor = sender != null ? tdlib.senderAccentColor(sender) : null;
+    xgramSetPatternSender(sender); // XGram
   }
 
   private boolean useAccentColor () {

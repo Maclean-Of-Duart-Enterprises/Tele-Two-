@@ -3127,6 +3127,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     performWithViews(view -> view.invalidateTextMediaReceiver(this, text, textMedia));
   }
 
+  /** XGram: the reply's media again (its sender's emoji pattern came in). */
+  public final void xgramInvalidateReply () {
+    performWithViews(org.thunderdog.challegram.component.chat.MessageView::invalidateReplyReceiver);
+  }
+
   public final void invalidateReplyTextMediaReceiver (@NonNull Text text, @Nullable TextMedia textMedia) {
     performWithViews(view -> view.invalidateReplyTextMediaReceiver(this, text, textMedia));
   }
