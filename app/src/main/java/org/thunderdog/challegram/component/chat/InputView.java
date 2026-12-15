@@ -1671,6 +1671,110 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
         c.drawText(displaySuffix, x + prefixWidth, getBaseline(), paint);
       }
     }
+    xgramDrawAiButton(c);
+  }
+
+  // XGram, as Telegram: past two lines of text, an AI button (the AI editor) sits in the field's top end corner;
+  // the text keeps clear of it
+
+  private static final float XGRAM_AI_SIZE = 32f;
+  private boolean xgramAiShown;
+  private boolean xgramAiPressed;
+  private int xgramAiBasePaddingRight = -1;
+
+  private boolean xgramWantsAiButton () {
+    return controller != null && !controller.isSecretChat() && controller.getChatId() != 0 && isEnabled() &&
+      com.fahadali.xgram.XgramSettings.instance().aiTools() && getLineCount() > 2;
+  }
+
+  private void xgramCheckAiButton () {
+    final boolean show = xgramWantsAiButton();
+    if (show == xgramAiShown) {
+      return;
+    }
+    xgramAiShown = show;
+    if (show) {
+      xgramAiBasePaddingRight = getPaddingRight();
+      setPadding(getPaddingLeft(), getPaddingTop(), xgramAiBasePaddingRight + Screen.dp(XGRAM_AI_SIZE), getPaddingBottom());
+    } else if (xgramAiBasePaddingRight != -1) {
+      setPadding(getPaddingLeft(), getPaddingTop(), xgramAiBasePaddingRight, getPaddingBottom());
+      xgramAiBasePaddingRight = -1;
+    }
+    invalidate();
+  }
+
+  private void xgramAiRect (android.graphics.RectF out) {
+    final float size = Screen.dp(XGRAM_AI_SIZE);
+    final float right = getWidth() - (xgramAiBasePaddingRight != -1 ? xgramAiBasePaddingRight : 0) + getScrollX();
+    final float top = getScrollY() + Math.max(Screen.dp(2f), getPaddingTop() - Screen.dp(6f));
+    out.set(right - size, top, right, top + size);
+  }
+
+  private final android.graphics.RectF xgramAiRectF = new android.graphics.RectF();
+
+  private void xgramDrawAiButton (Canvas c) {
+    if (!xgramAiShown) {
+      return;
+    }
+    xgramAiRect(xgramAiRectF);
+    final boolean m3 = com.fahadali.xgram.appearance.XgramExpressive.isEnabled();
+    if (xgramAiPressed) {
+      final int pressed = m3 ? com.fahadali.xgram.appearance.XgramExpressive.withAlpha(com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY), .12f) : Theme.getColor(ColorId.fillingPressed);
+      c.drawCircle(xgramAiRectF.centerX(), xgramAiRectF.centerY(), xgramAiRectF.width() / 2f, Paints.fillingPaint(pressed));
+    }
+    final android.graphics.drawable.Drawable icon = Drawables.get(getResources(), com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_auto_awesome_24));
+    if (icon != null) {
+      final int color = m3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.iconActive);
+      final float scale = Screen.dp(20f) / (float) Math.max(1, icon.getMinimumWidth());
+      final int save = Views.save(c);
+      c.translate(xgramAiRectF.centerX(), xgramAiRectF.centerY());
+      c.scale(scale, scale);
+      Drawables.draw(c, icon, -icon.getMinimumWidth() / 2f, -icon.getMinimumHeight() / 2f, Paints.getPorterDuffPaint(color));
+      Views.restore(c, save);
+    }
+  }
+
+  private boolean xgramAiTouch (MotionEvent e) {
+    if (!xgramAiShown) {
+      xgramAiPressed = false;
+      return false;
+    }
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN: {
+        xgramAiRect(xgramAiRectF);
+        final float slop = Screen.dp(6f);
+        if (e.getX() + getScrollX() >= xgramAiRectF.left - slop && e.getX() + getScrollX() <= xgramAiRectF.right + slop &&
+          e.getY() + getScrollY() >= xgramAiRectF.top - slop && e.getY() + getScrollY() <= xgramAiRectF.bottom + slop) {
+          xgramAiPressed = true;
+          invalidate();
+          return true;
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_MOVE:
+        return xgramAiPressed;
+      case MotionEvent.ACTION_UP: {
+        if (xgramAiPressed) {
+          xgramAiPressed = false;
+          invalidate();
+          performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY);
+          if (controller != null) {
+            com.fahadali.xgram.chats.XgramAiTools.openEditor(controller);
+          }
+          return true;
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_CANCEL: {
+        if (xgramAiPressed) {
+          xgramAiPressed = false;
+          invalidate();
+          return true;
+        }
+        return false;
+      }
+    }
+    return false;
   }
 
   // Inline query
@@ -2046,6 +2150,9 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
 
   @Override
   public boolean onTouchEvent (MotionEvent event) {
+    if (xgramAiTouch(event)) {
+      return true; // XGram: the AI button
+    }
     try {
       return super.onTouchEvent(event);
     } catch (Throwable t) {
@@ -2114,6 +2221,7 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
   protected void onLayout (boolean changed, int left, int top, int right, int bottom) {
     super.onLayout(changed, left, top, right, bottom);
     invalidateQuotes(false);
+    post(this::xgramCheckAiButton); // XGram: the line count is known after layout (and changing the padding lays out again)
   }
 
   @Override
