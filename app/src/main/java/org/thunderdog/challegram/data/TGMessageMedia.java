@@ -899,6 +899,15 @@ public class TGMessageMedia extends TGMessage {
   }
 
   @Override
+  public boolean xgramZoomableRect (android.graphics.Rect out) {
+    if (mosaicWrapper == null || mosaicWrapper.getWidth() <= 0 || mosaicWrapper.getHeight() <= 0) {
+      return false;
+    }
+    out.set(getContentX(), getContentY(), getContentX() + mosaicWrapper.getWidth(), getContentY() + mosaicWrapper.getHeight());
+    return true;
+  }
+
+  @Override
   protected int getContentWidth () {
     int mosaicWidth = mosaicWrapper != null ? mosaicWrapper.getWidth() : 0;
     return wrapper == null ?

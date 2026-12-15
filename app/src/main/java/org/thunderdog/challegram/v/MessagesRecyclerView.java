@@ -535,7 +535,19 @@ public class MessagesRecyclerView extends RecyclerView implements FactorAnimator
     return handled;
   }
 
+  // XGram: as Telegram, two fingers on a photo or video zoom it over the chat
+  private final com.fahadali.xgram.chats.XgramPinchZoom xgramPinch = new com.fahadali.xgram.chats.XgramPinchZoom();
+
   private boolean xgramDispatchTouchEvent (MotionEvent e) {
+    if (manager != null && !manager.controller().inPreviewMode() && xgramPinch.onTouchEvent(this, e)) {
+      if (xgramPinch.needsCancel()) {
+        MotionEvent cancel = MotionEvent.obtain(e);
+        cancel.setAction(MotionEvent.ACTION_CANCEL);
+        super.dispatchTouchEvent(cancel); // stop scrolling, pressing and swipe-to-reply
+        cancel.recycle();
+      }
+      return true;
+    }
     if (xgramPull != null && xgramPull.onTouchEvent(this, e)) {
       if (xgramPull.needsCancel()) {
         MotionEvent cancel = MotionEvent.obtain(e);

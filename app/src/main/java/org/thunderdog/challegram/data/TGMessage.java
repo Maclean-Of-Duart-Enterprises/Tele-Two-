@@ -7009,6 +7009,11 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
     return changed;
   }
 
+  /** XGram: pinch to zoom (XgramPinchZoom): the media's place in the message view; false when there is none to zoom. */
+  public boolean xgramZoomableRect (android.graphics.Rect out) {
+    return false;
+  }
+
   // XGram: Fact check (updateMessageFactCheck): independent fact checkers' note, shown under the message as Telegram does
 
   private boolean xgramFactCheckFooter;
