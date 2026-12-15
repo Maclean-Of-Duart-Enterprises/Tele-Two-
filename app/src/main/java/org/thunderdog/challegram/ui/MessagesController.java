@@ -424,7 +424,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       // XGram: Telegram's article editor (a rich message) for a long text
       items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramArticle, Lang.getString(R.string.XgramArticleOpen), R.drawable.xgram_open_in_full_24));
     }
-    if (!isEditingMessage() && chat != null && ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && tdlib.availableMessageEffectIds().length > 0) {
+    if (!isEditingMessage() && chat != null && ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && !tdlib.isBotChat(chat.id) && tdlib.availableMessageEffectIds().length > 0) {
       // XGram: message effects (official Telegram's), private chats only
       items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramSendWithEffect, Lang.getString(R.string.XgramSendWithEffect), R.drawable.baseline_auto_awesome_24));
     }
@@ -442,7 +442,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (view != sendButton || isEditingMessage() || inputView == null || chat == null || inPreviewMode) {
       return null;
     }
-    final boolean effects = ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && tdlib.availableMessageEffectIds().length > 0;
+    final boolean effects = ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && !tdlib.isBotChat(chat.id) && tdlib.availableMessageEffectIds().length > 0;
     return com.fahadali.xgram.chats.XgramSendPreview.create(this, effects, new com.fahadali.xgram.chats.XgramSendPreview.Actions() {
       @Override
       public void send () {

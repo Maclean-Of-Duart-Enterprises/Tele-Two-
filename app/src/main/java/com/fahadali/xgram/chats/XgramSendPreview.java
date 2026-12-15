@@ -63,6 +63,9 @@ public final class XgramSendPreview {
     final boolean m3 = XgramExpressive.isEnabled();
     final LinearLayout column = new LinearLayout(context);
     column.setOrientation(LinearLayout.VERTICAL);
+    final long[] chosenEffect = {0};
+    final TextView[] bubbleHolder = new TextView[1];
+    final CharSequence messageText = TD.toCharSequence(text);
     column.setGravity(Lang.rtl() ? Gravity.START : Gravity.END);
     column.setClipChildren(false);
 
@@ -81,20 +84,41 @@ public final class XgramSendPreview {
       scroll.addView(row);
       scroll.setVisibility(View.GONE);
       LinearLayout.LayoutParams scrollParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+      scrollParams.gravity = Lang.rtl() ? Gravity.START : Gravity.END;
       scrollParams.bottomMargin = Screen.dp(8f);
       column.addView(scroll, scrollParams);
       XgramMessageEffects.loadAvailable(m.tdlib(), list -> {
         if (list.isEmpty() || m.isDestroyed()) {
           return;
         }
+        final int selectedFill = m3 ? XgramExpressive.color(XgramExpressive.SECONDARY_CONTAINER) : Theme.getColor(ColorId.fillingPressed);
+        final java.util.ArrayList<TextView> chips = new java.util.ArrayList<>();
         for (TdApi.MessageEffect effect : list) {
           TextView chip = new TextView(context);
           chip.setText(effect.emoji);
           chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 24f);
           chip.setGravity(Gravity.CENTER);
-          RippleSupport.setTransparentSelector(chip);
           chip.setContentDescription(Lang.getString(R.string.XgramSendWithEffect) + " " + effect.emoji);
-          chip.setOnClickListener(v -> actions.sendWithEffect(effect.id));
+          chip.setOnClickListener(v -> {
+            // picks the effect (tap it again to drop it); the bubble shows it and sends with it
+            chosenEffect[0] = chosenEffect[0] == effect.id ? 0 : effect.id;
+            for (TextView other : chips) {
+              final boolean on = other == v && chosenEffect[0] != 0;
+              if (on) {
+                GradientDrawable sel = new GradientDrawable();
+                sel.setShape(GradientDrawable.OVAL);
+                sel.setColor(selectedFill);
+                other.setBackground(sel);
+              } else {
+                other.setBackground(null);
+              }
+            }
+            if (bubbleHolder[0] != null) {
+              bubbleHolder[0].setText(chosenEffect[0] != 0 ? android.text.TextUtils.concat(messageText, "  ", effect.emoji) : messageText);
+            }
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+          });
+          chips.add(chip);
           row.addView(chip, new LinearLayout.LayoutParams(Screen.dp(44f), Screen.dp(44f)));
         }
         scroll.setVisibility(View.VISIBLE);
@@ -104,7 +128,8 @@ public final class XgramSendPreview {
     }
 
     final TextView bubble = new TextView(context);
-    bubble.setText(TD.toCharSequence(text));
+    bubble.setText(messageText);
+    bubbleHolder[0] = bubble;
     bubble.setTextSize(TypedValue.COMPLEX_UNIT_DIP, org.thunderdog.challegram.unsorted.Settings.instance().getChatFontSize());
     bubble.setMaxLines(10);
     bubble.setEllipsize(TextUtils.TruncateAt.END);
@@ -119,8 +144,16 @@ public final class XgramSendPreview {
     bubble.setElevation(Screen.dp(2f));
     bubble.setMaxWidth(Math.min(Screen.currentWidth() - Screen.dp(64f), Screen.dp(420f)));
     bubble.setContentDescription(Lang.getString(R.string.Send));
-    bubble.setOnClickListener(v -> actions.send());
-    column.addView(bubble, new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    bubble.setOnClickListener(v -> {
+      if (chosenEffect[0] != 0) {
+        actions.sendWithEffect(chosenEffect[0]);
+      } else {
+        actions.send();
+      }
+    });
+    LinearLayout.LayoutParams bubbleParams = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    bubbleParams.gravity = Lang.rtl() ? Gravity.START : Gravity.END;
+    column.addView(bubble, bubbleParams);
     return column;
   }
 
@@ -135,16 +168,16 @@ public final class XgramSendPreview {
     fade.setDuration(180L);
     fade.addUpdateListener(a -> dim.setAlpha((int) a.getAnimatedValue()));
     fade.start();
-    popup.addView(preview, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+    FrameLayout.LayoutParams previewParams = new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+    previewParams.leftMargin = previewParams.rightMargin = Screen.dp(12f); // the effects row scrolls inside the screen
+    popup.addView(preview, previewParams);
     preview.setAlpha(0f);
     final ViewTreeObserver.OnPreDrawListener place = () -> {
       if (preview.getWidth() == 0 || menu.getWidth() == 0) {
         return true;
       }
       final float menuTop = menu.getTop() + menu.getTranslationY();
-      final float x = Lang.rtl() ? Screen.dp(12f) : popup.getWidth() - Screen.dp(12f) - preview.getWidth();
       final float y = Math.max(Screen.dp(32f), menuTop - Screen.dp(4f) - preview.getHeight());
-      preview.setTranslationX(x);
       preview.setTranslationY(y);
       if (preview.getTag() == null) {
         preview.setTag(Boolean.TRUE); // shown once
