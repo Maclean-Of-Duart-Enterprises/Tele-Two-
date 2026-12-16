@@ -929,6 +929,28 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
         xgramDrawTime(c, chat.getTime(), (rtl ? viewWidth - chat.getTimeLeft() - chat.getTimeWidth() : chat.getTimeLeft()), timeBaseline, timePaint, timeAlpha);
       }
     }
+    if (chat.xgramHasPinBubble()) {
+      // XGram, as Telegram: a pinned chat's pin in a small bubble right before the time, so a badge never hides it
+      final Drawable pin = getSparseDrawable(R.drawable.deproko_baseline_pin_14, ColorId.NONE);
+      if (pin != null) {
+        final float radius = Screen.dp(TGChat.XGRAM_PIN_BUBBLE_SIZE) / 2f;
+        final Paint tp = xgramM3 ? xgramTimePaint(chat.xgramHasUnread()) : timePaint;
+        // Before the time as drawn (Expressive's unread time is bold, a little wider than laid out)
+        final float timeStart = xgramM3 && !android.text.TextUtils.isEmpty(chat.getTime()) ? Math.min(chat.getTimeLeft(), chat.getTimeLeft() + chat.getTimeWidth() - tp.measureText(chat.getTime())) : chat.getTimeLeft();
+        final float right = timeStart - Screen.dp(TGChat.XGRAM_PIN_BUBBLE_GAP);
+        final float cx = rtl ? viewWidth - right + radius : right - radius;
+        final float cy = timeBaseline + (tp.ascent() + tp.descent()) / 2f;
+        final int iconColor = xgramM3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : Theme.getColor(ColorId.iconLight);
+        final int fill = xgramM3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.SURFACE_CONTAINER_HIGHEST) : ColorUtils.alphaColor(.14f, iconColor);
+        c.drawCircle(cx, cy, radius, Paints.fillingPaint(fill));
+        final float scale = Screen.dp(12f) / (float) Math.max(1, pin.getMinimumWidth());
+        final int save = Views.save(c);
+        c.scale(scale, scale, cx, cy);
+        final Paint paint = xgramM3 ? xgramIconPaint(XGRAM_PAINT_PIN, iconColor) : PorterDuffPaint.get(ColorId.iconLight);
+        Drawables.draw(c, pin, cx - pin.getMinimumWidth() / 2f, cy - pin.getMinimumHeight() / 2f, paint);
+        Views.restore(c, save);
+      }
+    }
     if (oneLineStatusAlpha > 0f) {
       final TdApi.ChatAction action = state.action();
       if (action != null) {
@@ -1079,7 +1101,7 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
     // XGram: a pinned chat shows a pin where there is no badge (official Telegram), at the end of the second line, or in
     // one line before the ticks; it gives way as a badge comes in, and slides between the two while the view changes
     final float xgramBadges = Math.max(Math.max(counter.getVisibility(), chat.xgramLaterCounter().getVisibility()), Math.max(mentionCounter.getVisibility(), reactionCounter.getVisibility())); // XGram Later: the bell too
-    final float xgramPinMulti = chat.xgramIsPinnedRow() ? (1f - xgramBadges) * (1f - clamp01(oneLine)) : 0f;
+    final float xgramPinMulti = chat.xgramIsPinnedRow() && !chat.xgramHasPinBubble() ? (1f - xgramBadges) * (1f - clamp01(oneLine)) : 0f; // XGram: two and three lines have the bubble by the time
     final Drawable xgramPin = xgramPinMulti > 0f ? getSparseDrawable(R.drawable.deproko_baseline_pin_14, ColorId.NONE) : null;
     final Paint xgramPinPaint = xgramPin == null ? null : xgramM3 ? xgramIconPaint(XGRAM_PAINT_PIN, com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT)) : PorterDuffPaint.get(ColorId.iconLight);
     if (rtl) {

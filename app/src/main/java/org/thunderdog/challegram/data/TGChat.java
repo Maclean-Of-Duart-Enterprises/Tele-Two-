@@ -740,6 +740,10 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
           layoutTitle(false);
         } else if (pinStateChanged) {
           xgramCheckOneLineReserve(); // XGram: one line's pin takes room at the title's end
+          if (listMode != Settings.CHAT_MODE_1LINE && currentWidth > 0) {
+            layoutTime(); // XGram: the pin's bubble before the time came or went
+            layoutTitle(false);
+          }
           if (listMode != Settings.CHAT_MODE_1LINE && lastCounterAddWidth != getCounterAddWidth()) {
             layoutContent(); // XGram: and the preview's end in two and three lines
           }
@@ -1611,7 +1615,18 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
   }
 
   private int xgramTimeReserve () {
-    return listMode == Settings.CHAT_MODE_1LINE ? Math.max(timeWidth, Screen.dp(24f)) : timeWidth;
+    return listMode == Settings.CHAT_MODE_1LINE ? Math.max(timeWidth, Screen.dp(24f)) : timeWidth + xgramPinBubbleReserve();
+  }
+
+  /** XGram: the pin's bubble before the time (two and three lines), as Telegram: never hidden under a badge. */
+  public static final float XGRAM_PIN_BUBBLE_SIZE = 18f, XGRAM_PIN_BUBBLE_GAP = 4f;
+
+  public boolean xgramHasPinBubble () {
+    return listMode != Settings.CHAT_MODE_1LINE && xgramIsPinnedRow();
+  }
+
+  private int xgramPinBubbleReserve () {
+    return xgramHasPinBubble() ? Screen.dp(XGRAM_PIN_BUBBLE_SIZE + XGRAM_PIN_BUBBLE_GAP) : 0;
   }
 
   public String getTime () {
