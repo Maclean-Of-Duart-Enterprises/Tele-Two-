@@ -413,6 +413,7 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
       emojiHeaderView = new EmojiHeaderView(getContext(), this, themeProvider, emojiSections, expandableSections, allowMedia, xgramGroup);
       emojiHeaderView.setSectionsOnClickListener(this);
       emojiHeaderView.setSectionsOnLongClickListener(this::onEmojiHeaderLongClick);
+      emojiHeaderView.xgramEnableReorder(this); // XGram: hold and drag an emoji pack
       // XGram M3E: the backspace is a key at the end of the category row, not a circle over the emoji grid
       xgramBackspaceInHeader = com.fahadali.xgram.appearance.XgramExpressive.isEnabled() && !useDarkMode;
       if (xgramBackspaceInHeader) {
@@ -1409,6 +1410,9 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
     int viewId = v.getId();
 
     if (v instanceof StickerSectionView) {
+      if (emojiHeaderView != null && emojiHeaderView.xgramStartDrag(v)) {
+        return true; // XGram: picked up; letting go without moving removes it as before
+      }
       StickerSectionView sectionView = (StickerSectionView) v;
       TGStickerSetInfo info = sectionView.getStickerSet();
       removeStickerSet(info);
