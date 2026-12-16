@@ -9217,6 +9217,9 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
     com.fahadali.xgram.topics.XgramTopicMute.onSettings(this, update.chatId, update.forumTopicId, update.notificationSettings); // XGram: topic mute for notifications
     TdlibForumTopicManager.Entry xgramPrevious = topics.find(new TdlibForumTopicManager.Key(update.chatId, update.forumTopicId)); // XGram: read before it is replaced
     com.fahadali.xgram.topics.XgramForumUnread.onTopicUpdate(this, update, xgramPrevious != null ? xgramPrevious.value : null); // XGram: a read topic lowers the forum badge
+    if (update.lastReadInboxMessageId != 0 && (xgramPrevious == null || xgramPrevious.value == null || xgramPrevious.value.lastReadInboxMessageId != update.lastReadInboxMessageId)) {
+      notifications().xgramRemoveTopicNotifications(update.chatId, update.forumTopicId, update.lastReadInboxMessageId); // XGram: reading a topic clears its notifications (TDLib only clears them on a whole-chat read)
+    }
     topics.updateForumTopic(update);
     listeners.updateForumTopic(update);
   }

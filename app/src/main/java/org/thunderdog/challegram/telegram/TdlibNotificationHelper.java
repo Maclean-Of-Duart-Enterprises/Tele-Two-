@@ -655,6 +655,20 @@ public class TdlibNotificationHelper implements Iterable<TdlibNotificationGroup>
     }
   }
 
+  public void xgramRemoveTopicNotifications (long chatId, int forumTopicId, long readUpToMessageId) {
+    for (TdlibNotificationGroup group : groups.values()) {
+      if (group.getChatId() != chatId) {
+        continue;
+      }
+      for (TdlibNotification notification : group.notifications()) {
+        TdApi.Message message = notification.findMessage();
+        if (message != null && message.id <= readUpToMessageId && message.topicId instanceof TdApi.MessageTopicForum && ((TdApi.MessageTopicForum) message.topicId).forumTopicId == forumTopicId) {
+          tdlib.client().send(new TdApi.RemoveNotification(group.getId(), notification.getId()), tdlib.silentHandler());
+        }
+      }
+    }
+  }
+
   private void retainIcons () {
     // Muted groups keep their icons while mentions or pinned messages can still come there
     if (!Config.REUSE_NOTIFICATION_ICONS) {
