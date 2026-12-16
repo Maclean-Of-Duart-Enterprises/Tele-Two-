@@ -132,10 +132,10 @@ public final class XgramAmoled {
   private static final int GREY_PAGE = 0x00, GREY_CARD = 0x12, GREY_CHIP = 0x1E;
 
   /**
-   * Night blue's three levels, Telegram X's Night Blue theme: the page its chat and page background (#151D26), the card
-   * its list rows and incoming bubbles (#1C2733), the chip its header (#222E3C).
+   * Night blue's three levels: the page Telegram's own night theme's list background (#1D2733; Telegram X's #151D26 was
+   * too dark), the card and the chip a step lighter each in the same blue (#24313F, #2C3A4A), so tiles still stand apart.
    */
-  private static final int BLUE_PAGE = 0xff151d26, BLUE_CARD = 0xff1c2733, BLUE_CHIP = 0xff222e3c;
+  private static final int BLUE_PAGE = 0xff1d2733, BLUE_CARD = 0xff24313f, BLUE_CHIP = 0xff2c3a4a;
 
   /**
    * The grey level (sRGB, the same in red, green and blue) of each surface role with pure black, or -1 where the role
