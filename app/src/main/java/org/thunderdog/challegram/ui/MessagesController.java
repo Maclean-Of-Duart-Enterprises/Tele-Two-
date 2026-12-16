@@ -937,7 +937,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     };
     bottomWrap.setId(R.id.msg_bottom);
     bottomWrap.setOrientation(LinearLayout.VERTICAL);
-    bottomWrap.setMinimumHeight(Screen.dp(49f));
+    bottomWrap.setMinimumHeight(Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     bottomWrap.setLayoutParams(params);
 
     if (previewMode == PREVIEW_MODE_NONE && !isInForceTouchMode()) {
@@ -1388,7 +1388,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       bottomShadowView.setVisibility(View.GONE); // XGram: no divider above the Material 3 Expressive input bar
     }
 
-    params = new RelativeLayout.LayoutParams(Screen.dp(55f), Screen.dp(49f));
+    params = new RelativeLayout.LayoutParams(Screen.dp(55f), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     if (Lang.rtl()) {
       params.addRule(RelativeLayout.ALIGN_PARENT_RIGHT);
@@ -1405,7 +1405,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     emojiButton.setOnClickListener(this);
     emojiButton.setLayoutParams(params);
 
-    params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(49f));
+    params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     if (Lang.rtl()) {
       params.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
@@ -1428,7 +1428,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     attachButtons.setOrientation(LinearLayout.HORIZONTAL);
     attachButtons.setLayoutParams(params);
 
-    params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(49f));
+    params = new RelativeLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
 
     messageSenderButton = new MessageSenderButton(context, this);
@@ -1449,7 +1449,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     final float ATTACH_BUTTONS_WIDTH = 47f;
     xgramAttachReversed = Lang.rtl(); // XGram: before updateSilentButton, which uses it
 
-    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+    LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
 
     mediaButton = new CameraAccessImageView(context, this);
     mediaButton.setId(R.id.msg_attach);
@@ -1462,7 +1462,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
     // XGram: the attach button that stays next to the send button while typing (Message box buttons). Same id and
     // click as the row's attach button, which hides while this one shows; it slides in from the row's slot.
-    RelativeLayout.LayoutParams typingAttachParams = new RelativeLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+    RelativeLayout.LayoutParams typingAttachParams = new RelativeLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     typingAttachParams.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     if (Lang.rtl()) {
       typingAttachParams.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
@@ -1482,7 +1482,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     xgramTypingAttach.setVisibility(View.GONE);
 
 
-    lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+    lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     cameraButton = new CameraAccessImageView(context, this);
     cameraButton.setId(R.id.btn_camera);
     cameraButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -1493,7 +1493,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     cameraButton.setLayoutParams(lp);
 
     if (!areScheduled /*&& isSelfChat()*/) {
-      lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+      lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
       scheduleButton = new CameraAccessImageView(context, this);
       scheduleButton.setId(R.id.btn_viewScheduled);
       scheduleButton.setScaleType(ImageView.ScaleType.CENTER);
@@ -1504,7 +1504,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       scheduleButton.setLayoutParams(lp);
     }
 
-    lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+    lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
 
     commandButton = new InvisibleImageView(context);
     commandButton.setId(R.id.msg_command);
@@ -1518,7 +1518,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     updateCommandButton(0);
 
     if (Config.NEED_SILENT_BROADCAST) {
-      lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+      lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
 
       silentButton = new SilentButton(context);
       silentButton.setId(R.id.btn_silent);
@@ -1528,7 +1528,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
       updateSilentButton(false);
     }
 
-    lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(49f));
+    lp = new LinearLayout.LayoutParams(Screen.dp(ATTACH_BUTTONS_WIDTH), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     // XGram: the record button keeps 2dp from the screen edge on its own side (the left one in a reversed, RTL row)
     if (xgramAttachReversed) {
       lp.leftMargin = Screen.dp(2f);
@@ -1586,7 +1586,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     xgramUpdateAttachPadding();
     attachButtons.updatePivot();
 
-    params = new RelativeLayout.LayoutParams(Screen.dp(55f), Screen.dp(49f));
+    params = new RelativeLayout.LayoutParams(Screen.dp(55f), Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     params.addRule(RelativeLayout.ALIGN_PARENT_TOP);
     if (Lang.rtl()) {
       params.addRule(RelativeLayout.ALIGN_PARENT_LEFT);
@@ -10362,7 +10362,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void updateButtonsY () {
-    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(49f)) - Screen.dp(49f) - getKeyboardOffset();
+    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp())) - Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()) - getKeyboardOffset();
 
     final float shown = y + xgramImeOffset; // XGram: riding on the keyboard (not a new place for the frame callbacks below)
     sendButton.setTranslationY(shown);

@@ -130,6 +130,10 @@
   <item type="id" name="btn_xgramInputButtons" />
   <item type="id" name="btn_xgramInputButton" />
   <item type="id" name="btn_xgramInputAttachTyping" />
+  <item type="id" name="btn_xgramComposerSize" />
+  <item type="id" name="btn_xgramComposerSizeCompact" />
+  <item type="id" name="btn_xgramComposerSizeComfortable" />
+  <item type="id" name="btn_xgramComposerSizeLarge" />
   <item type="id" name="btn_xgramAvatarAtLast" />
   <item type="id" name="btn_xgramAvatarInline" />
   <item type="id" name="btn_xgramLockButton" />

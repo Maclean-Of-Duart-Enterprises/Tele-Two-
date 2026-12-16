@@ -46,5 +46,19 @@ fun InputButtonsPage() {
         settings.setInputAttachWhileTyping(it)
       }
     }
+    header(R.string.XgramComposerSize)
+    group {
+      val size = settings.composerSize()
+      radio(R.id.btn_xgramComposerSizeCompact, s(R.string.XgramComposerSizeCompact), selected = size == XgramSettings.COMPOSER_COMPACT) {
+        settings.setComposerSize(XgramSettings.COMPOSER_COMPACT)
+      }
+      radio(R.id.btn_xgramComposerSizeComfortable, s(R.string.XgramComposerSizeComfortable), selected = size == XgramSettings.COMPOSER_COMFORTABLE) {
+        settings.setComposerSize(XgramSettings.COMPOSER_COMFORTABLE)
+      }
+      radio(R.id.btn_xgramComposerSizeLarge, s(R.string.XgramComposerSizeLarge), selected = size == XgramSettings.COMPOSER_LARGE) {
+        settings.setComposerSize(XgramSettings.COMPOSER_LARGE)
+      }
+    }
+    description(R.string.XgramComposerSizeInfo)
   }
 }

@@ -106,7 +106,7 @@ public final class XgramM3Composer {
   public static int textVerticalPadding (TextView v) {
     final Paint.FontMetricsInt fm = v.getPaint().getFontMetricsInt();
     final int line = v.getIncludeFontPadding() ? fm.bottom - fm.top : fm.descent - fm.ascent;
-    return Math.max(Screen.dp(TEXT_MIN_VERTICAL), (Screen.dp(ROW_HEIGHT) - line) / 2);
+    return Math.max(Screen.dp(TEXT_MIN_VERTICAL), (Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()) - line) / 2); // XGram: Message box size
   }
 
   /**
@@ -116,7 +116,7 @@ public final class XgramM3Composer {
    * selection) come from the theme roles.
    */
   public static void styleInput (TextView v, @Nullable Paint hintPaint) {
-    final float sizeSp = XgramExpressive.textSizeSp(XgramExpressive.TS_BODY_L);
+    final float sizeSp = XgramExpressive.textSizeSp(XgramExpressive.TS_BODY_L) + com.fahadali.xgram.XgramSettings.composerTextExtraSp(); // XGram: Message box size
     final Typeface typeface = XgramExpressive.typeface(XgramExpressive.TS_BODY_L, false);
     v.setTextSize(TypedValue.COMPLEX_UNIT_SP, sizeSp);
     v.setTypeface(typeface);
@@ -276,7 +276,7 @@ public final class XgramM3Composer {
   private static float cornerNeed (RoundedCorner corner, float bottom, float hx) {
     final float radius = corner.getRadius();
     final float centerY = corner.getCenter().y;
-    final float above = Screen.dpf(ROW_HEIGHT) / 2f;
+    final float above = Screen.dpf(com.fahadali.xgram.XgramSettings.composerRowDp()) / 2f;
     final float half = Screen.dpf(XgramExpressiveC.ICON_BUTTON_BOX) / 2f; // the field's ends have the same 20dp radius
     // Resting: the full circle, CORNER_MARGIN inside the outline
     float need = discNeed(radius, centerY, bottom, hx, above, half + Screen.dpf(CORNER_MARGIN));

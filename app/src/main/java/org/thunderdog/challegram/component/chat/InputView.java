@@ -229,7 +229,7 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
     setInputType(getInputType() | EditorInfo.TYPE_TEXT_FLAG_CAP_SENTENCES | EditorInfo.TYPE_TEXT_FLAG_MULTI_LINE);
     setSingleLine(false);
     setMaxLines(8);
-    setMinimumHeight(Screen.dp(49f));
+    setMinimumHeight(Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp())); // XGram: Message box size
     setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
     Views.clearCursorDrawable(this);
     setMaxCodePointCount(0);

@@ -87,6 +87,17 @@ public final class XgramInputButtonsController extends RecyclerViewController<Vo
     items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT_WITH_TOGGLER, R.id.btn_xgramInputAttachTyping, R.drawable.deproko_baseline_attach_26, R.string.XgramInputAttachTyping)
       .setStringValue(Lang.getString(R.string.XgramInputAttachTypingInfo)));
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+    // Message box size
+    final int size = XgramSettings.instance().composerSize();
+    items.add(new ListItem(ListItem.TYPE_HEADER, 0, 0, R.string.XgramComposerSize));
+    items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
+    items.add(new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramComposerSizeCompact, 0, R.string.XgramComposerSizeCompact, R.id.btn_xgramComposerSize, size == XgramSettings.COMPOSER_COMPACT));
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+    items.add(new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramComposerSizeComfortable, 0, R.string.XgramComposerSizeComfortable, R.id.btn_xgramComposerSize, size == XgramSettings.COMPOSER_COMFORTABLE));
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+    items.add(new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramComposerSizeLarge, 0, R.string.XgramComposerSizeLarge, R.id.btn_xgramComposerSize, size == XgramSettings.COMPOSER_LARGE));
+    items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.XgramComposerSizeInfo));
     return items;
   }
 
@@ -104,6 +115,12 @@ public final class XgramInputButtonsController extends RecyclerViewController<Vo
   @Override
   public void onClick (View v) {
     Object tag = v.getTag();
+    final int id = v.getId();
+    if (id == R.id.btn_xgramComposerSizeCompact || id == R.id.btn_xgramComposerSizeComfortable || id == R.id.btn_xgramComposerSizeLarge) {
+      adapter.processToggle(v);
+      XgramSettings.instance().setComposerSize(id == R.id.btn_xgramComposerSizeLarge ? XgramSettings.COMPOSER_LARGE : id == R.id.btn_xgramComposerSizeComfortable ? XgramSettings.COMPOSER_COMFORTABLE : XgramSettings.COMPOSER_COMPACT);
+      return;
+    }
     if (v.getId() == R.id.btn_xgramInputAttachTyping) {
       XgramSettings.instance().setInputAttachWhileTyping(adapter.toggleView(v));
       return;

@@ -96,6 +96,8 @@ public final class XgramSettings {
   public static final String KEY_INPUT_BUTTON_HIDDEN = "xgram_input_hide_";
   /** The attach button stays next to the send button while typing (on by default). */
   public static final String KEY_INPUT_ATTACH_TYPING = "xgram_input_attach_typing";
+  public static final String KEY_COMPOSER_SIZE = "xgram_composer_size";
+  public static final int COMPOSER_COMPACT = 0, COMPOSER_COMFORTABLE = 1, COMPOSER_LARGE = 2;
   /** Passcode lock: no lock button in the chat list's header. */
   public static final String KEY_HIDE_LOCK_BUTTON = "xgram_hide_lock_button";
   /** Prefix of the chat list header buttons the user hid (Chat list → Header buttons), followed by a {@code HEADER_BUTTON_*} name. */
@@ -944,6 +946,37 @@ public final class XgramSettings {
 
   public void setInputAttachWhileTyping (boolean value) {
     put(KEY_INPUT_ATTACH_TYPING, value);
+  }
+
+  /** Message box size (Message box buttons): Compact (Telegram X's 49dp row, default), Comfortable or Large. Chats opened after a change use it. */
+  public int composerSize () {
+    int v = pmc().getInt(KEY_COMPOSER_SIZE, COMPOSER_COMPACT);
+    return v < COMPOSER_COMPACT || v > COMPOSER_LARGE ? COMPOSER_COMPACT : v;
+  }
+
+  public void setComposerSize (int size) {
+    pmc().putInt(KEY_COMPOSER_SIZE, size);
+    for (Listener listener : listeners) {
+      listener.onXgramSettingChanged(KEY_COMPOSER_SIZE);
+    }
+  }
+
+  /** The message box row's height in dp: 49 (Compact), 55 (Comfortable) or 61 (Large). */
+  public static float composerRowDp () {
+    switch (instance().composerSize()) {
+      case COMPOSER_COMFORTABLE: return 55f;
+      case COMPOSER_LARGE: return 61f;
+      default: return 49f;
+    }
+  }
+
+  /** Extra text size of the message box in sp: 0, 1 or 2. */
+  public static float composerTextExtraSp () {
+    switch (instance().composerSize()) {
+      case COMPOSER_COMFORTABLE: return 1f;
+      case COMPOSER_LARGE: return 2f;
+      default: return 0f;
+    }
   }
 
   /** Passcode lock: the chat list's header has no lock button (the app still locks with Auto-lock). */

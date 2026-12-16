@@ -619,6 +619,11 @@
   <string name="XgramInputVoice">Voice and video messages</string>
   <string name="XgramInputAttachTyping">Attach button while typing</string>
   <string name="XgramInputAttachTypingInfo">Keeps the attach button next to Send while you type</string>
+  <string name="XgramComposerSize">Message box size</string>
+  <string name="XgramComposerSizeCompact">Compact</string>
+  <string name="XgramComposerSizeComfortable">Comfortable</string>
+  <string name="XgramComposerSizeLarge">Large</string>
+  <string name="XgramComposerSizeInfo">A taller message box with bigger text is easier to tap. Chats you open next use it.</string>
   <string name="XgramInputButtonsNote">Without the bot commands button, typing / still lists the commands, and the button for a bot\'s keyboard still shows. Without the camera button, the camera is in the attach menu\'s gallery. Without the scheduled messages button, they open from the chat\'s ⋮ menu.\n\nThe emoji and sticker button always stays: it\'s the way to stickers, GIFs and emoji.</string>
   <string name="XgramTapToRecord">Tap to record</string>
   <string name="XgramKeepScreenOn">Keep screen on</string>
