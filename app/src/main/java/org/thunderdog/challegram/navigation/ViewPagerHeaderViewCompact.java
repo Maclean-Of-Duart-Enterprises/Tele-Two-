@@ -191,6 +191,28 @@ public class ViewPagerHeaderViewCompact extends FrameLayoutFix implements PagerH
           c.drawRect(getWidth() - length, top, getWidth(), bottom, paint);
         }
         c.restoreToCount(saveCount);
+        // XGram: past the fade, a small chevron says there are more folders that way (icon-only tabs gave no hint)
+        if (xgramMoreHint) {
+          xgramDrawChevron(c, true, rightFadeStrength * (drawRight ? 1f : 0f));
+          xgramDrawChevron(c, false, leftFadeStrength * (drawLeft ? 1f : 0f));
+        }
+      }
+
+      private void xgramDrawChevron (Canvas c, boolean end, float alpha) {
+        if (alpha <= 0f) {
+          return;
+        }
+        final android.graphics.drawable.Drawable d = org.thunderdog.challegram.tool.Drawables.get(getResources(), end ? org.thunderdog.challegram.R.drawable.round_keyboard_arrow_right_24 : org.thunderdog.challegram.R.drawable.round_keyboard_arrow_left_24);
+        if (d == null) {
+          return;
+        }
+        final int color = com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_SURFACE_VARIANT) : org.thunderdog.challegram.theme.Theme.getColor(ColorId.headerTabInactiveText);
+        final float size = Screen.dp(18f), cx = end ? getWidth() - size / 2f : size / 2f, cy = getHeight() / 2f;
+        final float scale = size / Math.max(1, d.getMinimumWidth());
+        final int save = Views.save(c);
+        c.scale(scale, scale, cx, cy);
+        org.thunderdog.challegram.tool.Drawables.draw(c, d, cx - d.getMinimumWidth() / 2f, cy - d.getMinimumHeight() / 2f, org.thunderdog.challegram.tool.Paints.getPorterDuffPaint(me.vkryl.core.ColorUtils.alphaColor(alpha * .8f, color)));
+        Views.restore(c, save);
       }
     };
     recyclerView.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -226,6 +248,16 @@ public class ViewPagerHeaderViewCompact extends FrameLayoutFix implements PagerH
   }
 
   private boolean hasUserInteraction, resetUserInteraction;
+
+  /** XGram: a chevron at a faded edge (the chat list's folder tabs): more folders that way. */
+  private boolean xgramMoreHint;
+
+  public void xgramSetMoreHint (boolean moreHint) {
+    if (this.xgramMoreHint != moreHint) {
+      this.xgramMoreHint = moreHint;
+      recyclerView.invalidate();
+    }
+  }
 
   public void setFadingEdgeLength (@Dimension(unit = Dimension.DP) float length) {
     if (fadingEdgeLength != length) {

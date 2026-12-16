@@ -5060,7 +5060,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     headerCell.getTopView().setSlideOffDirection(displayTabsAtBottom ? ViewPagerTopView.SLIDE_OFF_DIRECTION_TOP : ViewPagerTopView.SLIDE_OFF_DIRECTION_BOTTOM);
     headerCell.getTopView().setItemPadding(Screen.dp(hasFolders ? ViewPagerTopView.xgramCompactItemPadding() : ViewPagerTopView.DEFAULT_ITEM_PADDING)); // XGram: 16dp in Expressive
     headerCell.getTopView().setItemSpacing(Screen.dp(hasFolders ? ViewPagerTopView.COMPACT_ITEM_SPACING : ViewPagerTopView.DEFAULT_ITEM_SPACING));
-    headerCellView.setFadingEdgeLength(displayTabsAtBottom ? 0f : 16f);
+    headerCellView.setFadingEdgeLength(displayTabsAtBottom ? 0f : 40f); // XGram: a wider fade, and a chevron in it, so folders past the edge show (icon-only tabs gave no hint)
+    headerCellView.xgramSetMoreHint(!displayTabsAtBottom);
 
     if (displayTabsAtBottom) {
       if (bottomBar == null) {
