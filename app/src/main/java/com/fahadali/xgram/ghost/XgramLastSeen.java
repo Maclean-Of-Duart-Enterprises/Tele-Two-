@@ -113,7 +113,11 @@ public final class XgramLastSeen {
       case TdApi.UserStatusLastWeek.CONSTRUCTOR:
       case TdApi.UserStatusLastMonth.CONSTRUCTOR: {
         int seen = get(tdlib, userId);
-        if (seen > 0) {
+        // Only a time that fits what the server says: "recently" is the last 3 days (Telegram), "last week" 7, "last
+        // month" 30. An older stored time (XGram didn't see them since) would say "November" for someone online now.
+        final int maxAge = status.getConstructor() == TdApi.UserStatusRecently.CONSTRUCTOR ? 3 * 86400 :
+          status.getConstructor() == TdApi.UserStatusLastWeek.CONSTRUCTOR ? 7 * 86400 : 30 * 86400;
+        if (seen > 0 && now() - seen <= maxAge) {
           hidden.add(key(tdlib, userId));
           return new TdApi.UserStatusOffline(seen);
         }
