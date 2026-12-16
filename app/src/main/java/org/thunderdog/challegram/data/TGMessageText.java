@@ -676,7 +676,8 @@ public class TGMessageText extends TGMessage {
     // An expandable quote has the icon of its switch at the bottom right
     if (effectiveWrapper != null && Lang.rtl() == effectiveWrapper.getLastLineIsRtl() &&
       !(Config.CODE_BLOCK_TIME_BELOW && effectiveWrapper.endsWithCodeBlock()) &&
-      !effectiveWrapper.endsWithExpandableQuote()) {
+      !effectiveWrapper.endsWithExpandableQuote() &&
+      !(effectiveWrapper.xgramEndsWithBlock() && !effectiveWrapper.endsWithCodeBlock())) { // XGram: a quote's box runs past its words, so the time goes below it (it sat over the quote's corner)
       // TODO: support for rtl <-> non-rtl transition
       return width;
     }
