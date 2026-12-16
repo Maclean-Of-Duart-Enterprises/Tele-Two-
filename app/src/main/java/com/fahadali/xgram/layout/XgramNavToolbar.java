@@ -2459,6 +2459,37 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
     return -1;
   }
 
+  /**
+   * XGram: Saved is the very next tab {@code step} places from the one on screen (it has no screen to drag in: the
+   * swipe pulls the screen and opens the chat past a threshold, XgramTabSwipe).
+   */
+  public boolean savedIsNext (int step) {
+    if (!canSwipeTabs() || navigation == null || dests.length == 0) {
+      return false;
+    }
+    final ViewController<?> top = navigation.getCurrentStackItem();
+    if (!isTabRoot(top)) {
+      return false;
+    }
+    final int current = computeSelected(top);
+    for (int i = 0; i < dests.length; i++) {
+      if (dests[i] == current) {
+        final int next = i + step;
+        return next >= 0 && next < dests.length && dests[next] == DEST_SAVED;
+      }
+    }
+    return false;
+  }
+
+  /** XGram: a swipe towards Saved went far enough: it opens, with a firm click. */
+  public void openSavedFromSwipe () {
+    if (navigation == null || !canNavigate(false)) {
+      return;
+    }
+    com.fahadali.xgram.XgramHaptics.tabLanded(host);
+    openSaved(navigation.getCurrentStackItem());
+  }
+
   public boolean hasSwipeTarget (int step) {
     return canSwipeTabs() && swipeTarget(step) != -1;
   }

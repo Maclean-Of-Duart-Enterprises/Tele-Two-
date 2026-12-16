@@ -74,11 +74,13 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
     this.navigation = navigation;
     this.drawer = drawer;
     this.xgramTabSwipe = context instanceof BaseActivity ? new com.fahadali.xgram.layout.XgramTabSwipe((BaseActivity) context) : null;
+    this.xgramActivity = context instanceof BaseActivity ? (BaseActivity) context : null;
     clear(false);
   }
 
   // XGram M3E: sideways on a tab screen of the floating navigation toolbar: the next or previous tab (XgramTabSwipe)
   @Nullable private final com.fahadali.xgram.layout.XgramTabSwipe xgramTabSwipe;
+  @Nullable private final BaseActivity xgramActivity;
 
   public void onScrollStateChanged (int state) {
     /*boolean isScrolling = state == AbsListView.OnScrollListener.SCROLL_STATE_TOUCH_SCROLL;
@@ -408,6 +410,14 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
             return false;
           }
         } else {
+          // XGram: Saved in the bar right before Chats: the swipe opens it, as a swipe to that tab (Telegram's)
+          final com.fahadali.xgram.layout.XgramNavToolbar xgramToolbar = com.fahadali.xgram.layout.XgramNavToolbar.of(xgramActivity);
+          if (xgramToolbar != null && xgramToolbar.savedIsNext(-1)) {
+            listenSlidingBack = false;
+            setInputBlocked(false);
+            xgramToolbar.openSavedFromSwipe();
+            return true;
+          }
           // XGram: no edge swipe for the side menu while the navigation rail stands in for it (wide windows).
           if (drawer == null || !drawer.xgramSwipeEnabled() || !drawer.prepare()) {
             listenSlidingBack = false;

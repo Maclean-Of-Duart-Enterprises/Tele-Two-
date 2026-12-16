@@ -120,7 +120,8 @@ public final class XgramTabSwipe {
         }
         final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
         paging = toolbar != null && toolbar.beginTabDrag(dx < 0f ? 1 : -1);
-        if (!paging && dx > 0f) {
+        savedPull = !paging && toolbar != null && toolbar.savedIsNext(dx < 0f ? 1 : -1); // XGram: Saved that way: a pull opens it
+        if (!paging && dx > 0f && !savedPull) {
           // No tab before this one (the first tab, as the chat list's first folder): the side menu, as there
           final org.thunderdog.challegram.navigation.DrawerController drawer = context.getDrawer();
           if (drawer != null && !drawer.isVisible() && drawer.xgramSwipeEnabled() && drawer.prepare()) {
@@ -157,6 +158,17 @@ public final class XgramTabSwipe {
           vx = velocity.getXVelocity();
         }
         endInner(e.getX() - startX, vx, false);
+        if (savedPull) {
+          final View pulled = this.view;
+          final float dxUp = e.getX() - startX;
+          final boolean open = pulled != null && (Math.abs(dxUp) >= pulled.getWidth() * SAVED_OPEN || (Math.signum(vx) == Math.signum(dxUp) && Math.abs(vx) >= Screen.dp(600f) && Math.abs(dxUp) > Screen.dp(24f)));
+          if (open) {
+            final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
+            if (toolbar != null) {
+              toolbar.openSavedFromSwipe();
+            }
+          }
+        }
         if (paging) {
           final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
           if (toolbar != null) {
@@ -213,9 +225,23 @@ public final class XgramTabSwipe {
     if (view == null) {
       return;
     }
-    final float max = Math.max(1f, view.getWidth() * MAX_SHIFT);
+    final float max = Math.max(1f, view.getWidth() * (savedPull ? SAVED_MAX_SHIFT : MAX_SHIFT));
     view.setTranslationX(Math.signum(dx) * max * Math.abs(dx) / (Math.abs(dx) + max));
+    if (savedPull) {
+      // A tick as the pull passes the point where letting go opens Saved, as the tab pager's half way
+      final boolean past = Math.abs(dx) >= view.getWidth() * SAVED_OPEN;
+      if (past != savedPast) {
+        savedPast = past;
+        if (past) {
+          com.fahadali.xgram.XgramHaptics.slideTick(view);
+        }
+      }
+    }
   }
+
+  /** XGram: the swipe pulls towards Saved (the next tab, which has no screen): past SAVED_OPEN of the width it opens. */
+  private boolean savedPull, savedPast;
+  private static final float SAVED_MAX_SHIFT = .18f, SAVED_OPEN = .22f;
 
   /** The gesture is over: the screen settles back (the fade-through of a switch takes it away meanwhile). */
   private void end (boolean settle) {
@@ -225,7 +251,7 @@ public final class XgramTabSwipe {
     }
     this.view = null;
     this.screen = null;
-    listening = swiping = paging = inner = false;
+    listening = swiping = paging = inner = savedPull = savedPast = false;
     if (velocity != null) {
       velocity.recycle();
       velocity = null;
