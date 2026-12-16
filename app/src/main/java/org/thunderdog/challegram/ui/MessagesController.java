@@ -11840,13 +11840,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
   private int xgramEmojiIconRes;
 
   private void xgramSwapEmojiIcon (int res) {
+    xgramSwapEmojiIcon(res, true);
+  }
+
+  private void xgramSwapEmojiIcon (int res, boolean allowAnimation) {
     if (emojiButton == null) {
       return;
     }
     if (xgramEmojiIconRes == res) {
       return;
     }
-    final boolean animate = xgramEmojiIconRes != 0 && emojiButton.isAttachedToWindow() && emojiButton.isShown() && !Settings.instance().needReduceMotion();
+    final boolean animate = allowAnimation && xgramEmojiIconRes != 0 && emojiButton.isAttachedToWindow() && emojiButton.isShown() && !Settings.instance().needReduceMotion();
     xgramEmojiIconRes = res;
     emojiButton.animate().cancel();
     if (!animate) {
@@ -11905,7 +11909,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
         emojiKeyboardFrameLayout.showKeyboard(inputView);
       }
       setEmojiShown(false, true);
-      xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)));
+      // XGram: back to the keyboard: the icon swaps in one frame, as before the morph; the keyboard's own animation starts in the same frames and made the morph stutter
+      xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)), false);
     }
   }
 
