@@ -417,6 +417,10 @@ public class BaseView extends SparseDrawableView implements ClickHelper.Delegate
   public void onLongPressFinish (View view, float x, float y) {
     com.fahadali.xgram.chats.XgramChatLongPress.onDragEnd(this, false); // XGram: release on a quick action
     setInLongPress(false, x, y);
+    if (currentOpenPreview != null && com.fahadali.xgram.chats.XgramChatLongPress.keepsPreviewOpen() && UI.getContext(getContext()).xgramPinForceTouch()) {
+      currentOpenPreview = null; // XGram, as Telegram: the preview stays open; a tap outside or back closes it
+      return;
+    }
     closePreview();
   }
 

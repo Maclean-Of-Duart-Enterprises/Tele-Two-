@@ -2842,8 +2842,21 @@ public abstract class BaseActivity extends FragmentActivity implements View.OnTo
     if (context.needHideKeyboard()) {
       forceTouchWindow.setHideKeyboard();
     }
+    final PopupLayout xgramWindow = forceTouchWindow;
+    forceTouchWindow.setDismissListener(popup -> {
+      // XGram: a preview kept open (ForceTouchView#xgramPin) closes from a tap outside or back, not closeForceTouch
+      if (forceTouchWindow == xgramWindow) {
+        forceTouchWindow = null;
+        forceTouchView = null;
+      }
+    });
     forceTouchWindow.showAnimatedPopupView(forceTouchView, forceTouchView);
     return true;
+  }
+
+  /** XGram: the finger lifted off the preview; it stays open when it can (see ForceTouchView#xgramPin). */
+  public boolean xgramPinForceTouch () {
+    return forceTouchWindow != null && forceTouchView != null && forceTouchView.xgramPin();
   }
 
   public void processForceTouchMoveEvent (float x, float y, float startX, float startY) {

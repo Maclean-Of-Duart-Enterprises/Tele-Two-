@@ -652,6 +652,114 @@ public class ForceTouchView extends FrameLayoutFix implements
     ThemeManager.instance().addThemeListener(this);
   }
 
+  // XGram, as Telegram: letting go of a preview opened by holding a chat's photo keeps it open. The chat scrolls inside
+  // the card, a tap on the card opens the chat, the buttons under it work with a tap, and a tap outside or back closes it.
+
+  private boolean xgramPinned;
+  private int xgramTouch; // 0 none, 1 the card, 2 a button
+  private float xgramDownX, xgramDownY;
+  private boolean xgramScrolled;
+
+  /** The finger lifted off the preview without picking a button: keeps it open. False when the release does something. */
+  public boolean xgramPin () {
+    if (forceTouchContext == null || isDestroyed || lastActionId != 0 || forceMaximize || isMaximizing) {
+      return false;
+    }
+    if (forceTouchContext.boundController != null && forceTouchContext.boundController.wouldMaximizeFromPreview()) {
+      return false;
+    }
+    setActionView(null);
+    xgramPinned = true;
+    return true;
+  }
+
+  private boolean xgramInCard (float x, float y) {
+    return x >= contentWrap.getLeft() && x < contentWrap.getRight() && y >= contentWrap.getTop() && y < contentWrap.getBottom();
+  }
+
+  @Override
+  public boolean dispatchTouchEvent (android.view.MotionEvent e) {
+    if (!xgramPinned) {
+      return super.dispatchTouchEvent(e);
+    }
+    if (isDestroyed || revealFactor < 1f && pendingCustomPopup != null) {
+      return true; // closing
+    }
+    final int x = (int) e.getX(), y = (int) e.getY();
+    switch (e.getActionMasked()) {
+      case android.view.MotionEvent.ACTION_DOWN: {
+        xgramScrolled = false;
+        xgramDownX = e.getX();
+        xgramDownY = e.getY();
+        ImageView button = forceTouchContext != null && forceTouchContext.hasFooter() ? findActionViewByPosition(x, y) : null;
+        if (button != null) {
+          xgramTouch = 2;
+          setActionView(button);
+          return true;
+        }
+        if (xgramInCard(x, y)) {
+          xgramTouch = 1;
+          super.dispatchTouchEvent(e);
+          return true;
+        }
+        xgramTouch = 0;
+        return false; // the scrim: PopupLayout closes the preview
+      }
+      case android.view.MotionEvent.ACTION_MOVE: {
+        if (xgramTouch == 2) {
+          setActionView(findActionViewByPosition(x, y));
+          return true;
+        }
+        if (xgramTouch == 1) {
+          if (!xgramScrolled && Math.max(Math.abs(e.getX() - xgramDownX), Math.abs(e.getY() - xgramDownY)) > Screen.getTouchSlop()) {
+            xgramScrolled = true;
+          }
+          super.dispatchTouchEvent(e);
+          return true;
+        }
+        return false;
+      }
+      case android.view.MotionEvent.ACTION_UP: {
+        final int touch = xgramTouch;
+        xgramTouch = 0;
+        if (touch == 2) {
+          if (lastActionId != 0) {
+            UI.getContext(getContext()).closeForceTouch(); // the button's action runs as the preview closes
+          }
+          return true;
+        }
+        if (touch == 1) {
+          if (!xgramScrolled && forceTouchContext != null && forceTouchContext.maximizeListener != null) {
+            android.view.MotionEvent cancel = android.view.MotionEvent.obtain(e);
+            cancel.setAction(android.view.MotionEvent.ACTION_CANCEL);
+            super.dispatchTouchEvent(cancel);
+            cancel.recycle();
+            forceMaximize = true; // a tap on the card opens the chat
+            UI.getContext(getContext()).closeForceTouch();
+            return true;
+          }
+          super.dispatchTouchEvent(e);
+          return true;
+        }
+        return false;
+      }
+      case android.view.MotionEvent.ACTION_CANCEL: {
+        final int touch = xgramTouch;
+        xgramTouch = 0;
+        if (touch == 2) {
+          setActionView(null);
+          return true;
+        }
+        if (touch == 1) {
+          super.dispatchTouchEvent(e);
+          return true;
+        }
+        return false;
+      }
+    }
+    return xgramTouch == 1 ? super.dispatchTouchEvent(e) : xgramTouch == 2;
+  }
+
   // Move events (for actions)
 
   public void processMoveEvent (float x, float y, float startX, float startY) {
