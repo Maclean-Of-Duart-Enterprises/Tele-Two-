@@ -426,7 +426,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
     if (!isEditingMessage() && chat != null && ChatId.isPrivate(chat.id) && !tdlib.isSelfChat(chat.id) && !tdlib.isBotChat(chat.id) && tdlib.availableMessageEffectIds().length > 0) {
       // XGram: message effects (official Telegram's), private chats only
-      items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramSendWithEffect, Lang.getString(R.string.XgramSendWithEffect), R.drawable.baseline_auto_awesome_24));
+      items.add(new HapticMenuHelper.MenuItem(R.id.btn_xgramSendWithEffect, Lang.getString(R.string.XgramSendWithEffect), R.drawable.baseline_stars_24)); // not the AI editor's sparkle
     }
     if (com.fahadali.xgram.chats.XgramUndoSend.wouldHold(this)) {
       // XGram: Undo send: what waits goes first, then this message, without waiting

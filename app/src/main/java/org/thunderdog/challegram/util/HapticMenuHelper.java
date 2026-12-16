@@ -208,6 +208,17 @@ public class HapticMenuHelper implements View.OnTouchListener, View.OnLongClickL
   public HapticMenuHelper attachToView (View view) {
     hapticView = view;
     view.setOnLongClickListener(this);
+    if (view instanceof SendButton) {
+      // XGram: the Send button's menu opens sooner (xgramFastLongPress); the menu stays open when the finger lifts
+      view.setOnTouchListener((v, e) -> {
+        if (e.getActionMasked() == MotionEvent.ACTION_DOWN) {
+          startX = e.getX();
+          startY = e.getY();
+        }
+        xgramFastLongPress(v, e);
+        return false;
+      });
+    }
     return this;
   }
 
@@ -264,6 +275,56 @@ public class HapticMenuHelper implements View.OnTouchListener, View.OnLongClickL
         break;
     }
     return false;
+  }
+
+  // XGram, as Telegram: the Send button's menu opens after 300ms, not the system's long press (400ms, longer on some
+  // phones), which felt laggy
+
+  private static final long XGRAM_SEND_HOLD_MS = 300L;
+  private @Nullable Runnable xgramPendingHold;
+
+  private void xgramFastLongPress (View v, MotionEvent e) {
+    if (!(v instanceof SendButton)) {
+      return;
+    }
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN: {
+        xgramCancelHold(v);
+        if (hapticMenu != null) {
+          return;
+        }
+        final Runnable hold = () -> {
+          xgramPendingHold = null;
+          if (hapticMenu == null && v.isPressed() && v.getWindowToken() != null) {
+            v.cancelLongPress(); // the system's own long press won't open it again
+            if (onLongClick(v)) {
+              v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            }
+          }
+        };
+        xgramPendingHold = hold;
+        v.postDelayed(hold, XGRAM_SEND_HOLD_MS);
+        break;
+      }
+      case MotionEvent.ACTION_MOVE: {
+        if (xgramPendingHold != null && Math.max(Math.abs(e.getX() - startX), Math.abs(e.getY() - startY)) > android.view.ViewConfiguration.get(v.getContext()).getScaledTouchSlop()) {
+          xgramCancelHold(v);
+        }
+        break;
+      }
+      case MotionEvent.ACTION_UP:
+      case MotionEvent.ACTION_CANCEL: {
+        xgramCancelHold(v);
+        break;
+      }
+    }
+  }
+
+  private void xgramCancelHold (View v) {
+    if (xgramPendingHold != null) {
+      v.removeCallbacks(xgramPendingHold);
+      xgramPendingHold = null;
+    }
   }
 
   public boolean openMenu (View view) {
