@@ -2708,7 +2708,15 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
         return new CallListController(context, tdlib);
       case DEST_PROFILE: {
         final long userId = tdlib.myUserId();
-        final TdApi.Chat chat = userId != 0 ? tdlib.chat(ChatId.fromUserId(userId)) : null;
+        TdApi.Chat chat = userId != 0 ? tdlib.chat(ChatId.fromUserId(userId)) : null;
+        if (chat == null && userId != 0) {
+          // The account just switched to may not have its own chat loaded yet: a short wait for it, so the switch opens
+          // the profile with the rest of the sections (else it went back to Chats)
+          final TdApi.Object result = tdlib.clientExecute(new TdApi.CreatePrivateChat(userId, true), 300L);
+          if (result instanceof TdApi.Chat) {
+            chat = tdlib.chat(((TdApi.Chat) result).id);
+          }
+        }
         if (chat == null) {
           return null;
         }
@@ -2729,14 +2737,24 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
       return; // another screen by now, or no longer a tab
     }
     // After this settle (the toolbar's state is final), as a tap on the tab
-    UI.post(() -> {
-      if (!destroyed && this.root == root && navigation != null && navigation.getCurrentStackItem() == root && canNavigate(false)) {
-        onTabClick(dest, null);
-      }
-      if (!destroyed && this.root == root && navigation != null && !navigation.isAnimating() && navigation.getCurrentStackItem() == root) {
-        setTarget(computeSelected(root), true); // nothing opened (or it opens later): the selection follows the chat list
-      }
-    });
+    UI.post(() -> reopenSwipeSection(root, dest, 0));
+  }
+
+  /** Opens {@code dest} over {@code root}; while the switch's fade still runs, tries again a little later (4 times). */
+  private void reopenSwipeSection (MainController root, int dest, int attempt) {
+    if (destroyed || this.root != root || navigation == null || navigation.getCurrentStackItem() != root) {
+      return;
+    }
+    if (!canNavigate(false) && attempt < 4) {
+      UI.post(() -> reopenSwipeSection(root, dest, attempt + 1), 120L);
+      return;
+    }
+    if (canNavigate(false)) {
+      onTabClick(dest, null);
+    }
+    if (!destroyed && this.root == root && navigation != null && !navigation.isAnimating() && navigation.getCurrentStackItem() == root) {
+      setTarget(computeSelected(root), true); // nothing opened (or it opens later): the selection follows the chat list
+    }
   }
 
   private void onTabClick (int dest, @Nullable View view) {
