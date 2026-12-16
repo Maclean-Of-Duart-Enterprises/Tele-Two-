@@ -73,7 +73,7 @@ public final class XgramBackup {
     XgramSettings.KEY_FORWARD_LAST_HIDDEN, XgramSettings.KEY_FORWARD_LAST_TEXT_ONLY,
     // Long press on text selects it, Double tap to react, Swipe between emoji categories (on by default, so turning it
     // off is kept too) (Messages > Gestures)
-    XgramSettings.KEY_TEXT_SELECT_DRAG, XgramSettings.KEY_DOUBLE_TAP_REACT, XgramSettings.KEY_EMOJI_CATEGORY_SWIPE, XgramSettings.KEY_WORD_EMOJI, XgramSettings.KEY_CHANNEL_FORWARD_BUTTON,
+    XgramSettings.KEY_TEXT_SELECT_DRAG, XgramSettings.KEY_DOUBLE_TAP_REACT, XgramSettings.KEY_EMOJI_CATEGORY_SWIPE, XgramSettings.KEY_WORD_EMOJI, XgramSettings.KEY_CHANNEL_FORWARD_BUTTON, XgramSettings.KEY_PROXY_AUTO_SORT, XgramSettings.KEY_PROXY_SUB_AUTO,
     // Add to group or channel (a bot's profile): as an admin, with every right
     XgramSettings.KEY_ADD_BOT_ADMIN, XgramSettings.KEY_ADD_BOT_ALL_RIGHTS,
     // Expressive design and New look for Telegram X pages (Appearance): on by default, so turning one off is kept too

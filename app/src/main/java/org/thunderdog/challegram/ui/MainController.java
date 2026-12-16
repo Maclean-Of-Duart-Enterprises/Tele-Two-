@@ -2208,6 +2208,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     org.thunderdog.challegram.telegram.TdlibNotificationUtils.xgramPushShareTargets(tdlib); // XGram: top chats in Android's share menu
     com.fahadali.xgram.call.XgramFullScreenCalls.promptIfNeeded(this); // once per version while they are off
     com.fahadali.xgram.XgramCloudBackup.checkRestore(this); // XGram: once per account here, a settings backup in Saved Messages
+    com.fahadali.xgram.XgramProxySubscriptions.autoUpdate(tdlib, false); // XGram: at most every 6 hours, quietly
     // FIXME check tdlib.isUnauthorized()
     tdlib.context().changePreferredAccountId(tdlib.id(), TdlibManager.SWITCH_REASON_NAVIGATION);
     if (UI.TEST_MODE == UI.TEST_MODE_USER) {

@@ -54,6 +54,8 @@ public final class XgramSettings {
   /** A short message ending in a word that names an emoji suggests it (Messages > Sending), off by default. */
   public static final String KEY_WORD_EMOJI = "xgram_word_emoji";
   public static final String KEY_CHANNEL_FORWARD_BUTTON = "xgram_channel_forward_button";
+  public static final String KEY_PROXY_AUTO_SORT = "xgram_proxy_auto_sort";
+  public static final String KEY_PROXY_SUB_AUTO = "xgram_proxy_sub_auto";
   /** Long press on text selects it (com.fahadali.xgram.chats.XgramTextSelection), off by default. */
   public static final String KEY_TEXT_SELECT_DRAG = "xgram_text_select_drag";
   /** Double tap to react (Messages > Gestures), off by default: see {@link #doubleTapReact}. */
@@ -155,6 +157,7 @@ public final class XgramSettings {
   private volatile boolean tapTimeForDetails;
   private volatile boolean wordEmoji;
   private volatile boolean channelForwardButton;
+  private volatile boolean proxyAutoSort, proxySubAuto;
   private volatile boolean textSelectDrag;
   private volatile boolean doubleTapReact;
   private volatile boolean emojiCategorySwipe;
@@ -185,6 +188,8 @@ public final class XgramSettings {
     showSeconds = pmc.getBoolean(KEY_SHOW_SECONDS, false);
     wordEmoji = pmc.getBoolean(KEY_WORD_EMOJI, false); // off by default: on every word it gets in the way
     channelForwardButton = pmc.getBoolean(KEY_CHANNEL_FORWARD_BUTTON, true);
+    proxyAutoSort = pmc.getBoolean(KEY_PROXY_AUTO_SORT, false);
+    proxySubAuto = pmc.getBoolean(KEY_PROXY_SUB_AUTO, true);
     tapTimeForDetails = pmc.getBoolean(KEY_TAP_TIME_DETAILS, false); // off by default (as NagramX): the time pill sits over media corners
     textSelectDrag = pmc.getBoolean(KEY_TEXT_SELECT_DRAG, false); // off by default: a long press keeps what it does
     doubleTapReact = pmc.getBoolean(KEY_DOUBLE_TAP_REACT, false); // off by default: a tap opens the menu at once
@@ -390,6 +395,26 @@ public final class XgramSettings {
   public void setChannelForwardButton (boolean value) {
     channelForwardButton = value;
     put(KEY_CHANNEL_FORWARD_BUTTON, value);
+  }
+
+  /** Proxy list: once every proxy has a ping, they go in ping order. */
+  public boolean proxyAutoSort () {
+    return proxyAutoSort;
+  }
+
+  public void setProxyAutoSort (boolean value) {
+    proxyAutoSort = value;
+    put(KEY_PROXY_AUTO_SORT, value);
+  }
+
+  /** Proxy subscriptions refresh by themselves (at most every 6 hours): new proxies come in, gone ones go. */
+  public boolean proxySubAuto () {
+    return proxySubAuto;
+  }
+
+  public void setProxySubAuto (boolean value) {
+    proxySubAuto = value;
+    put(KEY_PROXY_SUB_AUTO, value);
   }
 
   public boolean tapTimeForDetails () {

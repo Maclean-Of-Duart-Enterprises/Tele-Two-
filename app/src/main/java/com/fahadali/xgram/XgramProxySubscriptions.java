@@ -90,6 +90,36 @@ public final class XgramProxySubscriptions {
     if (list.remove(url)) {
       saveLinks(list);
     }
+    Settings.instance().pmc().remove(idsKey(url));
+  }
+
+  // Automatic updates
+
+  private static final String KEY_LAST_UPDATE = "xgram_proxy_sub_last";
+  private static final long AUTO_INTERVAL_MS = 6 * 60 * 60 * 1000L;
+
+  private static String idsKey (String url) {
+    return "xgram_proxy_sub_ids_" + Integer.toHexString(url.hashCode());
+  }
+
+  /** Refreshes every subscription quietly, at most every 6 hours ({@code force}: now), when the setting is on. */
+  public static void autoUpdate (@NonNull Tdlib tdlib, boolean force) {
+    if (!com.fahadali.xgram.XgramSettings.instance().proxySubAuto()) {
+      return;
+    }
+    List<String> saved = links();
+    if (saved.isEmpty()) {
+      return;
+    }
+    final long now = System.currentTimeMillis();
+    final long last = Settings.instance().pmc().getLong(KEY_LAST_UPDATE, 0);
+    if (!force && last != 0 && now - last < AUTO_INTERVAL_MS && now >= last) {
+      return;
+    }
+    Settings.instance().pmc().putLong(KEY_LAST_UPDATE, now);
+    for (String url : saved) {
+      fetch(tdlib, url, !force);
+    }
   }
 
   private static String hostOf (String url) {
@@ -131,8 +161,9 @@ public final class XgramProxySubscriptions {
         askForLink(c, tdlib);
       } else if (id == R.id.btn_xgramProxySubUpdate) {
         UI.showToast(R.string.XgramProxySubLoading, Toast.LENGTH_SHORT);
+        Settings.instance().pmc().putLong(KEY_LAST_UPDATE, System.currentTimeMillis());
         for (String url : links()) {
-          fetch(tdlib, url);
+          fetch(tdlib, url, false);
         }
       } else if (id >= REMOVE_ID_BASE && id < REMOVE_ID_BASE + saved.size()) {
         removeLink(saved.get(id - REMOVE_ID_BASE));
@@ -151,27 +182,31 @@ public final class XgramProxySubscriptions {
       }
       addLink(url);
       UI.showToast(R.string.XgramProxySubLoading, Toast.LENGTH_SHORT);
-      fetch(tdlib, url);
+      fetch(tdlib, url, false);
       return true;
     }, true);
   }
 
   // Fetch and import
 
-  private static void fetch (@NonNull Tdlib tdlib, @NonNull String url) {
+  private static void fetch (@NonNull Tdlib tdlib, @NonNull String url, boolean quiet) {
     Thread thread = new Thread(() -> {
       List<String> found;
       try {
         found = findLinks(download(url));
       } catch (Throwable t) {
-        UI.showToast(Lang.getString(R.string.XgramProxySubFailed, hostOf(url)), Toast.LENGTH_LONG);
+        if (!quiet) {
+          UI.showToast(Lang.getString(R.string.XgramProxySubFailed, hostOf(url)), Toast.LENGTH_LONG);
+        }
         return;
       }
       if (found.isEmpty()) {
-        UI.showToast(Lang.getString(R.string.XgramProxySubNone, hostOf(url)), Toast.LENGTH_LONG);
+        if (!quiet) {
+          UI.showToast(Lang.getString(R.string.XgramProxySubNone, hostOf(url)), Toast.LENGTH_LONG);
+        }
         return;
       }
-      resolve(tdlib, url, found);
+      resolve(tdlib, url, found, quiet);
     }, "XgramProxySub");
     thread.setDaemon(true);
     thread.start();
@@ -251,7 +286,7 @@ public final class XgramProxySubscriptions {
   }
 
   /** TDLib reads each link; the proxies are added on the main thread once every link has an answer. */
-  private static void resolve (@NonNull Tdlib tdlib, String url, List<String> found) {
+  private static void resolve (@NonNull Tdlib tdlib, String url, List<String> found, boolean quiet) {
     final ArrayList<TdApi.Proxy> proxies = new ArrayList<>();
     final AtomicInteger left = new AtomicInteger(found.size());
     for (String link : found) {
@@ -265,22 +300,48 @@ public final class XgramProxySubscriptions {
           }
         }
         if (left.decrementAndGet() == 0) {
-          UI.post(() -> add(url, proxies));
+          UI.post(() -> add(url, proxies, quiet));
         }
       });
     }
   }
 
-  private static void add (String url, List<TdApi.Proxy> proxies) {
+  private static void add (String url, List<TdApi.Proxy> proxies, boolean quiet) {
     Settings settings = Settings.instance();
     int added = 0, existing = 0;
+    final java.util.HashSet<Integer> ids = new java.util.HashSet<>();
     for (TdApi.Proxy proxy : proxies) {
-      if (settings.getExistingProxyId(proxy) != Settings.PROXY_ID_NONE) {
+      int id = settings.getExistingProxyId(proxy);
+      if (id != Settings.PROXY_ID_NONE) {
         existing++;
       } else {
-        settings.addOrUpdateProxy(proxy, null, false);
+        id = settings.addOrUpdateProxy(proxy, null, false);
         added++;
       }
+      if (id != Settings.PROXY_ID_NONE) {
+        ids.add(id);
+      }
+    }
+    // The proxies this list had last time and no longer has go (never the one in use); a list that came back empty
+    // keeps them (a broken download is not a list without proxies)
+    int removed = 0;
+    if (!proxies.isEmpty()) {
+      final String previous = settings.pmc().getString(idsKey(url), null);
+      if (!TextUtils.isEmpty(previous)) {
+        final int effective = settings.getEffectiveProxyId();
+        for (String part : previous.split(",")) {
+          try {
+            final int id = Integer.parseInt(part);
+            if (!ids.contains(id) && id != effective && settings.removeProxy(id)) {
+              removed++;
+            }
+          } catch (NumberFormatException ignored) { }
+        }
+      }
+      settings.pmc().putString(idsKey(url), TextUtils.join(",", ids));
+    }
+    if (quiet) {
+      return;
     }
     if (proxies.isEmpty()) {
       UI.showToast(Lang.getString(R.string.XgramProxySubNone, hostOf(url)), Toast.LENGTH_LONG);

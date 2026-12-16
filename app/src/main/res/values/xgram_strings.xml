@@ -1131,6 +1131,13 @@
   <string name="XgramReplySelectQuote">Select specific quote</string>
   <string name="XgramReplyCancel">Do not reply</string>
   <string name="XgramQrCode">QR code</string>
+  <string name="XgramProxyFastest">Connect to the fastest</string>
+  <string name="XgramProxyFastestChecking">Checking every proxy…</string>
+  <string name="XgramProxyFastestNone">No proxy answered</string>
+  <string name="XgramProxyFastestDone">Connected to %1$s (%2$d ms)</string>
+  <string name="XgramProxyAutoSort">Sort by ping automatically</string>
+  <string name="XgramProxySubAuto">Update subscriptions automatically</string>
+  <string name="XgramProxyAutoInfo">Subscriptions refresh every 6 hours at most: new proxies are added and the ones a list no longer has are removed (not the one you\'re connected to).</string>
   <string name="XgramChannelForwardButton">Forward button on channel posts</string>
   <string name="XgramChannelForwardButtonSub">A round button next to each post forwards it without the sender\'s name</string>
   <string name="XgramWordEmoji">Suggest emoji for words</string>

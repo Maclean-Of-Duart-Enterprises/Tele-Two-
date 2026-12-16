@@ -542,8 +542,80 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
         }
         checkWinners();
         adapter.updateValuedSettingByPosition(indexOfProxy(info.id));
+        xgramAutoSort();
       }
     }));
+  }
+
+  // XGram: Connect to the fastest, and Sort by ping automatically
+
+  public static final int XGRAM_TOP_ROWS = 2;
+  private boolean xgramFindingFastest;
+
+  /** Once every proxy has an answer, puts them in ping order (as ⋮ → Reorder by ping) when the setting is on. */
+  private void xgramAutoSort () {
+    if (!com.fahadali.xgram.XgramSettings.instance().proxyAutoSort() || isDestroyed() || proxies.size() < 2 || calculatePongs() != proxies.size()) {
+      return;
+    }
+    List<Settings.Proxy> sorted = new ArrayList<>(proxies);
+    sortProxies(sorted);
+    if (!sorted.equals(proxies)) {
+      onMoreItemPressed(R.id.btn_sortByPing);
+    }
+  }
+
+  /** Pings every proxy and connects to the one that answers fastest. */
+  private void xgramConnectFastest () {
+    if (xgramFindingFastest) {
+      return;
+    }
+    final ArrayList<Settings.Proxy> candidates = new ArrayList<>();
+    for (Settings.Proxy proxy : proxies) {
+      if (proxy.proxy != null && !proxy.isLocalNetworkBlocked) {
+        candidates.add(proxy);
+      }
+    }
+    if (candidates.isEmpty()) {
+      UI.showToast(R.string.XgramProxyFastestNone, android.widget.Toast.LENGTH_SHORT);
+      return;
+    }
+    xgramFindingFastest = true;
+    UI.showToast(R.string.XgramProxyFastestChecking, android.widget.Toast.LENGTH_SHORT);
+    final int[] left = {candidates.size()};
+    final Runnable finish = () -> {
+      if (!xgramFindingFastest) {
+        return;
+      }
+      xgramFindingFastest = false;
+      Settings.Proxy best = null;
+      for (Settings.Proxy proxy : candidates) {
+        if (proxy.pingMs >= 0 && (best == null || proxy.pingMs < best.pingMs)) {
+          best = proxy;
+        }
+      }
+      if (isDestroyed()) {
+        return;
+      }
+      if (best == null || best.proxy == null) {
+        UI.showToast(R.string.XgramProxyFastestNone, android.widget.Toast.LENGTH_SHORT);
+        return;
+      }
+      if (best.id != effectiveProxyId) {
+        Settings.instance().addOrUpdateProxy(best.proxy, null, true);
+        tdlib.ui().requestLocalNetworkAccess(this);
+      }
+      UI.showToast(Lang.getString(R.string.XgramProxyFastestDone, best.getName(), best.pingMs), android.widget.Toast.LENGTH_SHORT);
+    };
+    for (Settings.Proxy proxy : candidates) {
+      tdlib.pingProxy(proxy, pingMs -> runOnUiThreadOptional(() -> {
+        checkWinners();
+        adapter.updateValuedSettingByPosition(indexOfProxy(proxy.id));
+        if (--left[0] == 0) {
+          finish.run();
+        }
+      }));
+    }
+    UI.post(finish, 10000); // proxies that never answer don't hold it up
   }
 
   private void onWebProxyChecked (@NonNull Settings.Proxy info, long startUptime) {
@@ -768,7 +840,7 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
       if (canSwitchAutomatically) {
         int i = adapter.indexOfViewById(R.id.btn_addProxy);
         if (i != -1) {
-          adapter.addItems(i + 2, newAutoSwitchItems());
+          adapter.addItems(i + 2 + XGRAM_TOP_ROWS, newAutoSwitchItems());
         }
       } else {
         int i = adapter.indexOfViewById(R.id.btn_proxyAutoSwitch);
@@ -813,6 +885,9 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
       addProxyItem.setTextColorId(ColorId.textNeutral); // XGram M3E: an add row: primary text, the add icon in its primaryContainer circle
     }
     items.add(addProxyItem);
+    // XGram: Connect to the fastest (XGRAM_TOP_ROWS: the positions below count it)
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+    items.add(new ListItem(ListItem.TYPE_SETTING, R.id.btn_xgramProxyFastest, com.fahadali.xgram.appearance.XgramR6B6Lists.icon(R.drawable.baseline_flash_on_24), R.string.XgramProxyFastest));
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
     items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.ProxyInfo));
 
@@ -836,7 +911,12 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
     // added and removed at the end of the list.
     items.add(new ListItem(ListItem.TYPE_SHADOW_TOP));
     items.add(new ListItem(ListItem.TYPE_VALUED_SETTING_COMPACT, R.id.btn_xgramTgxProxyRules, 0, R.string.XgramTgxProxyRules));
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+    items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_xgramProxyAutoSort, 0, R.string.XgramProxyAutoSort));
+    items.add(new ListItem(ListItem.TYPE_SEPARATOR_FULL));
+    items.add(new ListItem(ListItem.TYPE_RADIO_SETTING, R.id.btn_xgramProxySubAuto, 0, R.string.XgramProxySubAuto));
     items.add(new ListItem(ListItem.TYPE_SHADOW_BOTTOM));
+    items.add(new ListItem(ListItem.TYPE_DESCRIPTION, 0, 0, R.string.XgramProxyAutoInfo));
 
     if (canUseForCalls) {
       addProxyCallItems(items);
@@ -848,6 +928,10 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
         final int itemId = item.getId();
         if (itemId == R.id.btn_proxyAutoSwitch) {
           view.getToggler().setRadioEnabled(Settings.instance().checkProxySetting(Settings.PROXY_FLAG_SWITCH_AUTOMATICALLY), isUpdate);
+        } else if (itemId == R.id.btn_xgramProxyAutoSort) {
+          view.getToggler().setRadioEnabled(com.fahadali.xgram.XgramSettings.instance().proxyAutoSort(), isUpdate);
+        } else if (itemId == R.id.btn_xgramProxySubAuto) {
+          view.getToggler().setRadioEnabled(com.fahadali.xgram.XgramSettings.instance().proxySubAuto(), isUpdate);
         } else if (itemId == R.id.btn_noProxy || itemId == R.id.btn_proxy) {
           Settings.Proxy proxy = (Settings.Proxy) item.getData();
           if (proxy != null) {
@@ -1004,6 +1088,20 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
       }
     } else if (viewId == R.id.btn_addProxy) {
       tdlib.ui().addNewProxy(this, false);
+    } else if (viewId == R.id.btn_xgramProxyFastest) {
+      xgramConnectFastest();
+    } else if (viewId == R.id.btn_xgramProxyAutoSort) {
+      boolean on = adapter.toggleView(v);
+      com.fahadali.xgram.XgramSettings.instance().setProxyAutoSort(on);
+      if (on) {
+        xgramAutoSort();
+      }
+    } else if (viewId == R.id.btn_xgramProxySubAuto) {
+      boolean on = adapter.toggleView(v);
+      com.fahadali.xgram.XgramSettings.instance().setProxySubAuto(on);
+      if (on) {
+        com.fahadali.xgram.XgramProxySubscriptions.autoUpdate(tdlib, true);
+      }
     } else if (viewId == R.id.btn_proxy) {
       Settings.Proxy proxy = (Settings.Proxy) item.getData();
       boolean isEffective = proxy.id == effectiveProxyId;
@@ -1222,7 +1320,7 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
   }
 
   private int cellIndexToProxyIndex (int cellIndex) {
-    int headerItemCount = 7;
+    int headerItemCount = 7 + XGRAM_TOP_ROWS;
     if (hasProxyAutoSwitchSettings) {
       headerItemCount += 4;
     }
@@ -1237,7 +1335,7 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
   }
 
   private int indexOfProxyCellByProxyIndex (int proxyIndex, int proxyId) {
-    int headerItemCount = 7;
+    int headerItemCount = 7 + XGRAM_TOP_ROWS;
     if (hasProxyAutoSwitchSettings) {
       headerItemCount += 4;
     }
@@ -1249,7 +1347,7 @@ public class SettingsProxyController extends RecyclerViewController<Void> implem
 
   private int indexOfProxy (int proxyId) {
     if (proxyId == Settings.PROXY_ID_NONE) {
-      return 5 + (hasProxyAutoSwitchSettings ? 4 : 0); // adapter.indexOfViewById(R.id.btn_noProxy);
+      return 5 + XGRAM_TOP_ROWS + (hasProxyAutoSwitchSettings ? 4 : 0); // adapter.indexOfViewById(R.id.btn_noProxy);
     } else {
       return adapter.indexOfViewByLongId(proxyId);
     }
