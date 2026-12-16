@@ -95,7 +95,7 @@
   <string name="XgramMessagePopupInfo">A small menu next to the message with the reactions above it, like Telegram</string>
   <string name="XgramPopupViewers">Seen by</string>
   <string name="XgramPopupNoViewers">Nobody yet</string>
-  <string name="XgramPopupViewersCount">Seen by %1$d</string>
+  <string name="XgramPopupViewersCount">%1$d seen</string>
   <string name="XgramPopupReadPending">Read</string>
   <string name="XgramAddBotTitle">Add to group or channel</string>
   <string name="XgramAddBotAsAdmin">Add as admin</string>

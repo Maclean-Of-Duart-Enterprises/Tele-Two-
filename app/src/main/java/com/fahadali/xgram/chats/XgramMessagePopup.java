@@ -110,6 +110,8 @@ public final class XgramMessagePopup {
 
   /** The pill: the strip's 40dp reactions and its 7dp padding. */
   private static final float PILL_HEIGHT = 54f;
+  /** The pill's widest, as Telegram's: seven 40dp reactions with their 2dp, the 48dp expand button and the padding. */
+  private static final float PILL_MAX_WIDTH = 7 * 42f + 48f + 14f;
   private static final float GAP = 8f, EDGE = 8f;
   /** On a message taller than the screen: the reactions sit this far above the finger, out from under it. */
   private static final float FINGER_ROOM = 24f;
@@ -228,6 +230,7 @@ public final class XgramMessagePopup {
     final Runnable[] afterClose = new Runnable[1];
     final int maxWidth = Math.max(Screen.dp(196f), view.getWidth() - Screen.dp(EDGE * 2));
 
+    final SeenRow seenRow = new SeenRow();
     final ReactionClick onReaction = (v, reaction, isLongClick) -> {
       if (onReactionClick(c, msg, v, reaction, isLongClick)) {
         popup.hideWindow(true);
@@ -306,14 +309,17 @@ public final class XgramMessagePopup {
         });
         root.showPage(Root.PAGE_DETAILS, page);
       };
-      final TextView row = card.addItem(R.id.btn_xgramPopupDetails, title, R.drawable.baseline_visibility_24, null, v -> {
+      final TextView row = card.addItem(R.id.btn_xgramPopupDetails, title, reactedTitle ? R.drawable.baseline_visibility_24 : R.drawable.deproko_baseline_check_double_24, null, v -> {
         if (details.viewers == null) {
           details.tappedAt = SystemClock.uptimeMillis();
           setRowText((TextView) v, Lang.getString(R.string.LoadingMessageSeen));
+          seenRow.updateWidth();
         } else {
           openDetails.run();
         }
       });
+      // As Telegram: the row leads the card, the first three faces at its end, a band under it
+      seenRow.wrap(card, row, tdlib);
       loadDetails(tdlib, msg, views, reactions, (viewers, nextReactionsOffset) -> {
         details.viewers = viewers;
         details.reactionsOffset = nextReactionsOffset;
@@ -329,6 +335,7 @@ public final class XgramMessagePopup {
           }
         }
         setRowText(row, details.title != null ? details.title : title); // also in place of "Loading…"
+        seenRow.setViewers(viewers);
         if (details.tappedAt != 0) {
           final boolean soon = SystemClock.uptimeMillis() - details.tappedAt <= DETAILS_WAIT;
           details.tappedAt = 0;
@@ -404,6 +411,7 @@ public final class XgramMessagePopup {
         Runnable action = afterClose[0];
         afterClose[0] = null;
         root.releaseLists(); // a list that leaves the window does not recycle its rows: their stickers stay alive
+        seenRow.destroy();
         if (emojiPacks != null) {
           emojiPacks.performDestroy(); // its custom emoji's receivers
         }
@@ -839,6 +847,81 @@ public final class XgramMessagePopup {
     @Nullable MenuMoreWrap page;
   }
 
+  /** XGram, as Telegram: "5 seen" at the top of the card, the first three faces at its end and a band under it. */
+  private static final class SeenRow {
+    private @Nullable android.widget.FrameLayout wrapper;
+    private @Nullable TextView row;
+    private @Nullable org.thunderdog.challegram.widget.TripleAvatarView faces;
+    private @Nullable Tdlib tdlib;
+    private static final float FACES_WIDTH = 64f;
+
+    void wrap (MenuMoreWrap card, TextView row, Tdlib tdlib) {
+      if (!(row.getParent() instanceof ViewGroup)) {
+        return;
+      }
+      this.row = row;
+      this.tdlib = tdlib;
+      final ViewGroup parent = (ViewGroup) row.getParent();
+      final ViewGroup.LayoutParams rowParams = row.getLayoutParams();
+      parent.removeView(row);
+      final android.widget.FrameLayout wrapper = new android.widget.FrameLayout(row.getContext());
+      wrapper.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, rowParams != null ? rowParams.height : ViewGroup.LayoutParams.WRAP_CONTENT));
+      row.setLayoutParams(new android.widget.FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+      wrapper.addView(row);
+      final org.thunderdog.challegram.widget.TripleAvatarView faces = new org.thunderdog.challegram.widget.TripleAvatarView(row.getContext());
+      final android.widget.FrameLayout.LayoutParams facesParams = new android.widget.FrameLayout.LayoutParams(Screen.dp(FACES_WIDTH), ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_VERTICAL | Lang.reverseGravity());
+      facesParams.setMarginEnd(Screen.dp(8f));
+      faces.setLayoutParams(facesParams);
+      faces.setVisibility(View.GONE);
+      wrapper.addView(faces);
+      this.faces = faces;
+      this.wrapper = wrapper;
+      card.xgramAddView(wrapper, 0);
+      final View band = new View(row.getContext());
+      band.setLayoutParams(new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, Screen.dp(6f)));
+      band.setBackgroundColor(me.vkryl.core.ColorUtils.alphaColor(Theme.isDark() ? .25f : .06f, 0xff000000));
+      card.xgramAddView(band, 1);
+      updateWidth();
+    }
+
+    /** The card's width counts the row's text and the faces. */
+    void updateWidth () {
+      if (wrapper != null && row != null && row.getTag() instanceof Integer) {
+        wrapper.setTag((Integer) row.getTag() + Screen.dp(FACES_WIDTH + 8f));
+      }
+    }
+
+    void setViewers (List<Viewer> viewers) {
+      updateWidth();
+      if (faces == null || tdlib == null) {
+        return;
+      }
+      final List<TdApi.MessageViewer> users = new ArrayList<>(3);
+      for (Viewer viewer : viewers) {
+        if (viewer.sender instanceof TdApi.MessageSenderUser) {
+          users.add(new TdApi.MessageViewer(((TdApi.MessageSenderUser) viewer.sender).userId, viewer.date));
+          if (users.size() == 3) {
+            break;
+          }
+        }
+      }
+      if (users.isEmpty()) {
+        return;
+      }
+      faces.setUsers(tdlib, new TdApi.MessageViewers(users.toArray(new TdApi.MessageViewer[0])));
+      faces.setVisibility(View.VISIBLE);
+      if (wrapper != null) {
+        wrapper.requestLayout();
+      }
+    }
+
+    void destroy () {
+      if (faces != null) {
+        faces.performDestroy();
+      }
+    }
+  }
+
   private static final class Viewer {
     final TdApi.MessageSender sender;
     int date;
@@ -1231,7 +1314,8 @@ public final class XgramMessagePopup {
       final int roomHeight = Math.max(0, safe.height());
       int used = 0;
       if (pill != null) {
-        pill.measure(MeasureSpec.makeMeasureSpec(roomWidth, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Screen.dp(PILL_HEIGHT), MeasureSpec.EXACTLY));
+        // As Telegram: about seven reactions and the expand button, never the whole width (the Fold's inner screen)
+        pill.measure(MeasureSpec.makeMeasureSpec(Math.min(roomWidth, Screen.dp(PILL_MAX_WIDTH)), MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(Screen.dp(PILL_HEIGHT), MeasureSpec.EXACTLY));
         used = pill.getMeasuredHeight() + gap;
       }
       // The card, and who viewed in its place: as tall as the room on the card's side once placed. Above the message the
