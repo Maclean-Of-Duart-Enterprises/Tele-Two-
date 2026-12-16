@@ -136,6 +136,14 @@ public final class XgramAmoled {
    * too dark), the card and the chip a step lighter each in the same blue (#24313F, #2C3A4A), so tiles still stand apart.
    */
   private static final int BLUE_PAGE = 0xff1d2733, BLUE_CARD = 0xff24313f, BLUE_CHIP = 0xff2c3a4a;
+  /** Night blue's selected tab in the navigation bar: two steps above the chip, so it stands out on the bar (#2C3A4A). */
+  private static final int BLUE_SELECTED = 0xff3e536b;
+
+  /** The navigation bar's selected-tab indicator with Night blue on (dark theme), else {@code color}. */
+  @ColorInt
+  public static int navIndicator (@ColorInt int color) {
+    return isEnabled() && isNightBlue() && ThemeManager.instance().isCurrentThemeDark() ? BLUE_SELECTED : color;
+  }
 
   /**
    * The grey level (sRGB, the same in red, green and blue) of each surface role with pure black, or -1 where the role

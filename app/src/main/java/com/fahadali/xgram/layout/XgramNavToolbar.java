@@ -3355,7 +3355,7 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
   }
 
   private int indicatorColor () {
-    return color(vibrant ? XgramExpressive.PRIMARY : XgramExpressive.SECONDARY_CONTAINER);
+    return vibrant ? color(XgramExpressive.PRIMARY) : com.fahadali.xgram.appearance.XgramAmoled.navIndicator(color(XgramExpressive.SECONDARY_CONTAINER)); // XGram: Night blue lifts it off the bar
   }
 
   private int restContentColor () {
@@ -4792,7 +4792,7 @@ public final class XgramNavToolbar implements NavigationController.XgramBarListe
         return;
       }
       int rest = vibrant ? color(XgramExpressive.TERTIARY_CONTAINER) : containerColor();
-      int selected = color(vibrant ? XgramExpressive.TERTIARY : XgramExpressive.SECONDARY_CONTAINER);
+      int selected = vibrant ? color(XgramExpressive.TERTIARY) : com.fahadali.xgram.appearance.XgramAmoled.navIndicator(color(XgramExpressive.SECONDARY_CONTAINER));
       final int fill = ColorUtils.fromToArgb(rest, selected, MathUtils.clamp(select.getValue()));
       paint.setColor(fill);
       float radius = corner();
