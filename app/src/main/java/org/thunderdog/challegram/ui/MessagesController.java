@@ -10363,7 +10363,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
   }
 
   private void updateButtonsY () {
-    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp())) - Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()) - getKeyboardOffset();
+    final int xgramRow = xgramComposerRowPx != 0 ? xgramComposerRowPx : Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()); // XGram: the size the views were laid out with, not the setting's newest value
+    float y = bottomWrap.getTop() + (inputView != null ? inputView.getBottom() : xgramRow) - xgramRow - getKeyboardOffset();
 
     final float shown = y + xgramImeOffset; // XGram: riding on the keyboard (not a new place for the frame callbacks below)
     sendButton.setTranslationY(shown);
