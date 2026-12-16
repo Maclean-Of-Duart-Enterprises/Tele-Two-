@@ -1413,7 +1413,24 @@ public final class XgramMessagePopup {
       int cardHeight = card != null ? card.getMeasuredHeight() - 2 * cardInset : 0;
 
       int cardTop;
-      if ((pill == null || bubble.top - gap - pillHeight >= safeTop) && bubble.bottom + gap + cardHeight <= safeBottom) {
+      // XGram, as Telegram: a long message (taller than about 40% of the screen) gets the reactions and the menu where
+      // the finger pressed, not by its far edge
+      int xgramFingerY = Integer.MIN_VALUE;
+      if (anchor instanceof org.thunderdog.challegram.component.chat.MessageView && bubble.height() > (safeBottom - safeTop) * .4f) {
+        final float touchY = ((org.thunderdog.challegram.component.chat.MessageView) anchor).xgramTouchY();
+        final int fingerY = location[1] - rootY + Math.round(touchY);
+        if (touchY > 0 && fingerY > bubble.top && fingerY < bubble.bottom) {
+          xgramFingerY = fingerY;
+        }
+      }
+      if (xgramFingerY != Integer.MIN_VALUE && pillBlock + cardHeight <= safeBottom - safeTop) {
+        final int block = pillBlock + cardHeight;
+        int top = xgramFingerY - Screen.dp(FINGER_ROOM) - pillBlock;
+        top = Math.max(safeTop, Math.min(top, safeBottom - block));
+        pillTop = top;
+        cardTop = top + pillBlock;
+        cardBelow = true;
+      } else if ((pill == null || bubble.top - gap - pillHeight >= safeTop) && bubble.bottom + gap + cardHeight <= safeBottom) {
         // Telegram's: the reactions above the message, the menu below it
         pillTop = bubble.top - gap - pillHeight;
         cardTop = bubble.bottom + gap;
