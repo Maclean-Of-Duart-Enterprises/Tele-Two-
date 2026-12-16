@@ -604,7 +604,7 @@ public class ContactsController extends TelegramViewController<ContactsControlle
 
   @Override
   protected int getFloatingButtonId () {
-    return mode == MODE_ADD_MEMBER || mode == MODE_MULTI_PICK ? 0 : mode == MODE_PICK || mode == MODE_NEW_CHAT || mode == MODE_CALL || mode == MODE_NEW_SECRET_CHAT || pickedBubbles.isEmpty() ? 0 : mode == MODE_CHANNEL_MEMBERS || mode == MODE_MULTI_PICK ? R.drawable.baseline_check_24 : R.drawable.baseline_arrow_forward_24;
+    return mode == MODE_ADD_MEMBER || mode == MODE_MULTI_PICK ? 0 : mode == MODE_PICK || mode == MODE_NEW_CHAT || mode == MODE_CALL || mode == MODE_NEW_SECRET_CHAT || (pickedBubbles.isEmpty() && mode != MODE_NEW_GROUP) ? 0 : mode == MODE_CHANNEL_MEMBERS || mode == MODE_MULTI_PICK ? R.drawable.baseline_check_24 : R.drawable.baseline_arrow_forward_24;
   }
 
   @Override
@@ -663,7 +663,7 @@ public class ContactsController extends TelegramViewController<ContactsControlle
   private void createGroup () {
     int size = pickedBubbles.size();
 
-    if (size == 0 || creatingChat) {
+    if (creatingChat) { // XGram: as Telegram, a group may start with no one but you
       return;
     }
 
@@ -727,7 +727,7 @@ public class ContactsController extends TelegramViewController<ContactsControlle
       if (hasBubbles()) {
         headerCell.removeBubble(removedEntry);
       }
-      if (pickedBubbles.isEmpty()) {
+      if (pickedBubbles.isEmpty() && mode != MODE_NEW_GROUP) { // XGram: a new group goes on with no one picked too
         if (floatingButton != null) {
           floatingButton.hide();
         }
@@ -1051,7 +1051,7 @@ public class ContactsController extends TelegramViewController<ContactsControlle
     int index = indexOfSelectedChat(entry);
     if (index != -1) {
       pickedBubbles.remove(index);
-      if (pickedBubbles.isEmpty() && floatingButton != null) {
+      if (pickedBubbles.isEmpty() && floatingButton != null && mode != MODE_NEW_GROUP) { // XGram: see createGroup
         floatingButton.hide();
       }
 

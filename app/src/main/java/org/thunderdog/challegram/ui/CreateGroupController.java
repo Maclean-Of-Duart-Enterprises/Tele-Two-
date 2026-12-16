@@ -578,7 +578,8 @@ public class CreateGroupController extends ViewController<Void> implements EditH
       currentMemberIds[i++] = member.getUserId();
     }
 
-    boolean forceSupergroup = currentMemberIds.length > tdlib.basicGroupSizeMax();
+    // XGram: no one picked (the new group's Next with no one) makes a supergroup, which needs no members to start
+    boolean forceSupergroup = currentMemberIds.length == 0 || currentMemberIds.length > tdlib.basicGroupSizeMax();
     if (forceSupergroup || (groupCreationCallback != null && groupCreationCallback.forceSupergroupChat())) {
       tdlib.send(new TdApi.CreateNewSupergroupChat(title, false, false, null, null, 0, false), (createdChat, error) -> {
         if (error != null) {
@@ -622,7 +623,7 @@ public class CreateGroupController extends ViewController<Void> implements EditH
   }
 
   private void handleCreatedChat (TdApi.Chat chat, boolean needAddMembers) {
-    if (needAddMembers) {
+    if (needAddMembers && currentMemberIds.length > 0) { // XGram: a group of one adds no one
       tdlib.send(new TdApi.AddChatMembers(chat.id, currentMemberIds), (failedToAddMembers, error) -> {
         if (error != null) {
           handleError(error);
