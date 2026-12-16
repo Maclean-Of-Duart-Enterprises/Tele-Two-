@@ -937,7 +937,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     };
     bottomWrap.setId(R.id.msg_bottom);
     bottomWrap.setOrientation(LinearLayout.VERTICAL);
-    bottomWrap.setMinimumHeight(Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
+    bottomWrap.setMinimumHeight(xgramComposerRowPx = Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp()));
     bottomWrap.setLayoutParams(params);
 
     if (previewMode == PREVIEW_MODE_NONE && !isInForceTouchMode()) {
@@ -5092,6 +5092,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   @Override
   public void onPrepareToShow () {
+    xgramApplyComposerSize();
     super.onPrepareToShow();
     triggerOneShot = false;
     if (headerCell != null) { // Fix for new profiles
@@ -11838,6 +11839,43 @@ public class MessagesController extends ViewController<MessagesController.Argume
   // XGram: as Telegram, the emoji/keyboard button morphs between its icons (out: shrink and turn, in: grow back)
   // instead of swapping them in one frame
   private int xgramEmojiIconRes;
+
+  // XGram: Message box size. The chat screen is built once and kept (prewarmed), so a change is applied here when a chat shows.
+  private int xgramComposerRowPx;
+
+  private void xgramApplyComposerSize () {
+    if (inputView == null || bottomWrap == null) {
+      return;
+    }
+    final int row = Screen.dp(com.fahadali.xgram.XgramSettings.composerRowDp());
+    if (xgramComposerRowPx == row) {
+      return;
+    }
+    xgramComposerRowPx = row;
+    bottomWrap.setMinimumHeight(row);
+    inputView.setMinimumHeight(row);
+    if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
+      inputView.xgramSetM3Composer(); // text size and the paddings that centre a line in the row
+    }
+    xgramSetRowHeight(emojiButton, row);
+    xgramSetRowHeight(attachButtons, row);
+    xgramSetRowHeight(messageSenderButton, row);
+    xgramSetRowHeight(xgramTypingAttach, row);
+    xgramSetRowHeight(sendButton, row);
+    if (attachButtons != null) {
+      for (int i = 0; i < attachButtons.getChildCount(); i++) {
+        xgramSetRowHeight(attachButtons.getChildAt(i), row);
+      }
+    }
+    inputView.requestLayout();
+  }
+
+  private static void xgramSetRowHeight (@Nullable View view, int height) {
+    if (view != null && view.getLayoutParams() != null && view.getLayoutParams().height > 0 && view.getLayoutParams().height != height) {
+      view.getLayoutParams().height = height;
+      view.setLayoutParams(view.getLayoutParams());
+    }
+  }
 
   private void xgramSwapEmojiIcon (int res) {
     xgramSwapEmojiIcon(res, true);
