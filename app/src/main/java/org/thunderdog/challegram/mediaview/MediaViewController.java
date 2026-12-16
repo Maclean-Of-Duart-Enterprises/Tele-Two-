@@ -11154,10 +11154,15 @@ public class MediaViewController extends ViewController<MediaViewController.Args
       }, getForcedTheme()).attachToView(sendButton);
     }
 
-    editButtons = new LinearLayout(context);
+    editButtons = new com.fahadali.xgram.appearance.XgramFitRow(context); // XGram: narrows its buttons on narrow screens instead of running into Back and Send
     editButtons.setOrientation(LinearLayout.HORIZONTAL);
     editButtons.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT, Gravity.CENTER_HORIZONTAL));
     if (xgramGalleryToolbar()) {
+      // XGram: Back and Send keep a margin from the screen's edges (the send button sat on the edge), and the pill keeps a gap from both
+      final int sideInset = Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.BAR_SIDE_INSET_DP);
+      editWrap.setPadding(sideInset, 0, sideInset, 0);
+      Views.setLeftMargin(editButtons, Screen.dp(56f + 4f));
+      Views.setRightMargin(editButtons, Screen.dp(56f + 4f));
       ViewUtils.setBackground(editButtons, com.fahadali.xgram.appearance.XgramW2MediaViewer.newToolbarBackground()); // XGram: the floating toolbar
       // Its 4dp insets pad the row (InsetDrawable): the buttons are 48dp tall inside the 48dp container
       final int toolbarInset = Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.TOOLBAR_INSET_DP);

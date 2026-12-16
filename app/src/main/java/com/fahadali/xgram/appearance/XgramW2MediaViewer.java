@@ -51,7 +51,9 @@ public final class XgramW2MediaViewer {
   /** Vertical inset of the floating toolbar inside the 56dp action row. */
   public static final float TOOLBAR_INSET_DP = 4f;
   /** Caption field: side inset, vertical inset, corner. */
-  public static final float FIELD_INSET_H_DP = 8f, FIELD_INSET_V_DP = 2f, FIELD_CORNER_DP = 24f;
+  /** The photo editor's bottom bar: Back and Send this far in from the screen's edges, so Send's 40dp button sits 12dp from it, as the caption field. */
+  public static final float BAR_SIDE_INSET_DP = 4f;
+  public static final float FIELD_INSET_H_DP = 12f, FIELD_INSET_V_DP = 2f, FIELD_CORNER_DP = 24f;
   /**
    * Where the caption text starts while the caption is not being edited, from the caption view's start: 16dp inside
    * the field. The field's insets pad the caption row (an InsetDrawable background pads its view by its insets), so
