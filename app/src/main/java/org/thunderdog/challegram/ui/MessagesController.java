@@ -14888,7 +14888,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
    * The typed text ends before the send slot, and also before the kept attach button when that option is on. Not while
    * editing a message, which hides that button (xgramTypingAttachAllowed): checkSendButton follows the edit's start and end.
    */
-  private void xgramUpdateInputEndPadding () {
+  public void xgramUpdateInputEndPadding () {
     if (inputView == null) {
       return;
     }
@@ -14897,6 +14897,8 @@ public class MessagesController extends ViewController<MessagesController.Argume
     if (com.fahadali.xgram.XgramSettings.instance().inputAttachWhileTyping() && !isEditingMessage()) {
       // The button's 47dp slot; with Expressive design the text also keeps 4dp from its 40dp state layer
       end = Screen.dp(XGRAM_SEND_SLOT_WIDTH + 47f + (m3 ? 4f : 0f));
+    } else if (inputView.xgramNeedsAiColumn()) {
+      end += InputView.xgramAiColumnWidth(); // past two lines the AI button sits in a column of its own at the text's end
     }
     final boolean rtl = Lang.rtl();
     final int left = rtl ? end : inputView.getPaddingLeft();
@@ -14932,14 +14934,22 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private final int[] xgramAttachAt = new int[2], xgramAttachTargetAt = new int[2];
 
-  /** XGram: the attach button's centre x in {@code target}'s coordinates (the AI button lines up over it), NaN when it isn't shown. */
+  /**
+   * XGram: the attach button's centre x in {@code target}'s coordinates (the AI button lines up over it): the one kept
+   * while typing when it shows, else the row's own when it shows. NaN otherwise.
+   */
   public float xgramAttachCenterXIn (View target) {
-    if (mediaButton == null || mediaButton.getVisibility() != View.VISIBLE || mediaButton.getWidth() == 0 || attachButtons == null || attachButtons.getVisibility() != View.VISIBLE) {
-      return Float.NaN;
+    final View button;
+    if (xgramTypingAttach != null && xgramTypingAttach.getVisibility() == View.VISIBLE && xgramTypingAttach.getWidth() > 0) {
+      button = xgramTypingAttach;
+    } else if (mediaButton != null && mediaButton.getVisibility() == View.VISIBLE && mediaButton.getWidth() > 0 && attachButtons != null && attachButtons.getVisibility() == View.VISIBLE) {
+      button = mediaButton;
+    } else {
+      return Float.NaN; // hidden while typing: the AI button takes its own column at the text's end
     }
-    mediaButton.getLocationInWindow(xgramAttachAt);
+    button.getLocationInWindow(xgramAttachAt);
     target.getLocationInWindow(xgramAttachTargetAt);
-    return xgramAttachAt[0] - xgramAttachTargetAt[0] + mediaButton.getWidth() / 2f;
+    return xgramAttachAt[0] - xgramAttachTargetAt[0] + button.getWidth() / 2f;
   }
 
   /** Without a record button the icon buttons keep the field's 8dp end margin, so they stay inside it. */

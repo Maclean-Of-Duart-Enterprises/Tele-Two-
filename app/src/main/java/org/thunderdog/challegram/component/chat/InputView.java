@@ -1706,16 +1706,29 @@ public class InputView extends NoClipEditText implements InlineSearchContext.Cal
       return;
     }
     xgramAiShown = show;
+    if (controller != null) {
+      controller.xgramUpdateInputEndPadding(); // the text wraps before the button's column (or leaves it)
+    }
     invalidate();
+  }
+
+  /** The text makes room for the AI button at its end (not when the attach button kept while typing has a column). */
+  public boolean xgramNeedsAiColumn () {
+    return xgramAiShown && xgramAiSlot();
+  }
+
+  public static int xgramAiColumnWidth () {
+    return Screen.dp(XGRAM_AI_SIZE + 4f);
   }
 
   private void xgramAiRect (android.graphics.RectF out) {
     // In the field's end column, over the attach button (which sits on the last line), on the first line: never on the text
     final float size = Screen.dp(XGRAM_AI_SIZE);
     final float column = Math.max(size, getPaddingRight());
-    // Over the attach button where it shows (in Expressive the field ends before this view does), else the end column
+    // Over the attach button kept while typing where it shows, else in its own column right after the text's end
+    // (xgramNeedsAiColumn): inside the box, never on its edge (in Expressive the field ends before this view does)
     final float attachX = controller != null ? controller.xgramAttachCenterXIn(this) : Float.NaN;
-    final float cx = (Float.isNaN(attachX) ? getWidth() - column / 2f : attachX) + getScrollX();
+    final float cx = (Float.isNaN(attachX) ? Math.min(getWidth() - column / 2f, getWidth() - getPaddingRight() + xgramAiColumnWidth() / 2f) : attachX) + getScrollX();
     final float top = getScrollY() + Math.max(Screen.dp(2f), getPaddingTop() - Screen.dp(4f));
     out.set(cx - size / 2f, top, cx + size / 2f, top + size);
   }
