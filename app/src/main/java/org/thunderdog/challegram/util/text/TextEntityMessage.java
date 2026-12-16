@@ -659,8 +659,16 @@ public class TextEntityMessage extends TextEntity {
         }
         break;
       }
+      case TdApi.TextEntityTypeCode.CONSTRUCTOR: {
+        // XGram: as Telegram, a tap on inline mono text copies it (not where copying is restricted)
+        if (callback == null || callback.canCopyContent()) {
+          UI.copyText(Td.substring(text.getText(), clickableEntity), R.string.CopiedText);
+        } else {
+          UI.showToast(R.string.ChannelNoCopy, android.widget.Toast.LENGTH_SHORT);
+        }
+        break;
+      }
       case TdApi.TextEntityTypeBold.CONSTRUCTOR:
-      case TdApi.TextEntityTypeCode.CONSTRUCTOR:
       case TdApi.TextEntityTypeCustomEmoji.CONSTRUCTOR:
       case TdApi.TextEntityTypeItalic.CONSTRUCTOR:
       case TdApi.TextEntityTypeMediaTimestamp.CONSTRUCTOR:
