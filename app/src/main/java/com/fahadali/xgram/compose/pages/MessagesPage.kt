@@ -176,6 +176,9 @@ fun MessagesPage() {
           }
         )
       }
+      switch(R.id.btn_xgramWordEmoji, s(R.string.XgramWordEmoji), s(R.string.XgramWordEmojiSub), checked = settings.wordEmoji()) {
+        settings.setWordEmoji(it)
+      }
       switch(R.id.btn_xgramSilentVideoGif, s(R.string.XgramSilentVideoGif), s(R.string.XgramSilentVideoGifSub), checked = settings.silentVideosAsGifs()) {
         settings.setSilentVideosAsGifs(it)
       }

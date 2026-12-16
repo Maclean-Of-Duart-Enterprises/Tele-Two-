@@ -1123,6 +1123,9 @@
   <string name="XgramFeed">Feed</string>
   <string name="XgramFactCheck">Fact check</string>
   <string name="XgramUpdateChannelTest">Test builds</string>
+  <string name="XgramFolderTabAll">All</string>
+  <string name="XgramWordEmoji">Suggest emoji for words</string>
+  <string name="XgramWordEmojiSub">A word like \"love\" at the end of a short message suggests its emoji</string>
   <string name="XgramUpdateChannelCiShort">CI</string>
   <string name="XgramUpdateChannelTestShort">Test</string>
   <string name="XgramUpdateKindTest">Test build</string>

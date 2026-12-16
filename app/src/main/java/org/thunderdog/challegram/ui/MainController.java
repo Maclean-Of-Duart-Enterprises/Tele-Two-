@@ -2981,7 +2981,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       } else if (showAsArchive) {
         source = Lang.getString(getArchiveSectionNameRes(FILTER_NONE, chatFolderStyle));
       } else {
-        source = Lang.getString(getMainSectionNameRes(FILTER_NONE, /* hasFolders */ true));
+        source = Lang.getString(R.string.XgramFolderTabAll); // XGram: "All", as Telegram's tab (was "All Chats")
       }
       if (upperCase) {
         source = Lang.uppercase(source);

@@ -972,15 +972,15 @@ public class InlineSearchContext implements LocationHelper.LocationChangeListene
    */
   private boolean xgramSearchWordEmoji (int cursorPosition) {
     final String text = currentText;
-    if (text == null || text.length() >= 52 || cursorPosition != text.length()) {
-      return false;
+    if (!com.fahadali.xgram.XgramSettings.instance().wordEmoji() || text == null || text.length() >= 52 || cursorPosition != text.length()) {
+      return false; // off by default (Messages > Sending)
     }
     int start = text.length();
     while (start > 0 && Character.isLetter(text.charAt(start - 1))) {
       start--;
     }
     final int end = text.length();
-    if (end - start < 2 || (start > 0 && !Character.isWhitespace(text.charAt(start - 1)))) {
+    if (end - start < 3 || (start > 0 && !Character.isWhitespace(text.charAt(start - 1)))) {
       return false;
     }
     final String word = text.substring(start, end);

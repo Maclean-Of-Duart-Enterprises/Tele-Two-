@@ -51,12 +51,18 @@ public final class XgramSettings {
   public static final String KEY_SAVE_LAST_SEEN = "xgram_save_last_seen";
   public static final String KEY_SHOW_SECONDS = "xgram_show_seconds";
   public static final String KEY_TAP_TIME_DETAILS = "xgram_tap_time_details";
+  /** A short message ending in a word that names an emoji suggests it (Messages > Sending), off by default. */
+  public static final String KEY_WORD_EMOJI = "xgram_word_emoji";
   /** Long press on text selects it (com.fahadali.xgram.chats.XgramTextSelection), off by default. */
   public static final String KEY_TEXT_SELECT_DRAG = "xgram_text_select_drag";
   /** Double tap to react (Messages > Gestures), off by default: see {@link #doubleTapReact}. */
   public static final String KEY_DOUBLE_TAP_REACT = "xgram_double_tap_react";
-  /** Swipe between emoji categories (Messages > Gestures), on by default: see {@link #emojiCategorySwipe}. */
-  public static final String KEY_EMOJI_CATEGORY_SWIPE = "xgram_emoji_category_swipe";
+  /**
+   * Swipe between emoji categories (Messages > Gestures), off by default: see {@link #emojiCategorySwipe}. A new key
+   * (was xgram_emoji_category_swipe, on by default): everyone starts with it off, as Telegram's panel swipes only
+   * between Emoji, Stickers and GIFs.
+   */
+  public static final String KEY_EMOJI_CATEGORY_SWIPE = "xgram_emoji_category_swipe2";
   public static final String KEY_CLEAN_LINKS = "xgram_clean_links";
   public static final String KEY_FIX_LINK_PREVIEWS = "xgram_fix_link_previews";
   public static final String KEY_ALLOW_SCREENSHOTS = "xgram_allow_screenshots";
@@ -146,6 +152,7 @@ public final class XgramSettings {
   private volatile boolean hideSponsored, showPeerIds, twoPaneLayout, saveLastSeen, showSeconds, cleanLinks, fixLinkPreviews, allowScreenshots, saveProtected, proxyOffOnVpn, proxyOffOnWifi, proxyOffOnMobile, hidePhone, blockContentCapture, iconTheme, mergeCommunities;
   private volatile boolean aiTools, hideFab, pullToNext, allChatsLabel, connectionStatusAtStart, sendMenuTests;
   private volatile boolean tapTimeForDetails;
+  private volatile boolean wordEmoji;
   private volatile boolean textSelectDrag;
   private volatile boolean doubleTapReact;
   private volatile boolean emojiCategorySwipe;
@@ -174,10 +181,11 @@ public final class XgramSettings {
     mergeCommunities = pmc.getBoolean(KEY_MERGE_COMMUNITIES, true);
     saveLastSeen = pmc.getBoolean(KEY_SAVE_LAST_SEEN, true);
     showSeconds = pmc.getBoolean(KEY_SHOW_SECONDS, false);
+    wordEmoji = pmc.getBoolean(KEY_WORD_EMOJI, false); // off by default: on every word it gets in the way
     tapTimeForDetails = pmc.getBoolean(KEY_TAP_TIME_DETAILS, false); // off by default (as NagramX): the time pill sits over media corners
     textSelectDrag = pmc.getBoolean(KEY_TEXT_SELECT_DRAG, false); // off by default: a long press keeps what it does
     doubleTapReact = pmc.getBoolean(KEY_DOUBLE_TAP_REACT, false); // off by default: a tap opens the menu at once
-    emojiCategorySwipe = pmc.getBoolean(KEY_EMOJI_CATEGORY_SWIPE, true); // on by default (the owner's request)
+    emojiCategorySwipe = pmc.getBoolean(KEY_EMOJI_CATEGORY_SWIPE, false); // off by default: a swipe moves between Emoji, Stickers and GIFs (the owner's request)
     videoAutoHide = pmc.getBoolean(KEY_VIDEO_AUTO_HIDE, true);
     cleanLinks = pmc.getBoolean(KEY_CLEAN_LINKS, true);
     fixLinkPreviews = pmc.getBoolean(KEY_FIX_LINK_PREVIEWS, true);
@@ -361,6 +369,16 @@ public final class XgramSettings {
   }
 
   /** Tapping a message's time shows the exact dates and the message ID (NagramX). Read on touch down. */
+  /** Suggest emoji for the word at the end of a short message ("love" → ❤️), as Telegram. */
+  public boolean wordEmoji () {
+    return wordEmoji;
+  }
+
+  public void setWordEmoji (boolean value) {
+    wordEmoji = value;
+    put(KEY_WORD_EMOJI, value);
+  }
+
   public boolean tapTimeForDetails () {
     return tapTimeForDetails;
   }

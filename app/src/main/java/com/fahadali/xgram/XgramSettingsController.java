@@ -650,6 +650,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           view.setData(translateStyleName());
         } else if (id == R.id.btn_xgramPhotosHd) {
           view.getToggler().setRadioEnabled(settings.photosHd(), isUpdate);
+        } else if (id == R.id.btn_xgramWordEmoji) {
+          view.getToggler().setRadioEnabled(settings.wordEmoji(), isUpdate);
         } else if (id == R.id.btn_xgramSilentVideoGif) {
           view.getToggler().setRadioEnabled(settings.silentVideosAsGifs(), isUpdate);
         } else if (id == R.id.btn_xgramStayOnSend) {
@@ -1066,6 +1068,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     );
     items.add(description(R.string.XgramTapToRecordInfo));
     addRows(items,
+      toggle(R.id.btn_xgramWordEmoji, R.string.XgramWordEmoji, R.string.XgramWordEmojiSub),
       toggle(R.id.btn_xgramSilentVideoGif, R.string.XgramSilentVideoGif, R.string.XgramSilentVideoGifSub),
       toggle(R.id.btn_xgramPhotosHd, R.string.XgramPhotosHd, R.string.XgramPhotosHdSub),
       toggle(R.id.btn_xgramStayOnSend, R.string.XgramStayOnSend, R.string.XgramStayOnSendSub)
@@ -2170,6 +2173,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramPhotosHd) {
       settings.setPhotosHd(adapter.toggleView(v));
+    } else if (id == R.id.btn_xgramWordEmoji) {
+      settings.setWordEmoji(adapter.toggleView(v));
     } else if (id == R.id.btn_xgramSilentVideoGif) {
       settings.setSilentVideosAsGifs(adapter.toggleView(v));
     } else if (id == R.id.btn_xgramStayOnSend) {
