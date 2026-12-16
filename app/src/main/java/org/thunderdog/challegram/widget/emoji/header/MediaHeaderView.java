@@ -73,6 +73,104 @@ public class MediaHeaderView extends RecyclerView {
     this.emojiLayout = emojiLayout;
     this.xgramTypeGroup = xgramTypeGroup && !emojiLayout.isAnimatedEmojiOnly();
     setAdapter(mediaAdapter = new MediaAdapter(getContext(), emojiLayout, onClickListener, emojiLayout.isAnimatedEmojiOnly() ? 8 : emojiLayout.getEmojiSectionsSize(), !emojiLayout.isAnimatedEmojiOnly() && Settings.instance().getEmojiMediaSection() == EmojiMediaType.GIF, themeProvider, emojiLayout.isAnimatedEmojiOnly(), this.xgramTypeGroup));
+    xgramInitReorder();
+  }
+
+  // XGram, as Telegram: hold a pack in the strip and drag it to reorder the packs (saved to Telegram); a hold that
+  // doesn't move does what it did before (remove the pack, or the emoji pack's options)
+
+  private androidx.recyclerview.widget.ItemTouchHelper xgramReorder;
+  private boolean xgramFound;
+
+  private void xgramInitReorder () {
+    xgramReorder = new androidx.recyclerview.widget.ItemTouchHelper(new androidx.recyclerview.widget.ItemTouchHelper.Callback() {
+      private boolean moved;
+      @Nullable private TGStickerSetInfo held;
+
+      @Override
+      public boolean isLongPressDragEnabled () {
+        return false; // started by the pack's own long press (MediaAdapter#onLongClick)
+      }
+
+      @Override
+      public boolean isItemViewSwipeEnabled () {
+        return false;
+      }
+
+      @Override
+      public int getMovementFlags (@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder holder) {
+        return holder.getItemViewType() == MediaHolder.TYPE_STICKER_SECTION ? makeMovementFlags(androidx.recyclerview.widget.ItemTouchHelper.LEFT | androidx.recyclerview.widget.ItemTouchHelper.RIGHT, 0) : 0;
+      }
+
+      @Override
+      public boolean onMove (@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder from, @NonNull RecyclerView.ViewHolder to) {
+        if (to.getItemViewType() != MediaHolder.TYPE_STICKER_SECTION) {
+          return false;
+        }
+        final int offset = mediaAdapter.headerItems.size();
+        final int fromIndex = from.getAdapterPosition() - offset, toIndex = to.getAdapterPosition() - offset;
+        if (fromIndex < 0 || toIndex < 0 || fromIndex >= mediaAdapter.stickerSets.size() || toIndex >= mediaAdapter.stickerSets.size()) {
+          return false;
+        }
+        mediaAdapter.stickerSets.add(toIndex, mediaAdapter.stickerSets.remove(fromIndex));
+        mediaAdapter.notifyItemMoved(fromIndex + offset, toIndex + offset);
+        if (!moved) {
+          moved = true;
+          performHapticFeedback(android.view.HapticFeedbackConstants.CLOCK_TICK);
+        }
+        return true;
+      }
+
+      @Override
+      public void onSelectedChanged (@Nullable RecyclerView.ViewHolder holder, int actionState) {
+        super.onSelectedChanged(holder, actionState);
+        if (actionState == androidx.recyclerview.widget.ItemTouchHelper.ACTION_STATE_DRAG && holder != null && holder.itemView instanceof StickerSectionView) {
+          moved = false;
+          held = ((StickerSectionView) holder.itemView).getStickerSet();
+          holder.itemView.animate().scaleX(1.15f).scaleY(1.15f).setDuration(120).start();
+        }
+      }
+
+      @Override
+      public void clearView (@NonNull RecyclerView recyclerView, @NonNull RecyclerView.ViewHolder holder) {
+        super.clearView(recyclerView, holder);
+        holder.itemView.animate().scaleX(1f).scaleY(1f).setDuration(120).start();
+        final TGStickerSetInfo info = held;
+        held = null;
+        if (moved) {
+          moved = false;
+          xgramSaveOrder(info);
+        } else if (info != null) {
+          mediaAdapter.onPackHold(info);
+        }
+      }
+
+      @Override
+      public void onSwiped (@NonNull RecyclerView.ViewHolder holder, int direction) { }
+    });
+    xgramReorder.attachToRecyclerView(this);
+  }
+
+  /** Whether a hold on a pack may drag it (installed packs, not search results). */
+  boolean xgramCanReorder () {
+    return !xgramFound && emojiLayout != null && mediaAdapter != null && mediaAdapter.stickerSets.size() > 1;
+  }
+
+  private void xgramSaveOrder (@Nullable TGStickerSetInfo info) {
+    if (emojiLayout == null || mediaAdapter.stickerSets.isEmpty()) {
+      return;
+    }
+    final long[] ids = new long[mediaAdapter.stickerSets.size()];
+    for (int i = 0; i < ids.length; i++) {
+      ids[i] = mediaAdapter.stickerSets.get(i).getId();
+    }
+    final boolean emoji = info != null ? info.isEmoji() : emojiLayout.isAnimatedEmojiOnly();
+    // The panel's packs follow Telegram's update; the strip is in that order already, so it lets the moves pass
+    mediaAdapter.xgramIgnoreMovesUntil = android.os.SystemClock.uptimeMillis() + 4000L;
+    final org.thunderdog.challegram.telegram.Tdlib tdlib = emojiLayout.tdlib();
+    if (tdlib != null) {
+      tdlib.send(new org.drinkless.tdlib.TdApi.ReorderInstalledStickerSets(emoji ? new org.drinkless.tdlib.TdApi.StickerTypeCustomEmoji() : new org.drinkless.tdlib.TdApi.StickerTypeRegular(), ids), tdlib.typedOkHandler());
+    }
   }
 
   private boolean xgramTypeGroup;
@@ -138,6 +236,7 @@ public class MediaHeaderView extends RecyclerView {
     mediaAdapter.setShowRecentsAsFound(isFound);
     mediaAdapter.setHasTrending(showTrending);
     mediaAdapter.setStickerSets(stickers);
+    xgramFound = isFound;
   }
 
   private void scrollToSelectedObj (Object obj, boolean animated) {
@@ -468,7 +567,12 @@ public class MediaHeaderView extends RecyclerView {
       notifyItemInserted(index + headerItems.size());
     }
 
+    long xgramIgnoreMovesUntil;
+
     public void moveStickerSet (int fromIndex, int toIndex) {
+      if (android.os.SystemClock.uptimeMillis() < xgramIgnoreMovesUntil) {
+        return; // XGram: dragged here already (MediaHeaderView#xgramSaveOrder)
+      }
       TGStickerSetInfo info = stickerSets.remove(fromIndex);
       stickerSets.add(toIndex, info);
       fromIndex += headerItems.size();
@@ -507,9 +611,31 @@ public class MediaHeaderView extends RecyclerView {
       return MediaHolder.create(context, viewType, onClickListener, this, sectionItemCount, themeProvider);
     }
 
+    /** XGram: a hold on a pack that didn't move it: what the hold did before. */
+    void onPackHold (TGStickerSetInfo info) {
+      if (parent == null || info == null) {
+        return;
+      }
+      if (parent.isAnimatedEmojiOnly()) {
+        parent.openEmojiSetOptions(info);
+      } else {
+        parent.removeStickerSet(info);
+      }
+    }
+
     @Override
     public boolean onLongClick (View v) {
       // if (parent != null && parent.animatedEmojiOnly) return false;
+      if (v instanceof StickerSectionView && v.getParent() instanceof MediaHeaderView && ((MediaHeaderView) v.getParent()).xgramCanReorder()) {
+        // XGram: the hold picks the pack up; letting go without moving it does what the hold did before (onPackHold)
+        final MediaHeaderView header = (MediaHeaderView) v.getParent();
+        final RecyclerView.ViewHolder holder = header.getChildViewHolder(v);
+        if (holder != null) {
+          v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+          header.xgramReorder.startDrag(holder);
+          return true;
+        }
+      }
       if (v instanceof StickerSectionView) {
         StickerSectionView sectionView = (StickerSectionView) v;
         TGStickerSetInfo info = sectionView.getStickerSet();

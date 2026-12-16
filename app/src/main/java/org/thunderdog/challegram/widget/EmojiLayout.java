@@ -98,6 +98,11 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
   }
 
   private ViewController<?> parentController;
+
+  /** XGram: the account the panel belongs to (the pack strip saves a new order with it), or null before it is set up. */
+  public @androidx.annotation.Nullable org.thunderdog.challegram.telegram.Tdlib tdlib () {
+    return parentController != null ? parentController.tdlib() : null;
+  }
   private @Nullable Listener listener;
 
   /** XGram: the emoji page shows Telegram's "Search emoji" field (the message box searches, see the listener). */
