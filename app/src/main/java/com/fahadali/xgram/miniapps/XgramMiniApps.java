@@ -113,6 +113,23 @@ public final class XgramMiniApps {
   }
 
   /** t.me/bot/app and t.me/bot?startapp links. Returns false for links it doesn't open. */
+  /** A bot's main mini app, as its Open button in the chat list opens it (Telegram). */
+  public static void openMainApp (ViewController<?> context, long botUserId) {
+    final Tdlib tdlib = context.tdlib();
+    if (botUserId == 0) {
+      return;
+    }
+    tdlib.send(new TdApi.GetMainWebApp(tgx.td.ChatId.fromUserId(botUserId), botUserId, "", parameters()), (app, error) -> tdlib.ui().post(() -> {
+      if (app != null) {
+        if (!context.isDestroyed()) {
+          show(context, botUserId, app.url.url, 0, null);
+        }
+      } else {
+        UI.showError(error);
+      }
+    }));
+  }
+
   public static boolean openLink (TdlibDelegate delegate, TdApi.InternalLinkType link) {
     final ViewController<?> context = delegate instanceof ViewController ? (ViewController<?>) delegate : UI.getCurrentStackItem();
     if (context == null) {

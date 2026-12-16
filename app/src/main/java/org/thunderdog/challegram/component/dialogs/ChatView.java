@@ -1162,6 +1162,23 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
       }
     }
 
+    // XGram, as Telegram: a bot with a main mini app has an Open button at the end of the preview line
+    final float xgramOpen = chat.xgramOpenVisibility() * (1f - clamp01(oneLine));
+    if (xgramOpen > 0f) {
+      final android.text.TextPaint paint = TGChat.xgramOpenPaint();
+      final String label = Lang.getString(R.string.XgramOpenApp);
+      final float width = TGChat.xgramOpenWidth(), height = Screen.dp(26f);
+      final float right = rtl ? getRightPadding() + width : viewWidth - getRightPadding();
+      xgramOpenRect.set(right - width, counterCenterY - height / 2f, right, counterCenterY + height / 2f);
+      final int fill = xgramM3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.PRIMARY) : Theme.getColor(ColorId.fillingPositive);
+      final int text = xgramM3 ? com.fahadali.xgram.appearance.XgramExpressive.color(com.fahadali.xgram.appearance.XgramExpressive.ON_PRIMARY) : Theme.getColor(ColorId.fillingPositiveContent);
+      c.drawRoundRect(xgramOpenRect, height / 2f, height / 2f, Paints.fillingPaint(ColorUtils.alphaColor(xgramOpen, fill)));
+      paint.setColor(ColorUtils.alphaColor(xgramOpen, text));
+      c.drawText(label, xgramOpenRect.centerX() - paint.measureText(label) / 2f, counterCenterY - (paint.ascent() + paint.descent()) / 2f, paint);
+    } else {
+      xgramOpenRect.setEmpty();
+    }
+
     if (oneLine > 0f && chat.xgramIsPinnedRow()) {
       // XGram: one line shows a pin where there is no badge (official Telegram); it gives way as a badge comes in
       final float pinAlpha = (1f - xgramBadges) * oneLine;
@@ -1416,6 +1433,15 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
       xgramDownY = e.getY();
     }
     return super.onTouchEvent(e);
+  }
+
+  private final RectF xgramOpenRect = new RectF();
+
+  /** The last touch went down on the bot's Open button. */
+  public boolean xgramTouchedOpenButton () {
+    final int slop = Screen.dp(4f);
+    return !xgramOpenRect.isEmpty() && xgramDownX >= xgramOpenRect.left - slop && xgramDownX <= xgramOpenRect.right + slop &&
+      xgramDownY >= xgramOpenRect.top - slop && xgramDownY <= xgramOpenRect.bottom + slop;
   }
 
   /** The last touch went down on the photo (its ring included). */

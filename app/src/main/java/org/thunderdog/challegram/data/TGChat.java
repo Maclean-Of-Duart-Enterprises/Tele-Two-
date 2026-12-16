@@ -1679,13 +1679,54 @@ public class TGChat implements TdlibStatusManager.HelperTarget, ContentPreview.R
       mentionCounter.getScaledWidth(ChatView.getTimePaddingLeft()) +
       reactionsCounter.getScaledWidth(ChatView.getTimePaddingLeft()) +
       xgramLaterCounter.getScaledWidth(ChatView.getTimePaddingLeft()) + // XGram Later
-      xgramPinAddWidth()
+      xgramPinAddWidth() +
+      xgramOpenAddWidth()
     );
+  }
+
+  // XGram, as Telegram: a bot with a main mini app has an "Open" button at the end of its preview line (no badge there)
+
+  private static android.text.TextPaint xgramOpenPaint;
+
+  public static android.text.TextPaint xgramOpenPaint () {
+    if (xgramOpenPaint == null) {
+      xgramOpenPaint = new android.text.TextPaint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+      xgramOpenPaint.setTypeface(org.thunderdog.challegram.tool.Fonts.getRobotoMedium());
+    }
+    xgramOpenPaint.setTextSize(Screen.sp(13f));
+    return xgramOpenPaint;
+  }
+
+  public static float xgramOpenWidth () {
+    return xgramOpenPaint().measureText(org.thunderdog.challegram.core.Lang.getString(R.string.XgramOpenApp)) + Screen.dp(24f);
+  }
+
+  /** A private chat with a bot that has a main mini app (two and three line views). */
+  public boolean xgramHasOpenButton () {
+    if (listMode == Settings.CHAT_MODE_1LINE || chat == null || isArchive() || !ChatId.isUserChat(chat.id)) {
+      return false;
+    }
+    final TdApi.User user = tdlib.cache().user(TD.getUserId(chat));
+    return user != null && user.type instanceof TdApi.UserTypeBot && ((TdApi.UserTypeBot) user.type).hasMainWebApp;
+  }
+
+  /** How much the Open button shows: it gives way as a badge comes in. */
+  public float xgramOpenVisibility () {
+    if (!xgramHasOpenButton()) {
+      return 0f;
+    }
+    final float badges = Math.max(Math.max(counter.getVisibility(), xgramLaterCounter.getVisibility()), Math.max(mentionCounter.getVisibility(), reactionsCounter.getVisibility()));
+    return 1f - badges;
+  }
+
+  private float xgramOpenAddWidth () {
+    final float visibility = xgramOpenVisibility();
+    return visibility > 0f ? (xgramOpenWidth() + Screen.dp(6f)) * visibility : 0f;
   }
 
   /** XGram: the pin at the end of the preview line (shown where there is no badge) keeps the text clear of it. */
   private float xgramPinAddWidth () {
-    if (!xgramIsPinnedRow()) {
+    if (!xgramIsPinnedRow() || xgramHasPinBubble() || xgramHasOpenButton()) { // two and three lines: the pin is by the time
       return 0f;
     }
     final float badges = Math.max(Math.max(counter.getVisibility(), xgramLaterCounter.getVisibility()), Math.max(mentionCounter.getVisibility(), reactionsCounter.getVisibility()));

@@ -1124,6 +1124,7 @@
   <string name="XgramFactCheck">Fact check</string>
   <string name="XgramUpdateChannelTest">Test builds</string>
   <string name="XgramFolderTabAll">All</string>
+  <string name="XgramOpenApp">Open</string>
   <string name="XgramReplyOptions">Reply to message</string>
   <string name="XgramReplySelectQuote">Select specific quote</string>
   <string name="XgramReplyCancel">Do not reply</string>
