@@ -890,6 +890,8 @@
   <string name="XgramChatLongPressPreview">Preview</string>
   <string name="XgramChatLongPressQuick">Quick</string>
   <string name="XgramChatLongPressCompact">Compact</string>
+  <string name="XgramChatLongPressSelect">Select</string>
+  <string name="XgramChatLongPressSelectLong">Select it (hold the photo to preview)</string>
   <string name="XgramSwipeLeft">Swipe a message left</string>
   <string name="XgramSwipeRight">Swipe a message right</string>
   <string name="XgramSwipeInfo">A message that can\'t do the chosen action uses the usual one.</string>

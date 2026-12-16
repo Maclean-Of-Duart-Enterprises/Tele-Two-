@@ -1444,6 +1444,12 @@ public class ChatView extends BaseView implements TdlibSettingsManager.Preferenc
       xgramDownY >= xgramOpenRect.top - slop && xgramDownY <= xgramOpenRect.bottom + slop;
   }
 
+  /** ({@code x}, {@code y}) is on the photo (its ring included). */
+  public boolean xgramIsOnAvatar (float x, float y) {
+    final int slop = Screen.dp(6f);
+    return x >= avatarReceiver.getLeft() - slop && x <= avatarReceiver.getRight() + slop && y >= avatarReceiver.getTop() - slop && y <= avatarReceiver.getBottom() + slop;
+  }
+
   /** The last touch went down on the photo (its ring included). */
   public boolean xgramTouchedAvatar () {
     final int slop = Screen.dp(6f);

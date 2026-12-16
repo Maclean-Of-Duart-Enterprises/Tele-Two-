@@ -298,6 +298,7 @@
   <item type="id" name="btn_xgramChatLongPressPreview" />
   <item type="id" name="btn_xgramChatLongPressQuick" />
   <item type="id" name="btn_xgramChatLongPressCompact" />
+  <item type="id" name="btn_xgramChatLongPressSelect" />
   <item type="id" name="btn_xgramAddToFolder" />
   <item type="id" name="btn_xgramHideFolders" />
   <item type="id" name="btn_xgramFolderVisible" />

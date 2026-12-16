@@ -523,6 +523,9 @@ public class BaseView extends SparseDrawableView implements ClickHelper.Delegate
     if (!Config.FORCE_TOUCH_ENABLED) {
       return FORCE_TOUCH_NONE;
     }
+    if (!com.fahadali.xgram.chats.XgramChatLongPress.previewsAt(this, x, y)) {
+      return FORCE_TOUCH_NONE; // XGram: a long press selects the chat, its photo previews it (Telegram's)
+    }
     if (tdlib != null && chatId != 0 && Settings.instance().needPreviewChatOnHold()) {
       if (ChatId.isSecret(chatId))
         return FORCE_TOUCH_NONE;

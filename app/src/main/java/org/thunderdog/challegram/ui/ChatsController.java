@@ -3308,6 +3308,10 @@ public class ChatsController extends TelegramViewController<ChatsController.Argu
           TdApi.Community community = tdlib.cache().community(chat.xgramCommunityId());
           String name = community != null && !me.vkryl.core.StringUtils.isEmpty(community.name) ? community.name : tdlib.chatTitle(chat.getChatId());
           com.fahadali.xgram.chats.XgramCommunityActions.showOptions(this, tdlib, chat.xgramCommunityId(), name);
+        } else if (com.fahadali.xgram.chats.XgramChatLongPress.mode() == com.fahadali.xgram.chats.XgramChatLongPress.MODE_SELECT && pickerDelegate == null && canSelectChat(chat)) {
+          // XGram, as Telegram: a long press selects the chat (its photo previews it)
+          v.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+          selectUnselectChat(chat, true);
         } else {
           tdlib.ui().showChatOptions(this, chatList(), chat.getChatId(), null, new TdApi.MessageSourceChatList(), canSelectChat(chat), isChatSelected(chat), () -> selectUnselectChat(chat, true));
         }

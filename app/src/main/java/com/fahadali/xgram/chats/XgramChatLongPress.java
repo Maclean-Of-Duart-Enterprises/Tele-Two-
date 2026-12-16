@@ -56,6 +56,13 @@ import me.vkryl.core.collection.IntList;
  */
 public final class XgramChatLongPress {
   public static final int MODE_PREVIEW = 0, MODE_QUICK = 1, MODE_COMPACT = 2;
+  /** As Telegram: a long press selects the chat, holding its photo opens the preview. */
+  public static final int MODE_SELECT = 3;
+
+  /** In MODE_SELECT, whether a long press at ({@code x}, {@code y}) on a chat row opens the preview (on the photo only). */
+  public static boolean previewsAt (View v, float x, float y) {
+    return mode() != MODE_SELECT || !(v instanceof org.thunderdog.challegram.component.dialogs.ChatView) || ((org.thunderdog.challegram.component.dialogs.ChatView) v).xgramIsOnAvatar(x, y);
+  }
 
   private XgramChatLongPress () { }
 
@@ -71,6 +78,7 @@ public final class XgramChatLongPress {
     switch (mode) {
       case MODE_QUICK: return Lang.getString(R.string.XgramChatLongPressQuick);
       case MODE_COMPACT: return Lang.getString(R.string.XgramChatLongPressCompact);
+      case MODE_SELECT: return Lang.getString(R.string.XgramChatLongPressSelect);
       default: return Lang.getString(R.string.XgramChatLongPressPreview);
     }
   }
@@ -78,12 +86,13 @@ public final class XgramChatLongPress {
   public static void showModePicker (ViewController<?> c, @Nullable Runnable after) {
     int mode = mode();
     c.showSettings(new SettingsWrapBuilder(R.id.btn_xgramChatLongPress).setRawItems(new ListItem[] {
+      new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramChatLongPressSelect, 0, R.string.XgramChatLongPressSelectLong, R.id.btn_xgramChatLongPress, mode == MODE_SELECT),
       new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramChatLongPressPreview, 0, R.string.XgramChatLongPressPreview, R.id.btn_xgramChatLongPress, mode == MODE_PREVIEW),
       new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramChatLongPressQuick, 0, R.string.XgramChatLongPressQuick, R.id.btn_xgramChatLongPress, mode == MODE_QUICK),
       new ListItem(ListItem.TYPE_RADIO_OPTION, R.id.btn_xgramChatLongPressCompact, 0, R.string.XgramChatLongPressCompact, R.id.btn_xgramChatLongPress, mode == MODE_COMPACT)
     }).setIntDelegate((id, result) -> {
       int picked = result.get(R.id.btn_xgramChatLongPress);
-      int newMode = picked == R.id.btn_xgramChatLongPressQuick ? MODE_QUICK : picked == R.id.btn_xgramChatLongPressCompact ? MODE_COMPACT : MODE_PREVIEW;
+      int newMode = picked == R.id.btn_xgramChatLongPressSelect ? MODE_SELECT : picked == R.id.btn_xgramChatLongPressQuick ? MODE_QUICK : picked == R.id.btn_xgramChatLongPressCompact ? MODE_COMPACT : MODE_PREVIEW;
       XgramSettings.instance().setChatLongPress(newMode);
       if (after != null) {
         after.run();

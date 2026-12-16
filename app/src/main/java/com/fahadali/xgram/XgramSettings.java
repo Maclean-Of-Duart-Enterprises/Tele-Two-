@@ -1477,10 +1477,13 @@ public final class XgramSettings {
 
   private int chatLongPress = -1;
 
-  /** What holding a chat in the chat list does: 0 Telegram X preview, 1 quick actions, 2 compact preview. */
+  /**
+   * What holding a chat in the chat list does: 0 Telegram X preview, 1 quick actions, 2 compact preview, 3 select it
+   * (the photo previews), Telegram's and the default.
+   */
   public int chatLongPress () {
     if (chatLongPress < 0) {
-      chatLongPress = pmc().getInt("xgram_chat_long_press", 0);
+      chatLongPress = pmc().getInt("xgram_chat_long_press", 3);
     }
     return chatLongPress;
   }

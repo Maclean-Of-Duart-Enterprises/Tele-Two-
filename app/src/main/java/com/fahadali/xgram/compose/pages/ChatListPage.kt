@@ -220,6 +220,7 @@ fun ChatListPage() {
       buttons(
         R.id.btn_xgramChatLongPress, s(R.string.XgramChatLongPress),
         listOf(
+          s(R.string.XgramChatLongPressSelect) to XgramChatLongPress.MODE_SELECT,
           s(R.string.XgramChatLongPressPreview) to XgramChatLongPress.MODE_PREVIEW,
           s(R.string.XgramChatLongPressQuick) to XgramChatLongPress.MODE_QUICK,
           s(R.string.XgramChatLongPressCompact) to XgramChatLongPress.MODE_COMPACT
