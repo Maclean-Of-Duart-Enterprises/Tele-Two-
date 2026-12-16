@@ -412,7 +412,7 @@ public class NavigationGestureController implements GestureDetector.OnGestureLis
         } else {
           // XGram: Saved in the bar right before Chats: the swipe opens it, as a swipe to that tab (Telegram's)
           final com.fahadali.xgram.layout.XgramNavToolbar xgramToolbar = com.fahadali.xgram.layout.XgramNavToolbar.of(xgramActivity);
-          if (xgramToolbar != null && xgramToolbar.savedIsNext(-1)) {
+          if (false && xgramToolbar != null && xgramToolbar.savedIsNext(-1)) { // XGram: off: the screen's swipe opens the side menu, Saved is reached from the bar (owner, 2026-12-16)
             listenSlidingBack = false;
             setInputBlocked(false);
             xgramToolbar.openSavedFromSwipe();

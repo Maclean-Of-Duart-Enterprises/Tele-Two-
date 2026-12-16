@@ -120,7 +120,7 @@ public final class XgramTabSwipe {
         }
         final XgramNavToolbar toolbar = XgramNavToolbar.of(context);
         paging = toolbar != null && toolbar.beginTabDrag(dx < 0f ? 1 : -1);
-        savedPull = !paging && toolbar != null && toolbar.savedIsNext(dx < 0f ? 1 : -1); // XGram: Saved that way: a pull opens it
+        savedPull = false; // XGram: Saved opens only from a swipe on the bar itself; on the screen this swipe is the side menu's (owner, 2026-12-16)
         if (!paging && dx > 0f && !savedPull) {
           // No tab before this one (the first tab, as the chat list's first folder): the side menu, as there
           final org.thunderdog.challegram.navigation.DrawerController drawer = context.getDrawer();
