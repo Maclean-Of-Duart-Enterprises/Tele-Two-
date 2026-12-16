@@ -8329,6 +8329,65 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
   }
 
+  /**
+   * XGram, as Telegram: the reply's options, from the reply bar's icon or a tap on it: show the message, quote a part of
+   * it (the quote sheet, while the message is loaded here), reply in another chat, do not reply.
+   */
+  @Override
+  public void xgramOnReplyOptions (ReplyBarView view, TdApi.Message message, View anchor) {
+    final TGMessage loaded = message.chatId == getChatId() && manager != null && manager.getAdapter() != null ? manager.getAdapter().findMessageById(message.id) : null;
+    final boolean canQuote = loaded != null && com.fahadali.xgram.chats.XgramQuote.canQuote(loaded);
+    final java.util.List<Runnable> actions = new ArrayList<>();
+    final java.util.List<com.fahadali.xgram.appearance.XgramR5Chat.MenuEntry> entries = new ArrayList<>();
+    final IntList ids = new IntList(4), icons = new IntList(4), colors = new IntList(4);
+    final StringList strings = new StringList(4);
+    final Runnable show = () -> onMessageHighlightRequested(view, message, null);
+    final Runnable quote = () -> {
+      if (!loaded.isDestroyed()) {
+        com.fahadali.xgram.chats.XgramQuote.open(this, loaded);
+      }
+    };
+    final Runnable elsewhere = () -> {
+      closeReply(true, true); // it goes to the other chat
+      com.fahadali.xgram.chats.XgramReplyElsewhere.start(this, message);
+    };
+    final Runnable cancel = () -> closeReply(true, true);
+    final int[][] rows = {
+      {R.string.ShowInChat, R.drawable.baseline_visibility_24, 1},
+      {R.string.XgramReplySelectQuote, com.fahadali.xgram.chats.XgramTextSelection.ICON, canQuote ? 1 : 0},
+      {R.string.XgramReplyElsewhere, R.drawable.baseline_reply_24, !isSecretChat() ? 1 : 0},
+      {R.string.XgramReplyCancel, R.drawable.baseline_delete_24, 1}
+    };
+    final Runnable[] runs = {show, quote, elsewhere, cancel};
+    for (int i = 0; i < rows.length; i++) {
+      if (rows[i][2] == 0) {
+        continue;
+      }
+      final Runnable run = runs[i];
+      final boolean destructive = run == cancel;
+      com.fahadali.xgram.appearance.XgramR5Chat.MenuEntry entry = new com.fahadali.xgram.appearance.XgramR5Chat.MenuEntry(0, Lang.getString(rows[i][0]), rows[i][1], run);
+      if (destructive) {
+        entry.destructive().dividerAbove();
+      }
+      entries.add(entry);
+      actions.add(run);
+      ids.append(actions.size()); // 1-based: an option id of 0 is no id
+      strings.append(rows[i][0]);
+      icons.append(rows[i][1]);
+      colors.append(destructive ? OptionColor.RED : OptionColor.NORMAL);
+    }
+    if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
+      com.fahadali.xgram.appearance.XgramR5Chat.showMenu(anchor, getThemeListeners(), entries);
+    } else {
+      showOptions(Lang.getString(R.string.XgramReplyOptions), ids.get(), strings.get(), colors.get(), icons.get(), (itemView, id) -> {
+        if (id >= 1 && id <= actions.size()) {
+          actions.get(id - 1).run();
+        }
+        return true;
+      });
+    }
+  }
+
   private MediaToReplacePickerManager mediaPickerManager;
 
   @Override

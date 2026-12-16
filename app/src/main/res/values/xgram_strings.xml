@@ -1124,6 +1124,9 @@
   <string name="XgramFactCheck">Fact check</string>
   <string name="XgramUpdateChannelTest">Test builds</string>
   <string name="XgramFolderTabAll">All</string>
+  <string name="XgramReplyOptions">Reply to message</string>
+  <string name="XgramReplySelectQuote">Select specific quote</string>
+  <string name="XgramReplyCancel">Do not reply</string>
   <string name="XgramWordEmoji">Suggest emoji for words</string>
   <string name="XgramWordEmojiSub">A word like \"love\" at the end of a short message suggests its emoji</string>
   <string name="XgramUpdateChannelCiShort">CI</string>

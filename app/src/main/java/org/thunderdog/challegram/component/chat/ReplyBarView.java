@@ -65,6 +65,11 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
       final int id = v.getId();
       if (id == R.id.btn_close) {
         callback.onDismissReplyBar(this);
+      } else if (id == R.id.btn_xgramReplyOptions) {
+        final TdApi.Message message = getMessage();
+        if (message != null) {
+          callback.xgramOnReplyOptions(this, message, v);
+        }
       } else if (id == R.id.btn_replace) {
         callback.onMessageMediaReplaceRequested(this, getMessage());
       } else if (id == R.id.btn_edit) {
@@ -78,18 +83,34 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
   }
 
   ImageView closeView;
+  /** XGram, as Telegram: replying, a reply icon at the start opens the reply's options, and the close goes to the end. */
+  ImageView xgramReplyView;
+  private boolean xgramReplying;
   ImageView replaceMediaView;
   ImageView editMediaView;
   LinkPreviewToggleView linkPreviewToggleView;
 
   public void checkRtl () {
-    if (Views.setGravity(closeView, Lang.gravity())) {
+    if (Views.setGravity(closeView, xgramReplying ? Lang.reverseGravity() : Lang.gravity())) {
       Views.updateLayoutParams(closeView);
     }
-    if (Views.setGravity(closeView, Lang.reverseGravity())) {
-      Views.updateLayoutParams(closeView);
+    if (xgramReplyView != null && Views.setGravity(xgramReplyView, Lang.gravity())) {
+      Views.updateLayoutParams(xgramReplyView);
     }
     invalidate();
+  }
+
+  /** XGram: replying (the reply icon at the start, the close at the end) or editing / a link preview (as Telegram X). */
+  private void xgramSetReplying (boolean replying) {
+    if (xgramReplying == replying || xgramReplyView == null) {
+      return;
+    }
+    xgramReplying = replying;
+    xgramReplyView.setVisibility(replying ? View.VISIBLE : View.GONE);
+    if (Views.setGravity(closeView, replying ? Lang.reverseGravity() : Lang.gravity())) {
+      Views.updateLayoutParams(closeView);
+    }
+    checkPinnedMessagesBarPadding();
   }
 
   private PinnedMessagesBar pinnedMessagesBar;
@@ -141,6 +162,10 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
 
       @Override
       public void onMessageClick (PinnedMessagesBar view, TdApi.Message message, @Nullable TdApi.InputTextQuote quote) {
+        if (callback != null && xgramReplying) {
+          callback.xgramOnReplyOptions(ReplyBarView.this, message, xgramReplyView); // XGram: as Telegram, the reply's options
+          return;
+        }
         if (callback != null) {
           com.fahadali.xgram.chats.XgramQuoteHighlight.prepareJump(tdlib, message.chatId, message.id, quote); // XGram: the quoted words light up there
           callback.onMessageHighlightRequested(ReplyBarView.this, message, quote);
@@ -156,6 +181,14 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
     closeView = newButton(R.id.btn_close, R.drawable.baseline_close_24, themeProvider);
     closeView.setLayoutParams(params);
     addView(closeView);
+
+    params = FrameLayoutFix.newParams(Screen.dp(56f), ViewGroup.LayoutParams.MATCH_PARENT);
+    params.gravity = Lang.gravity();
+    xgramReplyView = newButton(R.id.btn_xgramReplyOptions, R.drawable.baseline_reply_24, themeProvider);
+    xgramReplyView.setLayoutParams(params);
+    xgramReplyView.setVisibility(View.GONE);
+    xgramReplyView.setContentDescription(Lang.getString(R.string.XgramReplyOptions));
+    addView(xgramReplyView);
 
     params = FrameLayoutFix.newParams(Screen.dp(56f), ViewGroup.LayoutParams.MATCH_PARENT);
     params.gravity = Lang.reverseGravity();
@@ -398,6 +431,7 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
       entryList.add(new PinnedMessagesBar.Entry(tdlib, context, url));
     }
     pinnedMessagesBar.setStaticMessageList(entryList, selectedUrlIndex);
+    xgramSetReplying(false);
     setLinkPreviewToggleVisible(true);
     setMediaEditToggleVisible(false, false);
     setMessageInputContext(context);
@@ -408,6 +442,7 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
   public void setReplyTo (MessageWithProperties msg, @Nullable TdApi.InputTextQuote quote) {
     displayedMessage = msg;
     pinnedMessagesBar.setMessage(tdlib, msg != null ? msg.message : null, quote);
+    xgramSetReplying(msg != null);
     setLinkPreviewToggleVisible(false);
     setMediaEditToggleVisible(false, false);
     setMessageInputContext(null);
@@ -430,6 +465,7 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
 
     displayedMessage = msg;
     pinnedMessagesBar.setMessage(tdlib, msg.message, null, localPickedFile);
+    xgramSetReplying(false);
     setLinkPreviewToggleVisible(false);
     setMediaEditToggleVisible(canReplace, canEdit && TD.isFileLoaded(msg.message));
     setMessageInputContext(null);
@@ -458,6 +494,10 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
     void onMessageMediaReplaceRequested (ReplyBarView view, TdApi.Message message);
     void onMessageMediaEditRequested (ReplyBarView view, TdApi.Message message);
     void onMessageHighlightRequested (ReplyBarView view, TdApi.Message message, @Nullable TdApi.InputTextQuote quote);
+    /** XGram: the reply's options (show it, quote a part, reply in another chat, do not reply), from the reply icon or a tap. */
+    default void xgramOnReplyOptions (ReplyBarView view, TdApi.Message message, View anchor) {
+      onMessageHighlightRequested(view, message, null);
+    }
     void onSelectLinkPreviewUrl (ReplyBarView view, MessagesController.MessageInputContext messageContext, String url);
     boolean onRequestToggleShowAbove (ReplyBarView view, View buttonView, MessagesController.MessageInputContext messageContext);
     boolean onRequestToggleLargeMedia (ReplyBarView view, View buttonView, MessagesController.MessageInputContext messageContext, LinkPreview linkPreview);
@@ -467,6 +507,8 @@ public class ReplyBarView extends FrameLayoutFix implements View.OnClickListener
     final int buttonsCount = (Views.isValid(linkPreviewToggleView) ? 1 : 0)
       + (Views.isValid(editMediaView) ? 1 : 0)
       + (Views.isValid(replaceMediaView) ? 1 : 0);
-    pinnedMessagesBar.setPadding(Screen.dp(49.5f), 0, buttonsCount > 0 ? Screen.dp(buttonsCount * 48f + 1.5f) : 0, 0);
+    // XGram: replying, the close takes the end (as one button there) and the reply icon the start
+    final int end = buttonsCount + (xgramReplying ? 1 : 0);
+    pinnedMessagesBar.setPadding(Screen.dp(49.5f), 0, end > 0 ? Screen.dp(end * 48f + 1.5f) : 0, 0);
   }
 }
