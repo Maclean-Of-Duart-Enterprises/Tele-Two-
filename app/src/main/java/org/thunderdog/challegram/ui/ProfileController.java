@@ -1095,6 +1095,11 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       if (!StringUtils.isEmpty(username)) {
         UI.copyText(tdlib.tMeUrl(username), R.string.CopiedLink);
       }
+    } else if (id == R.id.btn_xgramUsernameQr) {
+      String username = getProfileUsername();
+      if (!StringUtils.isEmpty(username)) {
+        com.fahadali.xgram.chats.XgramQrSheet.show(this, "@" + username, tdlib.tMeUrl(username));
+      }
     } else if (id == R.id.btn_share) {
       if (!share(false)) {
         tdlib.ui().handleProfileOption(this, id, user);
@@ -2088,6 +2093,14 @@ public class ProfileController extends ViewController<ProfileController.Args> im
 
       @Override
       protected void setChatData (ListItem item, int position, BetterChatView chatView) {
+        if (item.getId() == R.id.btn_xgramPersonalChannel) {
+          // XGram, as Telegram: the person's channel, its subscribers and latest post
+          chatView.setEnabled(true);
+          chatView.setChat((TGFoundChat) item.getData());
+          final TdApi.Chat channel = tdlib.chat(((TGFoundChat) item.getData()).getId());
+          chatView.setTime(channel != null && channel.lastMessage != null ? Lang.getRelativeTimestampShort(channel.lastMessage.date, TimeUnit.SECONDS) : null);
+          return;
+        }
         chatView.setEnabled(false);
         chatView.setChat((TGFoundChat) item.getData());
       }
@@ -3502,6 +3515,43 @@ public class ProfileController extends ViewController<ProfileController.Args> im
     xgramToggleTopItem(R.id.btn_xgramBusinessLocation, com.fahadali.xgram.business.XgramBusinessProfile.hasLocation(info), R.drawable.baseline_location_on_24, R.string.XgramBusinessLocation);
     // XGram: profile music (Telegram), the first song; its row opens them all
     xgramToggleTopItem(R.id.btn_xgramProfileMusic, userFull != null && userFull.firstProfileAudio != null, R.drawable.baseline_music_note_24, R.string.XgramProfileMusic);
+    xgramCheckPersonalChannel();
+  }
+
+  private long xgramPersonalChannelRequested;
+
+  /** XGram, as Telegram: the person's channel as the first row (its photo, name, subscribers and latest post). */
+  private void xgramCheckPersonalChannel () {
+    final long chatId = userFull != null ? userFull.personalChatId : 0;
+    final int found = baseAdapter.indexOfViewById(R.id.btn_xgramPersonalChannel);
+    if (chatId == 0) {
+      if (found != -1) {
+        removeTopItem(found);
+      }
+      return;
+    }
+    final TdApi.Chat channel = tdlib.chat(chatId);
+    if (channel == null) {
+      if (xgramPersonalChannelRequested != chatId) {
+        xgramPersonalChannelRequested = chatId;
+        tdlib.send(new TdApi.GetChat(chatId), (result, error) -> runOnUiThreadOptional(() -> {
+          if (result != null && tdlib.chat(chatId) != null) {
+            xgramCheckPersonalChannel();
+          }
+        }));
+      }
+      return;
+    }
+    final TGFoundChat data = new TGFoundChat(tdlib, null, chatId, false);
+    final String status = String.valueOf(tdlib.status().chatStatus(chatId));
+    final String post = channel.lastMessage != null ? TD.getTextFromMessageSpoilerless(channel.lastMessage) : null;
+    data.setForcedSubtitle(StringUtils.isEmpty(post) ? status : status + " · " + post.replace('\n', ' '));
+    if (found == -1) {
+      addTopItem(new ListItem(ListItem.TYPE_CHAT_BETTER, R.id.btn_xgramPersonalChannel).setData(data), 0);
+    } else {
+      baseAdapter.getItems().get(found).setData(data);
+      baseAdapter.notifyItemChanged(found);
+    }
   }
 
   /** Adds or removes a valued top row (after peer id, username, birthdate, bio and the rows before it) as it comes and goes. */
@@ -3512,7 +3562,7 @@ public class ProfileController extends ViewController<ProfileController.Args> im
         removeTopItem(found);
       } else {
         int index = 0;
-        for (int before : new int[] {R.id.btn_peer_id, R.id.btn_username, R.id.btn_birthdate, R.id.btn_description, R.id.btn_xgramBusinessHours}) {
+        for (int before : new int[] {R.id.btn_xgramPersonalChannel, R.id.btn_peer_id, R.id.btn_username, R.id.btn_birthdate, R.id.btn_description, R.id.btn_xgramBusinessHours}) {
           if (before == id) {
             break;
           }
@@ -5732,7 +5782,13 @@ public class ProfileController extends ViewController<ProfileController.Args> im
       strings.append(R.string.Share);
       icons.append(R.drawable.baseline_forward_24);
 
+      ids.append(R.id.btn_xgramUsernameQr); // XGram, as Telegram: the profile's QR code
+      strings.append(R.string.XgramQrCode);
+      icons.append(R.drawable.xt3000_baseline_qrcode_scan_24);
+
       showOptions("@" + tdlib.chatUsername(chat.id), ids.get(), strings.get(), null, icons.get());
+    } else if (viewId == R.id.btn_xgramPersonalChannel && userFull != null && userFull.personalChatId != 0) {
+      tdlib.ui().openChat(this, userFull.personalChatId, new TdlibUi.ChatOpenParameters().keepStack()); // XGram: their channel
     } else if (viewId == R.id.btn_xgramProfileMusic && user != null) {
       com.fahadali.xgram.compose.XgramProfileMusic.open(this, user.id); // XGram: profile music
     } else if (viewId == R.id.btn_xgramBusinessHours || viewId == R.id.btn_xgramBusinessLocation) {

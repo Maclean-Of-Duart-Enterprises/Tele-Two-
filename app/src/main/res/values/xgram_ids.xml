@@ -244,6 +244,8 @@
   <item type="id" name="btn_xgramTapTimeDetails" />
   <item type="id" name="btn_xgramWordEmoji" />
   <item type="id" name="btn_xgramChannelForwardButton" />
+  <item type="id" name="btn_xgramPersonalChannel" />
+  <item type="id" name="btn_xgramUsernameQr" />
   <item type="id" name="btn_xgramReplyOptions" />
   <item type="id" name="btn_xgramCopyMessageId" />
   <!-- XGram: Telegram AI tools -->

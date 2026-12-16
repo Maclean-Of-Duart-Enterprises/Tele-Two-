@@ -1130,6 +1130,7 @@
   <string name="XgramReplyOptions">Reply to message</string>
   <string name="XgramReplySelectQuote">Select specific quote</string>
   <string name="XgramReplyCancel">Do not reply</string>
+  <string name="XgramQrCode">QR code</string>
   <string name="XgramChannelForwardButton">Forward button on channel posts</string>
   <string name="XgramChannelForwardButtonSub">A round button next to each post forwards it without the sender\'s name</string>
   <string name="XgramWordEmoji">Suggest emoji for words</string>

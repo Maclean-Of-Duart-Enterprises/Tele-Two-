@@ -526,7 +526,7 @@ public final class QrLoginController extends ViewController<TdApi.AuthorizationS
   }
 
   @Nullable
-  private static Bitmap encode (String text, int size, int margin) {
+  public static Bitmap encode (String text, int size, int margin) {
     try {
       Map<EncodeHintType, Object> hints = new EnumMap<>(EncodeHintType.class);
       hints.put(EncodeHintType.MARGIN, margin);
