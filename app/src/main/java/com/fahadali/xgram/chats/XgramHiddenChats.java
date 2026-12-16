@@ -341,6 +341,20 @@ public final class XgramHiddenChats {
     }, 0);
   }
 
+  /** Contacts lists: people whose chat is hidden don't show there either. */
+  public static long[] filterUsers (Tdlib tdlib, long[] userIds) {
+    if (userIds == null || userIds.length == 0 || !hasAny(tdlib)) {
+      return userIds;
+    }
+    me.vkryl.core.collection.LongList out = new me.vkryl.core.collection.LongList(userIds.length);
+    for (long userId : userIds) {
+      if (!isHidden(tdlib, tgx.td.ChatId.fromUserId(userId))) {
+        out.append(userId);
+      }
+    }
+    return out.size() == userIds.length ? userIds : out.get();
+  }
+
   /** A search result or picker row that must not show. */
   public static long[] filter (Tdlib tdlib, long[] chatIds) {
     if (chatIds == null || chatIds.length == 0 || !hasAny(tdlib)) {

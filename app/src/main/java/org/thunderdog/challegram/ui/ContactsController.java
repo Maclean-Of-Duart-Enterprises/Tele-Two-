@@ -1321,7 +1321,7 @@ public class ContactsController extends TelegramViewController<ContactsControlle
         tdlib.searchContacts(null, DISPLAY_LIMIT, object -> {
           switch (object.getConstructor()) {
             case TdApi.Users.CONSTRUCTOR: {
-              long[] userIds = ((TdApi.Users) object).userIds;
+              long[] userIds = com.fahadali.xgram.chats.XgramHiddenChats.filterUsers(tdlib, ((TdApi.Users) object).userIds); // XGram: hidden chats' people don't show
               ArrayList<TdApi.User> rawUsers = tdlib.cache().users(userIds);
               Collections.sort(rawUsers, this);
 

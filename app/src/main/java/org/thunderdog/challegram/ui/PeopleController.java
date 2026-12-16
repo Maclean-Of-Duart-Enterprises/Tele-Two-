@@ -537,7 +537,7 @@ public class PeopleController extends RecyclerViewController<PeopleController.Ar
     switch (object.getConstructor()) {
       case TdApi.Users.CONSTRUCTOR: {
         TdApi.Users result = (TdApi.Users) object;
-        long[] userIds = result.userIds;
+        long[] userIds = com.fahadali.xgram.chats.XgramHiddenChats.filterUsers(tdlib, result.userIds); // XGram: hidden chats' people don't show
         ArrayList<TdApi.User> rawUsers = tdlib.cache().users(userIds);
         final ArrayList<TGUser> users = new ArrayList<>(userIds.length);
         long myUserId = tdlib.myUserId();

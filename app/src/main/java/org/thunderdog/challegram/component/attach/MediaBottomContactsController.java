@@ -179,7 +179,7 @@ public class MediaBottomContactsController extends MediaBottomBaseController<Voi
         break;
       }
       case TdApi.Users.CONSTRUCTOR: {
-        long[] userIds = ((TdApi.Users) object).userIds;
+        long[] userIds = com.fahadali.xgram.chats.XgramHiddenChats.filterUsers(tdlib, ((TdApi.Users) object).userIds); // XGram: hidden chats' people don't show
         ArrayList<TdApi.User> contacts = tdlib.cache().users(userIds);
         final ArrayList<TGUser> users = new ArrayList<>(userIds.length);
         for (TdApi.User user : contacts) {
