@@ -1131,6 +1131,8 @@
   <string name="XgramReplySelectQuote">Select specific quote</string>
   <string name="XgramReplyCancel">Do not reply</string>
   <string name="XgramQrCode">QR code</string>
+  <string name="XgramLiveCaptions">Live captions</string>
+  <string name="XgramLiveCaptionsSub">When a voice message plays, its text opens and fills in word by word as it\'s said</string>
   <string name="XgramProxyFastest">Connect to the fastest</string>
   <string name="XgramProxyFastestChecking">Checking every proxy…</string>
   <string name="XgramProxyFastestNone">No proxy answered</string>

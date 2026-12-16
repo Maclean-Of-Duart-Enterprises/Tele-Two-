@@ -302,12 +302,18 @@ public class FileComponent extends BaseComponent implements FileProgressComponen
   @Override
   public void onTrackStateChanged (Tdlib tdlib, long chatId, long messageId, int fileId, int state) {
     setPlaying(state == TGPlayerController.STATE_PLAYING || state == TGPlayerController.STATE_PAUSED);
+    if (voice != null) {
+      com.fahadali.xgram.chats.XgramSpeech.onPlayState(context, message, voice, state != TGPlayerController.STATE_NONE); // XGram: live captions
+    }
   }
 
   @Override
   public void onTrackPlayProgress (Tdlib tdlib, long chatId, long messageId, int fileId, float progress, long position, long totalDuration, boolean isBuffering) {
     this.playPosition = position;
     this.playDuration = totalDuration;
+    if (voice != null && isPlaying) {
+      com.fahadali.xgram.chats.XgramSpeech.onPlayProgress(context, message, voice, progress); // XGram: live captions
+    }
     int newSeconds = position > 0 ? U.calculateRemainingSeconds(position) : 0;
     boolean secondsChanged = newSeconds != playSeconds;
     playSeconds = newSeconds;

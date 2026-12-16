@@ -65,6 +65,88 @@ public final class XgramSpeech {
     return phone != null ? phone : telegram;
   }
 
+  // Live captions (Settings › Voice to text): a playing voice message's text opens and fills in as it's said. Telegram
+  // gives no word times, so the words follow the playback's share of the length.
+
+  private static final java.util.Map<String, Float> live = new java.util.concurrent.ConcurrentHashMap<>();
+
+  private static int wordCount (String text) {
+    int count = 0;
+    boolean inWord = false;
+    for (int i = 0; i < text.length(); i++) {
+      final boolean space = Character.isWhitespace(text.charAt(i));
+      if (!space && !inWord) {
+        count++;
+      }
+      inWord = !space;
+    }
+    return count;
+  }
+
+  private static int shownWords (String text, float progress) {
+    final int total = wordCount(text);
+    return Math.max(1, Math.min(total, (int) Math.ceil(total * Math.max(0f, Math.min(1f, progress)))));
+  }
+
+  private static String liveCut (String text, float progress) {
+    final int show = shownWords(text, progress);
+    int count = 0;
+    boolean inWord = false;
+    for (int i = 0; i < text.length(); i++) {
+      final boolean space = Character.isWhitespace(text.charAt(i));
+      if (!space && !inWord) {
+        count++;
+        if (count == show + 1) {
+          return text.substring(0, i).trim() + " …";
+        }
+      }
+      inWord = !space;
+    }
+    return text;
+  }
+
+  /** The voice message started (true) or stopped (false) playing. */
+  public static void onPlayState (TGMessage owner, @Nullable TdApi.Message message, @Nullable TdApi.VoiceNote voice, boolean playing) {
+    if (message == null || voice == null) {
+      return;
+    }
+    final String key = key(message.chatId, message.id);
+    if (!playing) {
+      if (live.remove(key) != null) {
+        refresh(owner, message.id); // the whole text again
+      }
+      return;
+    }
+    if (!com.fahadali.xgram.XgramSettings.instance().liveCaptions() || !isAvailable(owner.tdlib(), message) || live.containsKey(key)) {
+      return;
+    }
+    live.put(key, 0f);
+    if (!isOpen(message.chatId, message.id)) {
+      toggle(owner, message, voice); // asks for the text the first time
+    } else {
+      refresh(owner, message.id);
+    }
+  }
+
+  public static void onPlayProgress (TGMessage owner, @Nullable TdApi.Message message, @Nullable TdApi.VoiceNote voice, float progress) {
+    if (message == null || voice == null) {
+      return;
+    }
+    final String key = key(message.chatId, message.id);
+    final Float old = live.get(key);
+    if (old == null) {
+      return;
+    }
+    live.put(key, progress);
+    final TdApi.SpeechRecognitionResult result = resultOf(key, voice);
+    if (result instanceof TdApi.SpeechRecognitionResultText && ((TdApi.SpeechRecognitionResultText) result).text != null) {
+      final String text = ((TdApi.SpeechRecognitionResultText) result).text;
+      if (shownWords(text, old) != shownWords(text, progress)) {
+        refresh(owner, message.id);
+      }
+    }
+  }
+
   public static boolean isOpen (long chatId, long messageId) {
     return opened.contains(key(chatId, messageId));
   }
@@ -95,7 +177,8 @@ public final class XgramSpeech {
     final String text;
     if (result instanceof TdApi.SpeechRecognitionResultText) {
       final String found = ((TdApi.SpeechRecognitionResultText) result).text;
-      text = found != null && !found.trim().isEmpty() ? found : Lang.getString(R.string.XgramTranscriptEmpty);
+      final Float progress = live.get(key);
+      text = found != null && !found.trim().isEmpty() ? (progress != null ? liveCut(found, progress) : found) : Lang.getString(R.string.XgramTranscriptEmpty);
     } else if (result instanceof TdApi.SpeechRecognitionResultPending) {
       final String partial = ((TdApi.SpeechRecognitionResultPending) result).partialText;
       text = (partial != null && !partial.isEmpty() ? partial + " " : "") + "…";

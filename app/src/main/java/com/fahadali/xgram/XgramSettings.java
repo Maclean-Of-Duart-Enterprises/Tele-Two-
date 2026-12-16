@@ -56,6 +56,7 @@ public final class XgramSettings {
   public static final String KEY_CHANNEL_FORWARD_BUTTON = "xgram_channel_forward_button";
   public static final String KEY_PROXY_AUTO_SORT = "xgram_proxy_auto_sort";
   public static final String KEY_PROXY_SUB_AUTO = "xgram_proxy_sub_auto";
+  public static final String KEY_LIVE_CAPTIONS = "xgram_live_captions";
   /** Long press on text selects it (com.fahadali.xgram.chats.XgramTextSelection), off by default. */
   public static final String KEY_TEXT_SELECT_DRAG = "xgram_text_select_drag";
   /** Double tap to react (Messages > Gestures), off by default: see {@link #doubleTapReact}. */
@@ -157,7 +158,7 @@ public final class XgramSettings {
   private volatile boolean tapTimeForDetails;
   private volatile boolean wordEmoji;
   private volatile boolean channelForwardButton;
-  private volatile boolean proxyAutoSort, proxySubAuto;
+  private volatile boolean proxyAutoSort, proxySubAuto, liveCaptions;
   private volatile boolean textSelectDrag;
   private volatile boolean doubleTapReact;
   private volatile boolean emojiCategorySwipe;
@@ -190,6 +191,7 @@ public final class XgramSettings {
     channelForwardButton = pmc.getBoolean(KEY_CHANNEL_FORWARD_BUTTON, true);
     proxyAutoSort = pmc.getBoolean(KEY_PROXY_AUTO_SORT, false);
     proxySubAuto = pmc.getBoolean(KEY_PROXY_SUB_AUTO, true);
+    liveCaptions = pmc.getBoolean(KEY_LIVE_CAPTIONS, false);
     tapTimeForDetails = pmc.getBoolean(KEY_TAP_TIME_DETAILS, false); // off by default (as NagramX): the time pill sits over media corners
     textSelectDrag = pmc.getBoolean(KEY_TEXT_SELECT_DRAG, false); // off by default: a long press keeps what it does
     doubleTapReact = pmc.getBoolean(KEY_DOUBLE_TAP_REACT, false); // off by default: a tap opens the menu at once
@@ -415,6 +417,16 @@ public final class XgramSettings {
   public void setProxySubAuto (boolean value) {
     proxySubAuto = value;
     put(KEY_PROXY_SUB_AUTO, value);
+  }
+
+  /** Live captions: a voice message's text opens when it starts playing and shows the words as they are said. */
+  public boolean liveCaptions () {
+    return liveCaptions;
+  }
+
+  public void setLiveCaptions (boolean value) {
+    liveCaptions = value;
+    put(KEY_LIVE_CAPTIONS, value);
   }
 
   public boolean tapTimeForDetails () {

@@ -47,6 +47,9 @@ fun VoiceToTextPage() {
           }
         )
       }
+      switch(R.id.btn_xgramLiveCaptions, s(R.string.XgramLiveCaptions), s(R.string.XgramLiveCaptionsSub), checked = settings.liveCaptions()) {
+        settings.setLiveCaptions(it)
+      }
     }
     description(s(speechEngineInfo(engine)) + if (engine == XgramSettings.SPEECH_GEMINI && key.isEmpty()) "\n\n" + s(R.string.XgramSpeechGeminiNoKey) else "", "engineInfo")
 

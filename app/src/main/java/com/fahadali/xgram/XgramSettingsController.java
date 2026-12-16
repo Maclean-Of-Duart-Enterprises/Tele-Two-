@@ -409,6 +409,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
         } else if (id == R.id.btn_xgramMessageMenu) {
           int hidden = messageMenuHiddenCount();
           view.setData(hidden > 0 ? Lang.getString(R.string.XgramHiddenCount, hidden) : Lang.getString(XgramReorder.hasOrder(XgramReorder.MESSAGE_MENU) ? R.string.XgramOrderCustom : R.string.XgramOrderDefault));
+        } else if (id == R.id.btn_xgramLiveCaptions) {
+          view.getToggler().setRadioEnabled(settings.liveCaptions(), isUpdate);
         } else if (id == R.id.btn_xgramSpeechEngine) {
           view.setData(com.fahadali.xgram.compose.pages.VoiceToTextPageKt.speechEngineName(settings.speechEngine()));
         } else if (id == R.id.btn_xgramSpeechGeminiKey) {
@@ -1042,6 +1044,7 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     items.add(header(R.string.XgramSpeechTitle));
     addRows(items,
       link(R.id.btn_xgramSpeechEngine, R.string.XgramSpeechEngine),
+      toggle(R.id.btn_xgramLiveCaptions, R.string.XgramLiveCaptions, R.string.XgramLiveCaptionsSub),
       link(R.id.btn_xgramSpeechGeminiKey, R.string.XgramSpeechGeminiKey),
       link(R.id.btn_xgramSpeechGeminiModel, R.string.XgramSpeechGeminiModel),
       link(R.id.btn_xgramSpeechGeminiGetKey, R.string.XgramSpeechGeminiGetKey)
@@ -2576,6 +2579,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
     } else if (id == R.id.btn_xgramChatMenu) {
       navigateTo(new com.fahadali.xgram.chats.XgramChatMenuController(context, tdlib));
       return;
+    } else if (id == R.id.btn_xgramLiveCaptions) {
+      settings.setLiveCaptions(adapter.toggleView(v));
     } else if (id == R.id.btn_xgramSpeechEngine) {
       int[] engines = {XgramSettings.SPEECH_AUTO, XgramSettings.SPEECH_TELEGRAM, XgramSettings.SPEECH_PHONE, XgramSettings.SPEECH_GEMINI};
       int[] ids = new int[engines.length];
