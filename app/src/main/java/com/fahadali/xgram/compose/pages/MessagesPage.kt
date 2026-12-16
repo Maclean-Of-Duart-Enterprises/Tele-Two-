@@ -133,6 +133,9 @@ fun MessagesPage() {
       switch(R.id.btn_xgramPullToNext, s(R.string.XgramPullToNext), s(R.string.XgramPullToNextSub), checked = settings.pullToNext()) {
         settings.setPullToNext(it)
       }
+      switch(R.id.btn_xgramChannelForwardButton, s(R.string.XgramChannelForwardButton), s(R.string.XgramChannelForwardButtonSub), checked = settings.channelForwardButton()) {
+        settings.setChannelForwardButton(it)
+      }
     }
 
     header(R.string.XgramHeaderSending)

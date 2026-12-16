@@ -529,6 +529,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
           setReason(view, XgramSettingDeps.hideAllChatsReason(tdlib));
         } else if (id == R.id.btn_xgramPullToNext) {
           view.getToggler().setRadioEnabled(settings.pullToNext(), isUpdate);
+        } else if (id == R.id.btn_xgramChannelForwardButton) {
+          view.getToggler().setRadioEnabled(settings.channelForwardButton(), isUpdate);
         } else if (id == R.id.btn_xgramActivityShow) {
           view.getToggler().setRadioEnabled(settings.activityOn(), isUpdate);
         } else if (id == R.id.btn_xgramActivityReactions) {
@@ -1058,7 +1060,8 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       link(R.id.btn_xgramDoubleTapOwn, R.string.XgramDoubleTapOwn), // and on your own
       link(R.id.btn_xgramDoubleTapReaction, R.string.XgramDoubleTapReaction), // the account's default reaction
       toggle(R.id.btn_xgramEmojiCategorySwipe, R.string.XgramEmojiCategorySwipe, R.string.XgramEmojiCategorySwipeSub), // the emoji panel's grid
-      toggle(R.id.btn_xgramPullToNext, R.string.XgramPullToNext, R.string.XgramPullToNextSub)
+      toggle(R.id.btn_xgramPullToNext, R.string.XgramPullToNext, R.string.XgramPullToNextSub),
+      toggle(R.id.btn_xgramChannelForwardButton, R.string.XgramChannelForwardButton, R.string.XgramChannelForwardButtonSub)
     );
 
     items.add(header(R.string.XgramHeaderSending));
@@ -2419,6 +2422,9 @@ public final class XgramSettingsController extends RecyclerViewController<Intege
       return;
     } else if (id == R.id.btn_xgramPullToNext) {
       settings.setPullToNext(adapter.toggleView(v));
+      return;
+    } else if (id == R.id.btn_xgramChannelForwardButton) {
+      settings.setChannelForwardButton(adapter.toggleView(v));
       return;
     } else if (id == R.id.btn_xgramActivityShow) {
       settings.setActivityOn(adapter.toggleView(v));

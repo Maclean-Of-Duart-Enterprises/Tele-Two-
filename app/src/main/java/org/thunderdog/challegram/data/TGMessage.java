@@ -2324,6 +2324,10 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
       drawFooter(view, c);
     }
 
+    if (hasBubble && xgramHasForwardButton()) {
+      xgramDrawForwardButton(c);
+    }
+
     // XGram: Chat look → Avatar next to the last message: the avatar sits at the bottom of a group's last bubble
     if (xgramAvatarAtBottom() && isBottomMessage() && !headerDisabled() && needAvatar()) {
       xgramLayoutBottomAvatar(view, avatarReceiver);
@@ -3347,7 +3351,91 @@ public abstract class TGMessage implements InvalidateContentProvider, TdlibDeleg
   private float mInitialTouchX;
   private float mInitialTouchY;
 
+  // XGram, as Telegram: a round forward button next to channel posts; it opens the forward sheet with Hide sender set.
+  // Bubbles leave room on the right for it (buildLayout keeps 56dp free past the widest bubble).
+
+  private static final float XGRAM_FORWARD_RADIUS = 17f, XGRAM_FORWARD_GAP = 8f;
+  private boolean xgramForwardPressed;
+
+  private boolean xgramHasForwardButton () {
+    return com.fahadali.xgram.XgramSettings.instance().channelForwardButton() && useBubbles() && useBubble() && isChannel() && !alignBubbleRight() &&
+      !isEventLog() && !isScheduled() && !isSponsoredMessage() && !isNotSent() && canBeForwarded() && !messagesController().isInForceTouchMode() && !messagesController().inSelectMode() &&
+      bubblePathRect.right + Screen.dp(XGRAM_FORWARD_GAP + XGRAM_FORWARD_RADIUS * 2) <= width;
+  }
+
+  private float xgramForwardCenterX () {
+    return bubblePathRect.right + Screen.dp(XGRAM_FORWARD_GAP + XGRAM_FORWARD_RADIUS);
+  }
+
+  private float xgramForwardCenterY () {
+    return bubblePathRect.bottom - Screen.dp(XGRAM_FORWARD_RADIUS);
+  }
+
+  private void xgramDrawForwardButton (Canvas c) {
+    final float cx = xgramForwardCenterX(), cy = xgramForwardCenterY();
+    final int radius = Screen.dp(XGRAM_FORWARD_RADIUS);
+    int fill = getBubbleButtonBackgroundColor();
+    if (xgramForwardPressed) {
+      fill = ColorUtils.compositeColor(fill, getBubbleButtonRippleColor());
+    }
+    c.drawCircle(cx, cy, radius, Paints.fillingPaint(fill));
+    Drawable icon = Drawables.get(com.fahadali.xgram.appearance.XgramIconPack.map(R.drawable.baseline_forward_24));
+    if (icon != null) {
+      Drawables.drawCentered(c, icon, cx, cy, Paints.getPorterDuffPaint(getBubbleButtonTextColor()));
+    }
+  }
+
+  private boolean xgramOnForwardTouch (MessageView view, MotionEvent e) {
+    switch (e.getActionMasked()) {
+      case MotionEvent.ACTION_DOWN: {
+        xgramForwardPressed = false;
+        if (xgramHasForwardButton()) {
+          final float slop = Screen.dp(XGRAM_FORWARD_RADIUS + 4f);
+          if (Math.abs(e.getX() - xgramForwardCenterX()) <= slop && Math.abs(e.getY() - xgramForwardCenterY()) <= slop) {
+            xgramForwardPressed = true;
+            view.invalidate();
+            return true;
+          }
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_MOVE: {
+        if (xgramForwardPressed) {
+          final float slop = Screen.dp(XGRAM_FORWARD_RADIUS + 12f);
+          if (Math.abs(e.getX() - xgramForwardCenterX()) > slop || Math.abs(e.getY() - xgramForwardCenterY()) > slop) {
+            xgramForwardPressed = false;
+            view.invalidate();
+          }
+          return true;
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_UP: {
+        if (xgramForwardPressed) {
+          xgramForwardPressed = false;
+          view.invalidate();
+          view.performHapticFeedback(android.view.HapticFeedbackConstants.KEYBOARD_TAP);
+          messagesController().xgramShareMessages(getAllMessages(), false, true);
+          return true;
+        }
+        return false;
+      }
+      case MotionEvent.ACTION_CANCEL: {
+        if (xgramForwardPressed) {
+          xgramForwardPressed = false;
+          view.invalidate();
+          return true;
+        }
+        return false;
+      }
+    }
+    return xgramForwardPressed;
+  }
+
   public boolean onTouchEvent (MessageView view, MotionEvent e) {
+    if (xgramOnForwardTouch(view, e)) {
+      return true;
+    }
     /*if ((flags & FLAG_HEADER_ENABLED) == 0 && (msg.forwardInfo == null || forwardInfo == null) && replyData == null && (inlineKeyboard == null || inlineKeyboard.isEmpty())) {
       return false;
     }*/

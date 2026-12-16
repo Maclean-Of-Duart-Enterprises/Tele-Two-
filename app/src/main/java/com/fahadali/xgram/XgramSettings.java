@@ -53,6 +53,7 @@ public final class XgramSettings {
   public static final String KEY_TAP_TIME_DETAILS = "xgram_tap_time_details";
   /** A short message ending in a word that names an emoji suggests it (Messages > Sending), off by default. */
   public static final String KEY_WORD_EMOJI = "xgram_word_emoji";
+  public static final String KEY_CHANNEL_FORWARD_BUTTON = "xgram_channel_forward_button";
   /** Long press on text selects it (com.fahadali.xgram.chats.XgramTextSelection), off by default. */
   public static final String KEY_TEXT_SELECT_DRAG = "xgram_text_select_drag";
   /** Double tap to react (Messages > Gestures), off by default: see {@link #doubleTapReact}. */
@@ -153,6 +154,7 @@ public final class XgramSettings {
   private volatile boolean aiTools, hideFab, pullToNext, allChatsLabel, connectionStatusAtStart, sendMenuTests;
   private volatile boolean tapTimeForDetails;
   private volatile boolean wordEmoji;
+  private volatile boolean channelForwardButton;
   private volatile boolean textSelectDrag;
   private volatile boolean doubleTapReact;
   private volatile boolean emojiCategorySwipe;
@@ -182,6 +184,7 @@ public final class XgramSettings {
     saveLastSeen = pmc.getBoolean(KEY_SAVE_LAST_SEEN, true);
     showSeconds = pmc.getBoolean(KEY_SHOW_SECONDS, false);
     wordEmoji = pmc.getBoolean(KEY_WORD_EMOJI, false); // off by default: on every word it gets in the way
+    channelForwardButton = pmc.getBoolean(KEY_CHANNEL_FORWARD_BUTTON, true);
     tapTimeForDetails = pmc.getBoolean(KEY_TAP_TIME_DETAILS, false); // off by default (as NagramX): the time pill sits over media corners
     textSelectDrag = pmc.getBoolean(KEY_TEXT_SELECT_DRAG, false); // off by default: a long press keeps what it does
     doubleTapReact = pmc.getBoolean(KEY_DOUBLE_TAP_REACT, false); // off by default: a tap opens the menu at once
@@ -377,6 +380,16 @@ public final class XgramSettings {
   public void setWordEmoji (boolean value) {
     wordEmoji = value;
     put(KEY_WORD_EMOJI, value);
+  }
+
+  /** A round forward button next to channel posts, as in Telegram (opens the forward sheet with Hide sender set). */
+  public boolean channelForwardButton () {
+    return channelForwardButton;
+  }
+
+  public void setChannelForwardButton (boolean value) {
+    channelForwardButton = value;
+    put(KEY_CHANNEL_FORWARD_BUTTON, value);
   }
 
   public boolean tapTimeForDetails () {
