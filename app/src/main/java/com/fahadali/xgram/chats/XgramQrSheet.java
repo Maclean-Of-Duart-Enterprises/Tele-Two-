@@ -35,7 +35,7 @@ import org.thunderdog.challegram.tool.Fonts;
 import org.thunderdog.challegram.tool.Intents;
 import org.thunderdog.challegram.tool.Screen;
 import org.thunderdog.challegram.tool.UI;
-import org.thunderdog.challegram.widget.FrameLayoutFix;
+import me.vkryl.android.widget.FrameLayoutFix;
 import org.thunderdog.challegram.widget.PopupLayout;
 
 /**
