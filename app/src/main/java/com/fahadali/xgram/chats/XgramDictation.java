@@ -274,8 +274,27 @@ public final class XgramDictation {
       if (session == s) {
         s.listener.onRecognizing();
         checkDone(s);
+        // A piece Telegram is slow to recognize (a busy upload in a big group) kept "Finishing…" up for ever, and the
+        // box locked: after a while what arrived so far (pieces' partial texts too) goes in as it is
+        UI.post(() -> finishNow(s), FINISH_TIMEOUT_MS);
       }
     });
+  }
+
+  /** The longest "Finishing…" waits for the last pieces once listening ended, in ms. */
+  private static final long FINISH_TIMEOUT_MS = 8000;
+
+  @UiThread
+  private static void finishNow (Session s) {
+    if (s.finished || session != s) {
+      return;
+    }
+    for (Piece piece : s.pieces) {
+      if (!piece.done) {
+        piece.done = true; // its late answer is ignored (the session is over by then); its file goes with it
+      }
+    }
+    checkDone(s);
   }
 
   private static void finishPiece (Session s, File file, boolean hadSpeech) {
