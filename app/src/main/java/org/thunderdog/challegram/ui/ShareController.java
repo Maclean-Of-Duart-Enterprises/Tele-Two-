@@ -4127,6 +4127,8 @@ public class ShareController extends TelegramViewController<ShareController.Args
       return true;
     switch (mode) {
       case MODE_MESSAGES: {
+        if (args.xgramHideSender)
+          return false; // XGram: the quick forward button only picks chats (no "Share link" button for public posts)
         return canCopyMessageLink();
       }
     }
