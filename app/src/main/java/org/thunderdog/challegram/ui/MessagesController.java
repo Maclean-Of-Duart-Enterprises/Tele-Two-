@@ -1881,7 +1881,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     contentView.addView(bottomWrap);
     contentView.addView(messagesView);
     if (previewMode == PREVIEW_MODE_NONE) {
-      com.fahadali.xgram.chats.XgramImeSlide.attach(contentView, new com.fahadali.xgram.chats.XgramImeSlide.Target() {
+      xgramImeSlideAttached = com.fahadali.xgram.chats.XgramImeSlide.attach(contentView, new com.fahadali.xgram.chats.XgramImeSlide.Target() {
         @Override
         public View anchor () {
           return bottomWrap;
@@ -1890,6 +1890,11 @@ public class MessagesController extends ViewController<MessagesController.Argume
         @Override
         public void setImeOffset (float px) {
           xgramSetImeOffset(px);
+        }
+
+        @Override
+        public void onImePrepare () {
+          xgramFinishPanelHide();
         }
       });
     }
@@ -11941,6 +11946,17 @@ public class MessagesController extends ViewController<MessagesController.Argume
       emojiKeyboardFrameLayout.requestAdditionalHeight(0, null);
     }
     if (emojiShown) {
+      if (xgramImeSlideAttached && emojiState && isFocused() && !byKeyboardOpen && emojiKeyboardFrameLayout != null && !xgramPanelHidePending) {
+        // XGram: back to the keyboard (Android 11+). The old way froze drawing until the keyboard showed, but the keyboard's
+        // animation waits for the app's frames, so both waited on each other for about half a second. Now the panel stays
+        // until the keyboard starts to come (XgramImeSlide.onImePrepare) and goes in that same layout pass: no freeze, no jump.
+        xgramPanelHidePending = true;
+        Keyboard.show(inputView);
+        UI.post(xgramPanelHideFallback, 500);
+        xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(textInputHasSelection ? R.drawable.baseline_format_text_24 : EmojiLayout.getTargetIcon(true)), false);
+        return;
+      }
+      xgramPanelHidePending = false;
       if (emojiKeyboardFrameLayout != null) {
         emojiKeyboardFrameLayout.setVisible(false);
       }
@@ -11949,6 +11965,25 @@ public class MessagesController extends ViewController<MessagesController.Argume
       }
       setEmojiShown(false, true);
       // XGram: back to the keyboard: the icon swaps in one frame, as before the morph; the keyboard's own animation starts in the same frames and made the morph stutter
+      xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)), false);
+    }
+  }
+
+  // XGram: see closeEmojiKeyboard
+  private boolean xgramImeSlideAttached, xgramPanelHidePending;
+  private final Runnable xgramPanelHideFallback = this::xgramFinishPanelHide; // the keyboard never came (hardware keyboard, IME refused)
+
+  private void xgramFinishPanelHide () {
+    if (!xgramPanelHidePending) {
+      return;
+    }
+    xgramPanelHidePending = false;
+    UI.cancel(xgramPanelHideFallback);
+    if (emojiShown) {
+      if (emojiKeyboardFrameLayout != null) {
+        emojiKeyboardFrameLayout.setVisible(false);
+      }
+      setEmojiShown(false, true);
       xgramSwapEmojiIcon(com.fahadali.xgram.appearance.XgramIconPack.map(getTargetIcon(true)), false);
     }
   }
