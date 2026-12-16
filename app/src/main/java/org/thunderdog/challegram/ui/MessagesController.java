@@ -11858,16 +11858,16 @@ public class MessagesController extends ViewController<MessagesController.Argume
       return;
     }
     emojiButton.animate()
-      .scaleX(.3f).scaleY(.3f).rotation(-45f).alpha(0f)
-      .setDuration(110L)
+      .scaleX(.5f).scaleY(.5f).rotation(-30f).alpha(0f)
+      .setDuration(50L) // XGram: the old icon goes at once, so the button answers the tap in the same frame as the panel
       .setInterpolator(AnimatorUtils.ACCELERATE_INTERPOLATOR)
       .withEndAction(() -> {
         emojiButton.setImageResource(xgramEmojiIconRes);
-        emojiButton.setRotation(45f);
+        emojiButton.setRotation(30f);
         emojiButton.animate()
           .scaleX(1f).scaleY(1f).rotation(0f).alpha(1f)
-          .setDuration(180L)
-          .setInterpolator(AnimatorUtils.OVERSHOOT_INTERPOLATOR)
+          .setDuration(140L)
+          .setInterpolator(AnimatorUtils.DECELERATE_INTERPOLATOR)
           .withEndAction(null)
           .start();
       })
