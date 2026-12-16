@@ -330,6 +330,7 @@ public class EmojiLayout extends FrameLayoutFix implements ViewPager.OnPageChang
     pager = new RtlViewPager(getContext());
     pager.setOverScrollMode(Config.HAS_NICE_OVER_SCROLL_EFFECT ? View.OVER_SCROLL_IF_CONTENT_SCROLLS :View.OVER_SCROLL_NEVER);
     pager.addOnPageChangeListener(this);
+    pager.xgramSetFixedSpring(com.fahadali.xgram.appearance.XgramExpressive.stiffness(com.fahadali.xgram.appearance.XgramExpressive.STD_SPATIAL_DEFAULT), com.fahadali.xgram.appearance.XgramExpressive.damping(com.fahadali.xgram.appearance.XgramExpressive.STD_SPATIAL_DEFAULT)); // XGram: Emoji / Stickers move as Stickers / GIFs do
     pager.setAdapter(adapter);
     pager.setLayoutParams(FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
 

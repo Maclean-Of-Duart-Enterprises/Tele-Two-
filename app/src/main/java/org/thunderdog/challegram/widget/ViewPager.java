@@ -47,6 +47,13 @@ public class ViewPager extends androidx.viewpager.widget.ViewPager {
   private VelocityTracker xgramVelocityTracker;
   private int xgramMaxFling;
 
+  /** XGram: settle on a fixed spring (no fling velocity), see {@link XgramPagerScroller#setFixedSpring}. */
+  public void xgramSetFixedSpring (float stiffness, float damping) {
+    if (xgramScroller != null) {
+      xgramScroller.setFixedSpring(stiffness, damping);
+    }
+  }
+
   private void xgramInstallScroller (Context context) {
     if (!XgramExpressive.isEnabled()) {
       return;

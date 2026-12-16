@@ -69,6 +69,17 @@ public class XgramPagerScroller extends Scroller {
     this.curve = curve;
   }
 
+  private float fixedK, fixedZ;
+
+  /**
+   * Settle on this spring with no carried velocity, clamped at the end (stiffness 0 = the default velocity spring):
+   * the emoji panel's Emoji / Stickers pages move as its Stickers / GIFs switch does, however fast the swipe.
+   */
+  public void setFixedSpring (float stiffness, float damping) {
+    this.fixedK = stiffness;
+    this.fixedZ = damping;
+  }
+
   /** Scroll velocity (px/s, positive = scrollX grows) of the finger that is lifting now. */
   public void setPendingVelocity (float velocity) {
     this.pendingVelocity = velocity;
@@ -123,8 +134,12 @@ public class XgramPagerScroller extends Scroller {
       return;
     }
     boolean edge = dx != 0 && isEdge(startX + dx);
-    curve.k = K;
-    curve.z = edge || XgramMotion.reduce() ? 1f : Z;
+    if (fixedK > 0f) {
+      edge = true; // clamped: no overshoot, as the section slide
+      velocityPx = 0f;
+    }
+    curve.k = fixedK > 0f ? fixedK : K;
+    curve.z = fixedK > 0f ? fixedZ : edge || XgramMotion.reduce() ? 1f : Z;
     curve.v0 = Math.max(-MAX_V0, Math.min(MAX_V0, velocityPx / d));
     curve.maxProgress = edge ? 1f : Float.POSITIVE_INFINITY;
     // Never before the first page.
