@@ -520,7 +520,12 @@ public final class TdlibFileGenerationManager {
   private void finishGenerationImpl (String originalPath, String conversion, long generationId, @Nullable TdApi.Error error) {
     synchronized (this) {
       pendingTasks.remove(generationId);
-      tdlib.client().send(new TdApi.FinishFileGeneration(generationId, error), tdlib.silentHandler());
+      tdlib.client().send(new TdApi.FinishFileGeneration(generationId, error), result -> {
+        if (result.getConstructor() == TdApi.Error.CONSTRUCTOR) {
+          // XGram: a refused finish left the file stuck at 100% with no trace
+          Log.w("FinishFileGeneration failed, conversion: %s, error: %s", conversion, TD.toErrorString(result));
+        }
+      });
       tdlib.settings().forgetConversion(originalPath, conversion);
     }
   }

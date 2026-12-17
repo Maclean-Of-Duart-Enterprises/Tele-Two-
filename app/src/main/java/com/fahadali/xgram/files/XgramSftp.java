@@ -627,75 +627,64 @@ public final class XgramSftp {
         return;
       }
       ChannelSftp channel = null;
+      String result = null; // the outcome, reported only once the file is closed (TDLib reads it right away)
       try (OutputStream out = new FileOutputStream(new File(destinationPath))) {
         if (cancelled.contains(generationId)) {
-          callback.onDone("Cancelled");
-          return;
-        }
-        channel = (ChannelSftp) session(server).openChannel("sftp"); // its own channel: listing goes on meanwhile
-        channel.connect(TIMEOUT_MS);
-        final long[] done = {0};
-        final boolean[] complete = {false};
-        final java.util.concurrent.atomic.AtomicBoolean reported = new java.util.concurrent.atomic.AtomicBoolean();
-        final GenerationCallback once = error -> {
-          if (reported.compareAndSet(false, true)) {
-            callback.onDone(error);
-          }
-        };
-        final ChannelSftp sftp = channel;
-        try {
-          channel.get(quote(parsed.remotePath), out, new SftpProgressMonitor() {
-            @Override public void init (int op, String src, String dest, long max) { }
-
-            @Override
-            public boolean count (long count) {
-              done[0] += count;
-              tdlib.client().send(new TdApi.SetFileGenerationProgress(generationId, parsed.size, done[0]), tdlib.silentHandler());
-              if (parsed.size > 0 && done[0] >= parsed.size && !complete[0]) {
-                // Every byte is here (JSch writes before it counts): TDLib gets the file now. Some servers never answer
-                // the last read or the close, and get() then waited forever at 100%, holding up uploads in every chat.
-                complete[0] = true;
-                try {
-                  out.flush();
-                } catch (java.io.IOException ignored) { }
-                once.onDone(null);
-                // if get() still hangs on the server, the channel is closed under it
-                new Thread(() -> {
-                  try {
-                    Thread.sleep(5000);
-                  } catch (InterruptedException ignored) { }
-                  try {
-                    if (sftp.isConnected()) {
-                      sftp.disconnect();
-                    }
-                  } catch (Throwable ignored) { }
-                }, "XgramSftpClose").start();
-                return false;
-              }
-              return !cancelled.contains(generationId);
-            }
-
-            @Override public void end () { }
-          });
-        } catch (Throwable t) {
-          if (!complete[0]) {
-            throw t;
-          }
-          // stopped on purpose after the last byte: the file is whole
-        }
-        out.flush();
-        if (complete[0]) {
-          once.onDone(null);
-        } else if (cancelled.contains(generationId)) {
-          once.onDone("Cancelled");
-        } else if (parsed.size > 0 && done[0] < parsed.size) {
-          once.onDone("The download ended early (" + done[0] + " of " + parsed.size + " bytes)");
+          result = "Cancelled";
         } else {
-          once.onDone(null);
+          channel = (ChannelSftp) session(server).openChannel("sftp"); // its own channel: listing goes on meanwhile
+          channel.connect(TIMEOUT_MS);
+          final long[] done = {0};
+          final boolean[] complete = {false};
+          final ChannelSftp sftp = channel;
+          try {
+            channel.get(quote(parsed.remotePath), out, new SftpProgressMonitor() {
+              @Override public void init (int op, String src, String dest, long max) { }
+
+              @Override
+              public boolean count (long count) {
+                done[0] += count;
+                if (parsed.size > 0 && done[0] >= parsed.size && !complete[0]) {
+                  // Every byte is here (JSch writes before it counts). Some servers never answer the last read or the
+                  // close, and get() then waited forever at 100%: stop here, and close the channel under get() if it
+                  // still hangs, so the file is closed and handed to TDLib within a few seconds at worst.
+                  complete[0] = true;
+                  new Thread(() -> {
+                    try {
+                      Thread.sleep(3000);
+                    } catch (InterruptedException ignored) { }
+                    try {
+                      if (sftp.isConnected()) {
+                        sftp.disconnect();
+                      }
+                    } catch (Throwable ignored) { }
+                  }, "XgramSftpClose").start();
+                  return false;
+                }
+                tdlib.client().send(new TdApi.SetFileGenerationProgress(generationId, parsed.size, done[0]), tdlib.silentHandler());
+                return !cancelled.contains(generationId);
+              }
+
+              @Override public void end () { }
+            });
+          } catch (Throwable t) {
+            if (!complete[0]) {
+              throw t;
+            }
+            // stopped on purpose after the last byte: the file is whole
+          }
+          out.flush();
+          if (complete[0]) {
+            result = null;
+          } else if (cancelled.contains(generationId)) {
+            result = "Cancelled";
+          } else if (parsed.size > 0 && done[0] < parsed.size) {
+            result = "The download ended early (" + done[0] + " of " + parsed.size + " bytes)";
+          }
         }
       } catch (Throwable t) {
         Log.w(TAG, "generate", t);
-        callback.onDone(t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName());
+        result = t.getMessage() != null ? t.getMessage() : t.getClass().getSimpleName();
       } finally {
         if (channel != null) {
           try {
@@ -704,6 +693,7 @@ public final class XgramSftp {
         }
         slots.release();
       }
+      callback.onDone(result); // the file is closed now
     }
   }
 }
