@@ -417,6 +417,13 @@
 
     <!-- XGram chat export: the foreground service of a running export (progress notification and its Cancel); the
          FOREGROUND_SERVICE_DATA_SYNC, WAKE_LOCK and POST_NOTIFICATIONS permissions are declared above -->
+    <!-- XGram: keeps uploads going with the screen off or another app in front (Sending files notification) -->
+    <service
+      android:name="com.fahadali.xgram.upload.XgramUploadService"
+      android:exported="false"
+      android:foregroundServiceType="dataSync"
+      android:stopWithTask="false" />
+
     <service
       android:name="com.fahadali.xgram.export.XgramChatExportService"
       android:exported="false"

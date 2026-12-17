@@ -1300,4 +1300,8 @@
   <string name="XgramNotSpam">Not spam</string>
   <string name="XgramNotSpamDone">Marked as not spam</string>
   <string name="XgramGiftNew">New</string>
+  <string name="XgramUploadChannel">Sending files</string>
+  <string name="XgramUploadTitle">Sending files…</string>
+  <string name="XgramUploadSizes">%1$s of %2$s</string>
+  <string name="XgramUploadFiles">%1$d files · %2$s</string>
 </resources>

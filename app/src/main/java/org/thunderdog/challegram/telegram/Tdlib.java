@@ -9750,6 +9750,7 @@ public class Tdlib implements TdlibProvider, Settings.SettingsChangeListener, Da
 
   private void updateFile (TdApi.UpdateFile update) {
     listeners.updateFile(update);
+    com.fahadali.xgram.upload.XgramUploadService.onFileUpdate(this, update.file); // XGram: uploads go on with the screen off or XGram in the background
 
     // TODO
 
