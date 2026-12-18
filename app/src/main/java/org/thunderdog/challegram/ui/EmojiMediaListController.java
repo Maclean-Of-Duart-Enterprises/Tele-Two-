@@ -574,8 +574,33 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
     removeGif(animation);
   }
 
+  // XGram: Send as sticker, in the chat the panel is for
+  @Nullable
+  private MessagesController xgramChat () {
+    ViewController<?> c = context().navigation().getCurrentStackItem();
+    return c instanceof MessagesController && com.fahadali.xgram.chats.XgramGifSticker.isSupported() ? (MessagesController) c : null;
+  }
+
+  private void xgramGifAsSticker (TdApi.Animation animation) {
+    MessagesController m = xgramChat();
+    if (m != null) {
+      m.xgramSendGifAsSticker(animation.animation);
+    }
+  }
+
   private void removeGif (final TdApi.Animation animation) {
     ViewController<?> c = context().navigation().getCurrentStackItem();
+    if (c != null && xgramChat() != null) {
+      c.showOptions(null, new int[]{R.id.btn_xgramGifSticker, R.id.btn_deleteGif, R.id.btn_cancel}, new String[]{Lang.getString(R.string.XgramSendAsSticker), Lang.getString(R.string.Delete), Lang.getString(R.string.Cancel)}, new int[]{OptionColor.NORMAL, OptionColor.RED, OptionColor.NORMAL}, new int[] {R.drawable.deproko_baseline_stickers_24, R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24}, (itemView, id) -> {
+        if (id == R.id.btn_xgramGifSticker) {
+          xgramGifAsSticker(animation);
+        } else if (id == R.id.btn_deleteGif) {
+          xgramRemoveGifConfirmed(animation);
+        }
+        return true;
+      });
+      return;
+    }
     if (c != null) {
       c.showOptions(Lang.getString(R.string.RemoveGifConfirm), new int[]{R.id.btn_deleteGif, R.id.btn_cancel}, new String[]{Lang.getString(R.string.Delete), Lang.getString(R.string.Cancel)}, new int[]{OptionColor.RED, OptionColor.NORMAL}, new int[] {R.drawable.baseline_delete_24, R.drawable.baseline_cancel_24}, (itemView, id) -> {
         if (id == R.id.btn_deleteGif) {
@@ -588,6 +613,14 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
         return true;
       });
     }
+  }
+
+  private void xgramRemoveGifConfirmed (TdApi.Animation animation) {
+    gifsAdapter.removeSavedGif(animation.animation.id);
+    if (gifsAdapter.getItemCount() == 0) {
+      showStickers();
+    }
+    tdlib.send(new TdApi.RemoveSavedAnimation(new TdApi.InputFileId(animation.animation.id)), tdlib.typedOkHandler());
   }
 
   private void sendGif (View view, TdApi.Animation animation) {
@@ -656,6 +689,12 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
     icons.append(R.drawable.deproko_baseline_send_24);
     strings.append(R.string.Send);
 
+    if (xgramChat() != null) {
+      ids.append(R.id.btn_xgramGifSticker);
+      icons.append(R.drawable.deproko_baseline_stickers_24);
+      strings.append(R.string.XgramSendAsSticker);
+    }
+
     context.setButtons(this, animation, ids.get(), icons.get(), strings.get());
 
     if (context().openForceTouch(context)) {
@@ -688,6 +727,8 @@ public class EmojiMediaListController extends ViewController<EmojiLayout> implem
       removeGif((TdApi.Animation) arg);
     } else if (actionId == R.id.btn_send) {
       sendGif(context.getSourceView(), (TdApi.Animation) arg);
+    } else if (actionId == R.id.btn_xgramGifSticker) {
+      xgramGifAsSticker((TdApi.Animation) arg);
     }
   }
 

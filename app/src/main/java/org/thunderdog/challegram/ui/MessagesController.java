@@ -7210,17 +7210,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
           final List<TD.DownloadedFile> files = (List<TD.DownloadedFile>) com.fahadali.xgram.chats.XgramMessageMenu.saveTag(selectedMessageTag);
           final String gifPath = files != null && !files.isEmpty() ? files.get(0).getFile().local.path : null;
           if (gifPath != null) {
-            UI.showToast(R.string.XgramGifStickerMaking, Toast.LENGTH_SHORT);
-            com.fahadali.xgram.chats.XgramGifSticker.make(gifPath, stickerPath -> {
-              if (isDestroyed()) {
-                return;
-              }
-              if (stickerPath != null) {
-                sendSticker(stickerPath, true, Td.newSendOptions());
-              } else {
-                UI.showToast(R.string.XgramGifStickerFailed, Toast.LENGTH_SHORT);
-              }
-            });
+            xgramSendGifAsSticker(gifPath);
           }
         }
         return true;
@@ -13082,6 +13072,41 @@ public class MessagesController extends ViewController<MessagesController.Argume
 
   private void sendText (TdApi.FormattedText msg, boolean clearInput, boolean allowDice, boolean allowReply, boolean allowLinkPreview, TdApi.MessageSendOptions initialSendOptions) {
     sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, false);
+  }
+
+  /** XGram: a GIF made into a video sticker and sent here (a GIF message's menu, the GIF tab's long press). */
+  public void xgramSendGifAsSticker (TdApi.File gif) {
+    if (TD.isFileLoaded(gif)) {
+      xgramSendGifAsSticker(gif.local.path);
+      return;
+    }
+    UI.showToast(R.string.XgramGifStickerMaking, Toast.LENGTH_SHORT);
+    tdlib.client().send(new TdApi.DownloadFile(gif.id, 32, 0, 0, true), result -> {
+      if (result instanceof TdApi.File && TD.isFileLoaded((TdApi.File) result)) {
+        final String path = ((TdApi.File) result).local.path;
+        UI.post(() -> {
+          if (!isDestroyed()) {
+            xgramSendGifAsSticker(path);
+          }
+        });
+      } else {
+        UI.post(() -> UI.showToast(R.string.XgramGifStickerFailed, Toast.LENGTH_SHORT));
+      }
+    });
+  }
+
+  private void xgramSendGifAsSticker (String gifPath) {
+    UI.showToast(R.string.XgramGifStickerMaking, Toast.LENGTH_SHORT);
+    com.fahadali.xgram.chats.XgramGifSticker.make(gifPath, stickerPath -> {
+      if (isDestroyed()) {
+        return;
+      }
+      if (stickerPath != null) {
+        sendSticker(stickerPath, true, Td.newSendOptions());
+      } else {
+        UI.showToast(R.string.XgramGifStickerFailed, Toast.LENGTH_SHORT);
+      }
+    });
   }
 
   private boolean xgramAtAllReady; // XGram: the @all of this send is handled (XgramAtAll)
