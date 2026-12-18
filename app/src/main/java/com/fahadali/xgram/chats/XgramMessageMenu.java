@@ -109,6 +109,7 @@ public final class XgramMessageMenu {
     new Option("translate", R.string.Translate, R.drawable.baseline_translate_24, false, R.id.btn_chatTranslate, R.id.btn_chatTranslateOff),
     new Option("sticker_set", R.string.OpenStickerSet, R.drawable.deproko_baseline_stickers_24, false, R.id.btn_messageStickerSet),
     new Option("profile_music", R.string.XgramProfileMusicAddOption, R.drawable.baseline_music_note_24, true, R.id.btn_xgramProfileMusicAdd),
+    new Option("gif_sticker", R.string.XgramSendAsSticker, R.drawable.deproko_baseline_stickers_24, true, R.id.btn_xgramGifSticker),
     new Option("save", R.string.SaveToDownloads, R.drawable.baseline_file_download_24, false, R.id.btn_saveFile, R.id.btn_saveGif),
     new Option("cache", R.string.DeleteFromCache, R.drawable.templarian_baseline_broom_24, false, R.id.btn_deleteFile, R.id.btn_xgramClearFromCache),
     new Option("report", R.string.MessageReport, R.drawable.baseline_report_24, false, R.id.btn_messageReport),

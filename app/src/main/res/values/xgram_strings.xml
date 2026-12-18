@@ -1304,4 +1304,7 @@
   <string name="XgramUploadTitle">Sending files…</string>
   <string name="XgramUploadSizes">%1$s of %2$s</string>
   <string name="XgramUploadFiles">%1$d files · %2$s</string>
+  <string name="XgramSendAsSticker">Send as sticker</string>
+  <string name="XgramGifStickerMaking">Making the sticker…</string>
+  <string name="XgramGifStickerFailed">Couldn\'t make a sticker from this GIF</string>
 </resources>

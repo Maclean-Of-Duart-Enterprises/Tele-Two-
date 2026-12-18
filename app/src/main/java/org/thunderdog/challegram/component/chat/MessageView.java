@@ -1102,6 +1102,13 @@ public class MessageView extends SparseDrawableView implements Destroyable, Draw
           }
           icons.append(R.drawable.deproko_baseline_gif_24);
         }
+        // XGram: a GIF sent again as a video sticker
+        if (allMessages.length == 1 && baseDownloadedFile.getFileType().getConstructor() == TdApi.FileTypeAnimation.CONSTRUCTOR &&
+          msg.messagesController().canWriteMessages() && com.fahadali.xgram.chats.XgramGifSticker.isSupported()) {
+          ids.append(R.id.btn_xgramGifSticker);
+          strings.append(R.string.XgramSendAsSticker);
+          icons.append(R.drawable.deproko_baseline_stickers_24);
+        }
         switch (baseDownloadedFile.getFileType().getConstructor()) {
           case TdApi.FileTypeVoiceNote.CONSTRUCTOR:
           case TdApi.FileTypeVideoNote.CONSTRUCTOR: {

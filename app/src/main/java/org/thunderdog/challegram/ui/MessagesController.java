@@ -7205,6 +7205,25 @@ public class MessagesController extends ViewController<MessagesController.Argume
       } else if (id == R.id.btn_chatTranslateOff) {
         stopTranslateMessages(selectedMessage);
         return true;
+      } else if (id == R.id.btn_xgramGifSticker) {
+        if (selectedMessageTag != null) {
+          final List<TD.DownloadedFile> files = (List<TD.DownloadedFile>) com.fahadali.xgram.chats.XgramMessageMenu.saveTag(selectedMessageTag);
+          final String gifPath = files != null && !files.isEmpty() ? files.get(0).getFile().local.path : null;
+          if (gifPath != null) {
+            UI.showToast(R.string.XgramGifStickerMaking, Toast.LENGTH_SHORT);
+            com.fahadali.xgram.chats.XgramGifSticker.make(gifPath, stickerPath -> {
+              if (isDestroyed()) {
+                return;
+              }
+              if (stickerPath != null) {
+                sendSticker(stickerPath, true, Td.newSendOptions());
+              } else {
+                UI.showToast(R.string.XgramGifStickerFailed, Toast.LENGTH_SHORT);
+              }
+            });
+          }
+        }
+        return true;
       } else if (id == R.id.btn_saveGif) {
         if (selectedMessageTag != null) {
           if (!selectedMessage.canBeSaved()) {

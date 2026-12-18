@@ -412,4 +412,5 @@
   <item type="id" name="btn_xgramFeedHide" />
   <item type="id" name="btn_xgramFeedInterests" />
   <item type="id" name="btn_xgramNotSpam" />
+  <item type="id" name="btn_xgramGifSticker" />
 </resources>
