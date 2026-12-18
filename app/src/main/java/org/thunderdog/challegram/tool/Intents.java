@@ -829,6 +829,9 @@ public class Intents {
     try {
       String scheme = uri.getScheme() != null ? uri.getScheme().toLowerCase(Locale.ROOT) : "";
       if (Config.IN_APP_BROWSER_AVAILABLE && (ignoreSetting || org.thunderdog.challegram.unsorted.Settings.instance().useInAppBrowser()) && !scheme.equals("tel")) {
+        if (xgramOpenInNativeApp(context, uri, scheme)) {
+          return true;
+        }
         Intent share = new Intent(UI.getContext(), TGShareBroadcastReceiver.class);
         share.setAction(Intent.ACTION_SEND);
 
@@ -867,6 +870,34 @@ public class Intents {
       Log.e("Cant launch CustomTabs client", t);
     }
     return false;
+  }
+
+  /**
+   * XGram, as Telegram: a link that an installed app handles (YouTube, Instagram, Maps…) opens in that app, in its own
+   * task. Opened through the in-app browser it was handed on from there and landed inside XGram's task: on top of
+   * XGram, missing from Recents, and only left with Back, Back, Back. Android 11+ (FLAG_ACTIVITY_REQUIRE_NON_BROWSER).
+   */
+  private static boolean xgramOpenInNativeApp (Activity context, Uri uri, String scheme) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !("http".equals(scheme) || "https".equals(scheme)) || TD.isTelegramMeHost(uri)) {
+      return false;
+    }
+    try {
+      final Intent intent = new Intent(Intent.ACTION_VIEW, uri)
+        .addCategory(Intent.CATEGORY_BROWSABLE)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_REQUIRE_NON_BROWSER);
+      final ResolveInfo info = context.getPackageManager().resolveActivity(intent, 0);
+      if (info != null && info.activityInfo != null && BuildConfig.APPLICATION_ID.equals(info.activityInfo.packageName)) {
+        return false; // XGram itself
+      }
+      com.fahadali.xgram.layout.XgramOpenBeside.apply(intent);
+      context.startActivity(intent);
+      return true;
+    } catch (android.content.ActivityNotFoundException e) {
+      return false; // only browsers: the in-app browser opens it
+    } catch (Throwable t) {
+      Log.w("XGram: native app for a link", t);
+      return false;
+    }
   }
 
   /** XGram M3E r5: the request code of the partial Custom Tab (its result is ignored). */
