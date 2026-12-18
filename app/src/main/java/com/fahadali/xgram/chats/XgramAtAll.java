@@ -164,7 +164,7 @@ public final class XgramAtAll {
           return;
         }
         UI.post(stop);
-        tdlib.client().send(new TdApi.PinChatMessage(chatId, message.id, false, false), tdlib.typedOkHandler());
+        tdlib.send(new TdApi.PinChatMessage(chatId, message.id, false, false), tdlib.typedOkHandler());
       }
     };
     tdlib.listeners().subscribeToMessageUpdates(chatId, holder[0]);
