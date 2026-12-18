@@ -13084,6 +13084,7 @@ public class MessagesController extends ViewController<MessagesController.Argume
     sendText(msg, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, false);
   }
 
+  private boolean xgramAtAllReady; // XGram: the @all of this send is handled (XgramAtAll)
   private int xgramLongTextMode; // XGram: 0 ask, 1 in parts, 2 as a file (the next sendText only)
   private boolean xgramPaidConfirmed; // XGram: the next sendText was paid for (XgramPaidMessages)
 
@@ -13111,6 +13112,21 @@ public class MessagesController extends ViewController<MessagesController.Argume
     }
     if (!hasSendBasicMessagePermission()) {
       context().tooltipManager().builder(sendButton != null ? sendButton : inputView).show(tdlib, R.string.MessageInputTextDisabledHint).hideDelayed();
+      return;
+    }
+    // XGram: @all in a group: a loud pin when I can pin, else a hidden mention of every member
+    if (!xgramAtAllReady && com.fahadali.xgram.chats.XgramAtAll.wants(tdlib, chat, msg)) {
+      com.fahadali.xgram.chats.XgramAtAll.prepare(tdlib, chat, msg, prepared -> {
+        if (isDestroyed()) {
+          return;
+        }
+        xgramAtAllReady = true;
+        try {
+          sendText(prepared, clearInput, allowDice, allowReply, allowLinkPreview, initialSendOptions, xgramMayHold);
+        } finally {
+          xgramAtAllReady = false;
+        }
+      });
       return;
     }
 
