@@ -1388,6 +1388,7 @@ public final class XgramStoryViewer extends ViewController<Void> implements Popu
     @Override
     protected void onMeasure (int widthMeasureSpec, int heightMeasureSpec) {
       applyInsets(MeasureSpec.getSize(heightMeasureSpec));
+      layoutMediaBox(MeasureSpec.getSize(widthMeasureSpec), MeasureSpec.getSize(heightMeasureSpec));
       super.onMeasure(widthMeasureSpec, heightMeasureSpec);
     }
 
@@ -1429,6 +1430,44 @@ public final class XgramStoryViewer extends ViewController<Void> implements Popu
         lastBottom = bottom;
         headerBox.setPadding(0, top + Screen.dp(6f), 0, 0);
         bottomBox.setPadding(0, 0, 0, bottom + Screen.dp(8f));
+      }
+    }
+
+    /**
+     * As in Telegram: the story in a 9:16 card with rounded corners right under the status bar (the header over its
+     * top), the reply bar under it; not the whole screen with the frame floating in the middle.
+     */
+    private void layoutMediaBox (int width, int height) {
+      if (width <= 0 || height <= 0) {
+        return;
+      }
+      final int top = Math.max(0, lastTop);
+      final int room = Math.max(1, height - top - Math.max(0, lastBottom));
+      int boxHeight = Math.round(width * 16f / 9f), boxWidth = width;
+      if (boxHeight > room) {
+        boxHeight = room;
+        boxWidth = Math.round(room * 9f / 16f);
+      }
+      for (View box : new View[] {mediaView, videoFrame}) {
+        if (box == null) {
+          continue;
+        }
+        final FrameLayout.LayoutParams params = (FrameLayout.LayoutParams) box.getLayoutParams();
+        if (params.width != boxWidth || params.height != boxHeight || params.topMargin != top) {
+          params.width = boxWidth;
+          params.height = boxHeight;
+          params.topMargin = top;
+          params.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        }
+        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.LOLLIPOP && !box.getClipToOutline()) {
+          box.setOutlineProvider(new android.view.ViewOutlineProvider() {
+            @Override
+            public void getOutline (View view, android.graphics.Outline outline) {
+              outline.setRoundRect(0, 0, view.getWidth(), view.getHeight(), Screen.dp(12f));
+            }
+          });
+          box.setClipToOutline(true);
+        }
       }
     }
 
