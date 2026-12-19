@@ -197,7 +197,9 @@ public final class XgramStoryPost {
       Bitmap photo = ImageDecoder.decodeBitmap(source, (decoder, info, src) -> {
         decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
         int w = info.getSize().getWidth(), h = info.getSize().getHeight();
-        float scale = Math.min(1f, 2160f / Math.max(w, h));
+        // decoded straight at the size it takes in the 1080x1920 frame: the decoder scales down cleanly, where drawing
+        // a bigger bitmap down later went soft and jagged
+        float scale = Math.min(1f, Math.min(1080f / w, 1920f / h));
         if (scale < 1f) {
           decoder.setTargetSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
         }
@@ -238,7 +240,7 @@ public final class XgramStoryPost {
       }
       File file = new File(dir, "story_" + System.currentTimeMillis() + ".jpg");
       try (FileOutputStream out = new FileOutputStream(file)) {
-        frame.compress(Bitmap.CompressFormat.JPEG, 90, out);
+        frame.compress(Bitmap.CompressFormat.JPEG, 97, out); // Telegram compresses it again: start from the best
       }
       frame.recycle();
       return file.getAbsolutePath();
