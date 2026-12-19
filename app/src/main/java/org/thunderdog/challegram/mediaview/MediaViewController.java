@@ -852,8 +852,12 @@ public class MediaViewController extends ViewController<MediaViewController.Args
 
   private void checkCaptionButtonsY () {
     final float offset = keyboardFrameLayout != null && keyboardFrameLayout.getVisibility() == View.VISIBLE && keyboardFrameLayout.getParent() != null ? keyboardFrameLayout.getMeasuredHeight() : 0;
-    captionEmojiButton.setTranslationY(-offset);
-    captionDoneButton.setTranslationY(-offset);
+    // XGram: in the filled caption field the buttons center on the text's last line (bottom-aligned 52dp buttons sat
+    // a few px below the field's middle)
+    final float buttonLift = xgramGalleryToolbar() && captionView != null ?
+      Math.max(0f, Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.FIELD_INSET_V_DP) + captionView.getPaddingBottom() + captionView.getLineHeight() / 2f - Screen.dp(52f) / 2f) : 0f;
+    captionEmojiButton.setTranslationY(-offset - buttonLift);
+    captionDoneButton.setTranslationY(-offset - buttonLift);
     captionWrapView.setTranslationY(-offset);
     if (inlineResultsView != null) {
       inlineResultsView.updatePosition(true);
