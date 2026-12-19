@@ -11404,6 +11404,9 @@ public class MediaViewController extends ViewController<MediaViewController.Args
       // The field's insets pad the row (as its InsetDrawable background does on its own), so the input sits inside the field
       final int fieldInsetH = Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.FIELD_INSET_H_DP), fieldInsetV = Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.FIELD_INSET_V_DP);
       captionWrapView.setPadding(fieldInsetH, fieldInsetV, fieldInsetH, fieldInsetV);
+      // and the emoji and done buttons sit inside the field too, beside the text, not at the screen's edges
+      ((ViewGroup.MarginLayoutParams) captionEmojiButton.getLayoutParams()).leftMargin = fieldInsetH;
+      ((ViewGroup.MarginLayoutParams) captionDoneButton.getLayoutParams()).rightMargin = fieldInsetH;
     } else {
     captionWrapView.setBackgroundColor(Theme.getColor(ColorId.transparentEditor));
     }
