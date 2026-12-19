@@ -1023,6 +1023,9 @@
   <string name="XgramStoryPostItem">Post a story</string>
   <string name="XgramStoryNew">New story</string>
   <string name="XgramFabNewStory">New Story</string>
+  <string name="XgramStoryFill">Fill</string>
+  <string name="XgramStoryFit">Fit</string>
+  <string name="XgramStoryNext">Next</string>
   <string name="XgramStoryPreparing">Getting the photo ready…</string>
   <string name="XgramStoryPhotoError">Couldn\'t open that photo</string>
   <string name="XgramStoryPostTo">Post to</string>

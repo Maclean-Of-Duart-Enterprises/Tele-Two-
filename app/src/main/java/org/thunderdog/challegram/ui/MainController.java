@@ -298,44 +298,45 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
     });
     checkComposeWrapPaddings();
+    final int xgramFabCount = com.fahadali.xgram.XgramSettings.instance().showStories() ? 6 : 5; // XGram: New Story only with stories shown
     composeWrap.initWithList(this,
       ColorId.circleButtonActive,
       ColorId.circleButtonActiveIcon,
-      new int[]{
+      java.util.Arrays.copyOf(new int[]{
         R.id.btn_float_compose,
         R.id.btn_float_newSecretChat,
         R.id.btn_float_newChannel,
         R.id.btn_float_newGroup,
         R.id.btn_float_newChat,
         R.id.btn_xgramPostStory // XGram: New Story, at the top
-      }, new int[]{
+      }, xgramFabCount), java.util.Arrays.copyOf(new int[]{
         R.drawable.baseline_create_24,
         R.drawable.baseline_lock_24,
         R.drawable.baseline_bullhorn_24,
         R.drawable.baseline_group_24,
         R.drawable.baseline_person_24,
         R.drawable.baseline_camera_alt_24
-      }, new int[]{
+      }, xgramFabCount), java.util.Arrays.copyOf(new int[]{
         ColorId.circleButtonRegular,
         ColorId.circleButtonNewSecret,
         ColorId.circleButtonNewChannel,
         ColorId.circleButtonNewGroup,
         ColorId.circleButtonNewChat,
         ColorId.circleButtonNewChat
-      }, new int[] {
+      }, xgramFabCount), java.util.Arrays.copyOf(new int[] {
         ColorId.circleButtonRegularIcon,
         ColorId.circleButtonNewSecretIcon,
         ColorId.circleButtonNewChannelIcon,
         ColorId.circleButtonNewGroupIcon,
         ColorId.circleButtonNewChatIcon,
         ColorId.circleButtonNewChatIcon
-      }, new int[]{
+      }, xgramFabCount), java.util.Arrays.copyOf(new int[]{
         R.string.NewSecretChat,
         R.string.NewChannel,
         R.string.NewGroup,
         R.string.NewChat,
         R.string.XgramFabNewStory
-      }, false);
+      }, xgramFabCount - 1), false);
     composeWrap.setCallback(this);
     if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
       // XGram: an extended FAB (icon and "New chat") at the top of the chat list that shrinks once the list scrolls
@@ -1197,7 +1198,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       c.initWithMode(ContactsController.MODE_NEW_CHAT);
       navigateTo(c);
     } else if (id == R.id.btn_xgramPostStory) {
-      com.fahadali.xgram.stories.XgramStoryPost.start(context, tdlib); // XGram: New Story
+      com.fahadali.xgram.stories.XgramStoryPost.start(context, tdlib); // XGram: New Story (hidden with Show stories off)
     }
     return true;
   }

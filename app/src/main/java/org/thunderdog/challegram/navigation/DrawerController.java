@@ -898,7 +898,7 @@ public class DrawerController extends ViewController<Void> implements
       // XGram: Activity (every mention, reply and reaction), with its count
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramActivity, com.fahadali.xgram.appearance.XgramExpressive.isEnabled() ? R.drawable.outline_notifications_24 : R.drawable.baseline_notifications_24, R.string.XgramActivity));
     }
-    if (!xgram.drawerItemHidden("story")) {
+    if (!xgram.drawerItemHidden("story") && xgram.showStories()) { // Show stories off hides every way to stories
       items.add(new ListItem(ListItem.TYPE_DRAWER_ITEM, R.id.btn_xgramPostStory, R.drawable.baseline_camera_alt_24, R.string.XgramStoryPostItem)); // XGram: post a story
     }
     if (!xgram.drawerItemHidden("contacts")) {

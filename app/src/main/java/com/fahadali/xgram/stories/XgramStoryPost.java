@@ -156,20 +156,28 @@ public final class XgramStoryPost {
       }
       UI.showToast(R.string.XgramStoryPreparing, Toast.LENGTH_SHORT);
       new Thread(() -> {
-        String path = render(activity, uri);
+        // Placed in the 9:16 frame by hand first (pinch, drag, double-tap to fill), as in Telegram
+        final Bitmap photo = decodeForFraming(activity, uri);
         UI.post(() -> {
-          if (path == null) {
+          if (photo == null) {
             UI.showToast(R.string.XgramStoryPhotoError, Toast.LENGTH_LONG);
             return;
           }
-          Draft d = new Draft();
-          d.photoPath = path;
-          d.chatIds = chatIds;
-          d.chatId = chatIds[0]; // My story
-          draft = d;
-          if (activity.navigation() != null) {
-            activity.navigation().navigateTo(XgramComposeController.create(activity, tdlib, XgramPage.STORY_POST));
-          }
+          XgramStoryFramer.show(activity, photo, storyDir(activity), path -> {
+            photo.recycle();
+            if (path == null) {
+              UI.showToast(R.string.XgramStoryPhotoError, Toast.LENGTH_LONG);
+              return;
+            }
+            Draft d = new Draft();
+            d.photoPath = path;
+            d.chatIds = chatIds;
+            d.chatId = chatIds[0]; // My story
+            draft = d;
+            if (activity.navigation() != null) {
+              activity.navigation().navigateTo(XgramComposeController.create(activity, tdlib, XgramPage.STORY_POST));
+            }
+          });
         });
       }, "XgramStoryPhoto").start();
     });
@@ -187,6 +195,39 @@ public final class XgramStoryPost {
       }
     }
     return false;
+  }
+
+  /** The picked photo, at most twice the story's size (room to zoom in), or null. */
+  @Nullable
+  private static Bitmap decodeForFraming (BaseActivity activity, Uri uri) {
+    try {
+      ImageDecoder.Source source = ImageDecoder.createSource(activity.getContentResolver(), uri);
+      return ImageDecoder.decodeBitmap(source, (decoder, info, src) -> {
+        decoder.setAllocator(ImageDecoder.ALLOCATOR_SOFTWARE);
+        int w = info.getSize().getWidth(), h = info.getSize().getHeight();
+        float scale = Math.min(1f, 3840f / Math.max(w, h));
+        if (scale < 1f) {
+          decoder.setTargetSize(Math.max(1, Math.round(w * scale)), Math.max(1, Math.round(h * scale)));
+        }
+      });
+    } catch (Throwable t) {
+      return null;
+    }
+  }
+
+  /** Where framed stories are saved; ones older than 3 days are cleared. */
+  private static File storyDir (BaseActivity activity) {
+    File dir = new File(activity.getFilesDir(), "xgram_story");
+    File[] old = dir.listFiles();
+    if (old != null) {
+      for (File f : old) {
+        if (System.currentTimeMillis() - f.lastModified() > 3L * 24 * 60 * 60 * 1000) {
+          //noinspection ResultOfMethodCallIgnored
+          f.delete();
+        }
+      }
+    }
+    return dir;
   }
 
   /** The photo in a 1080x1920 frame (JPEG), or null. */

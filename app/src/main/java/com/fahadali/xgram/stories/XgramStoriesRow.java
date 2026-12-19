@@ -109,6 +109,13 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
     }
   };
 
+  // Show stories off hides the row at once (and back on brings it)
+  private final XgramSettings.Listener settingsListener = key -> {
+    if (XgramSettings.KEY_SHOW_STORIES.equals(key)) {
+      UI.post(this::rebuild);
+    }
+  };
+
   public XgramStoriesRow (Context context, Tdlib tdlib, ViewController<?> owner, View pager, Runnable onItemsChanged) {
     super(context);
     this.tdlib = tdlib;
@@ -132,6 +139,7 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
       tdlib.listeners().subscribeToChatUpdates(self, selfListener);
     }
     tdlib.listeners().xgramAddStoryListener(storyListener);
+    XgramSettings.instance().addListener(settingsListener);
     tdlib.getStoryList(new TdApi.StoryListMain()).initializeList(null, listListener, items -> UI.post(() -> setOthers(items)), 20, null);
     requestMine();
   }
@@ -196,6 +204,9 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
   }
 
   private void rebuild () {
+    if (destroyed) {
+      return;
+    }
     for (int i = 0; i < row.getChildCount(); i++) {
       View child = row.getChildAt(i);
       if (child instanceof Item) {
@@ -268,6 +279,7 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
       tdlib.listeners().unsubscribeFromChatUpdates(self, selfListener);
     }
     tdlib.listeners().xgramRemoveStoryListener(storyListener);
+    XgramSettings.instance().removeListener(settingsListener);
     for (int i = 0; i < row.getChildCount(); i++) {
       View child = row.getChildAt(i);
       if (child instanceof Item) {
