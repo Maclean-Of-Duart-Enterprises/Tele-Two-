@@ -341,6 +341,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     xgramUpdateComposeVisibility();
     xgramConnSetup(); // XGram M3E: connection pill and snackbar
     xgramContentView = contentView;
+    xgramStoriesRowSetup(contentView, pager); // XGram: the stories row at the top of the chat list
     xgramUpdateNavBar(); // XGram: the bottom navigation bar of narrow windows (Chat list > Navigation)
     // XGram M3E: the floating navigation toolbar's morph follows a finger dragging the pages (XgramNavToolbar)
     pager.addOnPageChangeListener(new androidx.viewpager.widget.ViewPager.SimpleOnPageChangeListener() {
@@ -1001,6 +1002,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     xgramSearching = true; // XGram
     xgramConnUpdateSuppressed();
     xgramUpdateNavBarHidden();
+    xgramStoriesRowCheck(true);
   }
 
   @Override
@@ -1010,6 +1012,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     xgramSearching = false; // XGram
     xgramConnUpdateSuppressed();
     xgramUpdateNavBarHidden();
+    xgramStoriesRowCheck(true);
   }
 
   // XGram M3E: no connection pill while chats are selected (the selection app bar is up)
@@ -1018,6 +1021,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   protected void onEnterSelectMode () {
     super.onEnterSelectMode();
     xgramSelecting = true;
+    xgramStoriesRowCheck(true);
     xgramConnUpdateSuppressed();
     xgramUpdateNavBarHidden(); // XGram: the selection takes the bottom (its floating toolbar, the counter)
     if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled() && composeWrap != null && !inSearchMode()) {
@@ -1030,6 +1034,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   public void onLeaveSelectMode () {
     super.onLeaveSelectMode();
     xgramSelecting = false;
+    xgramStoriesRowCheck(true);
     xgramConnUpdateSuppressed();
     xgramUpdateNavBarHidden();
     if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled() && composeWrap != null && !inSearchMode()) {
@@ -1253,6 +1258,7 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void onPageSelected (int position, int actualPosition) {
     com.fahadali.xgram.appearance.XgramMotion.notifyActive(getCurrentPagerItem());
+    xgramStoriesRowCheck(true); // XGram: the stories row follows the page's list
     xgramRailPageChanged(); // XGram M3E: the app bar title and the rail's pill follow the page
     if (!inSearchMode()) {
       composeWrap.show();
@@ -1289,6 +1295,42 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       }
     }
     context.notifyBackPressAvailabilityChanged();
+  }
+
+  // XGram: the stories row (com.fahadali.xgram.stories.XgramStoriesRow): under the app bar, out while the current page
+  // is a chat list scrolled to its top (the hidden archive may wait above), folded up behind the app bar otherwise
+
+  private @Nullable com.fahadali.xgram.stories.XgramStoriesRow xgramStoriesRow;
+
+  private void xgramStoriesRowSetup (FrameLayoutFix contentView, View pager) {
+    xgramStoriesRow = new com.fahadali.xgram.stories.XgramStoriesRow(context, tdlib, this, pager, () -> xgramStoriesRowCheck(true));
+    FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, com.fahadali.xgram.stories.XgramStoriesRow.heightPx(), Gravity.TOP);
+    params.topMargin = ((ViewGroup.MarginLayoutParams) pager.getLayoutParams()).topMargin;
+    contentView.addView(xgramStoriesRow, contentView.indexOfChild(pager) + 1, params);
+  }
+
+  private void xgramStoriesRowCheck (boolean animated) {
+    if (xgramStoriesRow == null) {
+      return;
+    }
+    if (getViewPager() != null) {
+      final int top = ((ViewGroup.MarginLayoutParams) getViewPager().getLayoutParams()).topMargin;
+      final ViewGroup.MarginLayoutParams params = (ViewGroup.MarginLayoutParams) xgramStoriesRow.getLayoutParams();
+      if (params != null && params.topMargin != top) {
+        params.topMargin = top;
+        xgramStoriesRow.setLayoutParams(params);
+      }
+    }
+    boolean atTop = false;
+    final ViewController<?> c = getCurrentPagerItem();
+    if (c instanceof ChatsController && c instanceof RecyclerViewProvider && !inSearchMode() && !xgramSelecting) {
+      final RecyclerView recyclerView = ((RecyclerViewProvider) c).provideRecyclerView();
+      if (recyclerView != null && recyclerView.getLayoutManager() instanceof androidx.recyclerview.widget.LinearLayoutManager) {
+        final int first = ((androidx.recyclerview.widget.LinearLayoutManager) recyclerView.getLayoutManager()).findFirstCompletelyVisibleItemPosition();
+        atTop = first <= 1; // the first chat in full (the hidden archive above it), or nothing laid out yet
+      }
+    }
+    xgramStoriesRow.setExpanded(atTop, animated);
   }
 
   /** XGram M3E: the extended FAB's label, the page's own action ("New chat", "Call"); 0 for a plain FAB. */
@@ -2016,6 +2058,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
   @Override
   public void destroy () {
     super.destroy();
+    if (xgramStoriesRow != null) {
+      xgramStoriesRow.performDestroy(); // XGram
+    }
     com.fahadali.xgram.appearance.XgramMotion.removeLiftListener(xgramFabLift); // XGram: extended FAB
     com.fahadali.xgram.XgramSettings.instance().removeListener(xgramSettingsListener); // XGram
     com.fahadali.xgram.activity.XgramActivityBadge.instance().removeListener(xgramActivityBadgeListener); // XGram
@@ -3145,6 +3190,9 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
           if (Math.abs(lastY - lastShowY) > Screen.getTouchSlopBig()) {
             lastY = 0;
             lastShowY = 0;
+          }
+          if (c == getCurrentPagerItem()) {
+            xgramStoriesRowCheck(true); // XGram: the stories row folds away once the list leaves the top
           }
         }
       });
