@@ -73,6 +73,25 @@ public final class XgramStoryPost {
 
   /** From the side menu: which chats can post (you, your channels), then the photo, then the page. */
   public static void start (@NonNull BaseActivity activity, @NonNull Tdlib tdlib) {
+    // With a story of yours up, Post a story asks first: see it (with its viewers in its ⋮) or post another
+    final org.thunderdog.challegram.navigation.ViewController<?> current = activity.navigation() != null ? activity.navigation().getCurrentStackItem() : null;
+    if (current != null && com.fahadali.xgram.chats.XgramStories.hasStories(tdlib, tdlib.selfChatId())) {
+      current.showOptions(null, new int[] {R.id.btn_xgramStoryViewMine, R.id.btn_xgramStoryPostNew},
+        new String[] {Lang.getString(R.string.XgramStoryViewMine), Lang.getString(R.string.XgramStoryPostItem)}, null,
+        new int[] {R.drawable.baseline_visibility_24, R.drawable.baseline_camera_alt_24}, (itemView, id) -> {
+          if (id == R.id.btn_xgramStoryViewMine) {
+            com.fahadali.xgram.chats.XgramStories.open(current, tdlib.selfChatId());
+          } else {
+            choose(activity, tdlib);
+          }
+          return true;
+        });
+      return;
+    }
+    choose(activity, tdlib);
+  }
+
+  private static void choose (@NonNull BaseActivity activity, @NonNull Tdlib tdlib) {
     tdlib.send(new TdApi.GetChatsToPostStories(), (chats, error) -> {
       // Your own story always first (Telegram's list may leave it out), then your channels and groups
       long self = tdlib.selfChatId();

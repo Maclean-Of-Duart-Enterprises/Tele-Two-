@@ -1026,6 +1026,7 @@
   <string name="XgramStoryPhotoError">Couldn\'t open that photo</string>
   <string name="XgramStoryPostTo">Post to</string>
   <string name="XgramStoryMine">My story</string>
+  <string name="XgramStoryViewMine">View my story</string>
   <string name="XgramStoryCaption">Caption</string>
   <string name="XgramStoryCaptionHint">Add a caption…</string>
   <string name="XgramStoryOptions">Options</string>

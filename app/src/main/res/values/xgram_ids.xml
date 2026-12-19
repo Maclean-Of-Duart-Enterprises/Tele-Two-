@@ -154,6 +154,8 @@
   <item type="id" name="btn_xgramZalgoFilter" />
   <item type="id" name="btn_xgramGhostAskStories" />
   <item type="id" name="btn_xgramStoryGhost" />
+  <item type="id" name="btn_xgramStoryViewMine" />
+  <item type="id" name="btn_xgramStoryPostNew" />
   <item type="id" name="btn_xgramStoryNormal" />
   <item type="id" name="btn_xgramHideListEmojiStatus" />
   <item type="id" name="btn_xgramGhostThisAccount" />
