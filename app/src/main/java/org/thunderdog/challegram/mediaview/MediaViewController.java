@@ -854,8 +854,8 @@ public class MediaViewController extends ViewController<MediaViewController.Args
     final float offset = keyboardFrameLayout != null && keyboardFrameLayout.getVisibility() == View.VISIBLE && keyboardFrameLayout.getParent() != null ? keyboardFrameLayout.getMeasuredHeight() : 0;
     // XGram: in the filled caption field the buttons center on the text's last line (bottom-aligned 52dp buttons sat
     // a few px below the field's middle)
-    final float buttonLift = xgramGalleryToolbar() && captionView != null ?
-      Math.max(0f, Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.FIELD_INSET_V_DP) + captionView.getPaddingBottom() + captionView.getLineHeight() / 2f - Screen.dp(52f) / 2f) : 0f;
+    final float buttonLift = xgramGalleryToolbar() && captionView instanceof android.widget.TextView ?
+      Math.max(0f, Screen.dp(com.fahadali.xgram.appearance.XgramW2MediaViewer.FIELD_INSET_V_DP) + captionView.getPaddingBottom() + (captionView instanceof android.widget.TextView ? ((android.widget.TextView) captionView).getLineHeight() : 0) / 2f - Screen.dp(52f) / 2f) : 0f;
     captionEmojiButton.setTranslationY(-offset - buttonLift);
     captionDoneButton.setTranslationY(-offset - buttonLift);
     captionWrapView.setTranslationY(-offset);
