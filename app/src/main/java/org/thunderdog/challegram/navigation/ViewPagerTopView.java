@@ -1738,7 +1738,9 @@ public class ViewPagerTopView extends FrameLayoutFix implements RtlCheckListener
         factor = 0f;
       }
     }
-    return factor;
+    // XGram: Expressive pages settle on a spring that overshoots the tab: past 1 the badge's alpha overflowed (it
+    // vanished for a moment right after a tap), so the factor stays in its range
+    return MathUtils.clamp(factor);
   }
 
   private static final CounterAlphaProvider DEFAULT_COUNTER_ALPHA_PROVIDER = new CounterAlphaProvider() {
