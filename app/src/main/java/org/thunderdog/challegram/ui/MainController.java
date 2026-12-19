@@ -306,30 +306,35 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
         R.id.btn_float_newSecretChat,
         R.id.btn_float_newChannel,
         R.id.btn_float_newGroup,
-        R.id.btn_float_newChat
+        R.id.btn_float_newChat,
+        R.id.btn_xgramPostStory // XGram: New Story, at the top
       }, new int[]{
         R.drawable.baseline_create_24,
         R.drawable.baseline_lock_24,
         R.drawable.baseline_bullhorn_24,
         R.drawable.baseline_group_24,
-        R.drawable.baseline_person_24
+        R.drawable.baseline_person_24,
+        R.drawable.baseline_camera_alt_24
       }, new int[]{
         ColorId.circleButtonRegular,
         ColorId.circleButtonNewSecret,
         ColorId.circleButtonNewChannel,
         ColorId.circleButtonNewGroup,
+        ColorId.circleButtonNewChat,
         ColorId.circleButtonNewChat
       }, new int[] {
         ColorId.circleButtonRegularIcon,
         ColorId.circleButtonNewSecretIcon,
         ColorId.circleButtonNewChannelIcon,
         ColorId.circleButtonNewGroupIcon,
+        ColorId.circleButtonNewChatIcon,
         ColorId.circleButtonNewChatIcon
       }, new int[]{
         R.string.NewSecretChat,
         R.string.NewChannel,
         R.string.NewGroup,
-        R.string.NewChat
+        R.string.NewChat,
+        R.string.XgramFabNewStory
       }, false);
     composeWrap.setCallback(this);
     if (com.fahadali.xgram.appearance.XgramExpressive.isEnabled()) {
@@ -1191,6 +1196,8 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
       ContactsController c = new ContactsController(context, tdlib);
       c.initWithMode(ContactsController.MODE_NEW_CHAT);
       navigateTo(c);
+    } else if (id == R.id.btn_xgramPostStory) {
+      com.fahadali.xgram.stories.XgramStoryPost.start(context, tdlib); // XGram: New Story
     }
     return true;
   }
@@ -1306,7 +1313,10 @@ public class MainController extends ViewPagerController<Void> implements Menu, M
     xgramStoriesRow = new com.fahadali.xgram.stories.XgramStoriesRow(context, tdlib, this, pager, () -> xgramStoriesRowCheck(true));
     FrameLayoutFix.LayoutParams params = FrameLayoutFix.newParams(ViewGroup.LayoutParams.MATCH_PARENT, com.fahadali.xgram.stories.XgramStoriesRow.heightPx(), Gravity.TOP);
     params.topMargin = ((ViewGroup.MarginLayoutParams) pager.getLayoutParams()).topMargin;
-    contentView.addView(xgramStoriesRow, contentView.indexOfChild(pager) + 1, params);
+    // In the pager's own parent (its wrap, with the Expressive corners), right over it: the pager isn't a child of
+    // contentView, where the row landed under everything
+    final ViewGroup pagerParent = pager.getParent() instanceof ViewGroup ? (ViewGroup) pager.getParent() : contentView;
+    pagerParent.addView(xgramStoriesRow, pagerParent.indexOfChild(pager) + 1, params);
   }
 
   private void xgramStoriesRowCheck (boolean animated) {

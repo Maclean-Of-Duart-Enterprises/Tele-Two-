@@ -156,6 +156,9 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
     setTranslationY(-h * (1f - factor));
     setAlpha(factor);
     pager.setTranslationY(h * factor);
+    if (pager.getParent() instanceof View) {
+      ((View) pager.getParent()).invalidate(); // the Expressive corners follow the pager's top
+    }
   }
 
   private void reload () {
@@ -248,8 +251,13 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
 
   @Override
   public void draw (@NonNull Canvas c) {
-    c.drawColor(Theme.getColor(ColorId.filling)); // the chat list's own colour, under the app bar
+    c.drawColor(backgroundColor());
     super.draw(c);
+  }
+
+  /** Expressive: on the app bar's layer, above the chat list's rounded container; classic: the chat list's white. */
+  private static int backgroundColor () {
+    return Theme.getColor(XgramExpressive.isEnabled() ? ColorId.headerBackground : ColorId.filling);
   }
 
   @Override
@@ -338,7 +346,7 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
       if (showPlus) {
         final float r = Screen.dp(10f);
         final float px = cx + Screen.dp(AVATAR_DP / 2f) * 0.7071f, py = cy + Screen.dp(AVATAR_DP / 2f) * 0.7071f;
-        c.drawCircle(px, py, r + Screen.dp(2f), Paints.fillingPaint(Theme.getColor(ColorId.filling)));
+        c.drawCircle(px, py, r + Screen.dp(2f), Paints.fillingPaint(backgroundColor()));
         c.drawCircle(px, py, r, Paints.fillingPaint(XgramExpressive.isEnabled() ? XgramExpressive.color(XgramExpressive.PRIMARY) : Theme.getColor(ColorId.textLink)));
         final Paint plus = Paints.getProgressPaint(XgramExpressive.isEnabled() ? XgramExpressive.color(XgramExpressive.ON_PRIMARY) : 0xffffffff, Screen.dp(2f));
         final float arm = Screen.dp(5f);
