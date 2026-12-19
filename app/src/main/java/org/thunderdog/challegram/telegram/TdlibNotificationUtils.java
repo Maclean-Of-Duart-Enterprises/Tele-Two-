@@ -426,28 +426,80 @@ public class TdlibNotificationUtils {
 
   private static final java.util.Set<Integer> xgramShareTargetsPushed = java.util.Collections.synchronizedSet(new java.util.HashSet<>());
 
-  /** XGram: the first chats of the main list become share targets too (once per start), not only chats that notified. */
+  /**
+   * XGram: your frequent chats (Telegram's top chats: people, then groups; else the first chats of the main list) are
+   * Android's direct share targets, refreshed once per start, not only chats that notified. Before, the main list was
+   * often not loaded yet when this ran (no chats, and no retry until the next start), and a chat that already had a
+   * shortcut was never refreshed, so the share sheet's row emptied out over time.
+   */
   public static void xgramPushShareTargets (Tdlib tdlib) {
-    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !xgramShareTargetsPushed.add(tdlib.id())) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || xgramShareTargetsPushed.contains(tdlib.id())) {
       return;
     }
-    tdlib.send(new TdApi.GetChats(new TdApi.ChatListMain(), 6), (chats, error) -> {
-      if (chats == null) {
-        return;
-      }
-      new Thread(() -> {
-        for (long chatId : chats.chatIds) {
-          TdApi.Chat chat = tdlib.chat(chatId);
-          if (chat != null && !tdlib.isSelfChat(chatId)) {
-            try {
-              pushCustomShortcut(tdlib, chat);
-            } catch (Throwable t) {
-              Log.e("XGram: share target not pushed", t);
-            }
-          }
+    tdlib.send(new TdApi.GetTopChats(new TdApi.TopChatCategoryUsers(), 6), (users, error) -> {
+      tdlib.send(new TdApi.GetTopChats(new TdApi.TopChatCategoryGroups(), 3), (groups, error2) -> {
+        final java.util.LinkedHashSet<Long> chatIds = new java.util.LinkedHashSet<>();
+        if (users != null) {
+          for (long id : users.chatIds) chatIds.add(id);
         }
-      }, "XgramShareTargets").start();
+        if (groups != null) {
+          for (long id : groups.chatIds) chatIds.add(id);
+        }
+        if (!chatIds.isEmpty()) {
+          xgramPushShareTargets(tdlib, chatIds);
+          return;
+        }
+        // Frequent chats are off ("Suggest frequent contacts"): the first chats of the main list, once it's loaded
+        tdlib.send(new TdApi.LoadChats(new TdApi.ChatListMain(), 20), (ok, loadError) ->
+          tdlib.send(new TdApi.GetChats(new TdApi.ChatListMain(), 8), (chats, error3) -> {
+            if (chats != null) {
+              final java.util.LinkedHashSet<Long> ids = new java.util.LinkedHashSet<>();
+              for (long id : chats.chatIds) ids.add(id);
+              xgramPushShareTargets(tdlib, ids);
+            }
+          })
+        );
+      });
     });
+  }
+
+  private static void xgramPushShareTargets (Tdlib tdlib, java.util.Collection<Long> chatIds) {
+    if (chatIds.isEmpty() || !xgramShareTargetsPushed.add(tdlib.id())) {
+      return;
+    }
+    new Thread(() -> {
+      for (long chatId : chatIds) {
+        TdApi.Chat chat = tdlib.chat(chatId);
+        if (chat == null || tdlib.isSelfChat(chatId)) {
+          continue;
+        }
+        try {
+          xgramPushShareTarget(tdlib, chat);
+        } catch (Throwable t) {
+          Log.e("XGram: share target not pushed", t);
+        }
+      }
+    }, "XgramShareTargets").start();
+  }
+
+  @RequiresApi(Build.VERSION_CODES.R)
+  private static void xgramPushShareTarget (Tdlib tdlib, TdApi.Chat chat) {
+    Context context = AppContext.get();
+    String shortcutId = makeCustomShortcutId(tdlib, chat.id);
+    // An existing one is pushed again (fresh name and photo); a new one only while there's room, so it never
+    // pushes out the shortcut of a conversation that notified
+    if (!hasPlaceForShortcut(context, shortcutId, 1)) {
+      return;
+    }
+    pushShortcut(context, newChatShortcut(
+      context,
+      tdlib.id(),
+      shortcutId,
+      tdlib.chatTitle(chat),
+      tdlib.settings().getLocalChatId(chat.id),
+      0,
+      buildLargeIcon(tdlib, chat, false)
+    ));
   }
 
   private static final String KEY_PREFIX_SHORTCUT = "tgx_ns_";
