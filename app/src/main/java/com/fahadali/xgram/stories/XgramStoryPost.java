@@ -74,8 +74,20 @@ public final class XgramStoryPost {
   /** From the side menu: which chats can post (you, your channels), then the photo, then the page. */
   public static void start (@NonNull BaseActivity activity, @NonNull Tdlib tdlib) {
     // With a story of yours up, Post a story asks first: see it (with its viewers in its ⋮) or post another
+    // (asked from Telegram: your own stories aren't always known yet, and Show stories off must not hide them)
     final org.thunderdog.challegram.navigation.ViewController<?> current = activity.navigation() != null ? activity.navigation().getCurrentStackItem() : null;
-    if (current != null && com.fahadali.xgram.chats.XgramStories.hasStories(tdlib, tdlib.selfChatId())) {
+    if (current == null) {
+      choose(activity, tdlib);
+      return;
+    }
+    tdlib.send(new TdApi.GetChatActiveStories(tdlib.selfChatId()), (active, error) -> UI.post(() -> {
+      if (current.isDestroyed()) {
+        return;
+      }
+      if (active == null || active.stories == null || active.stories.length == 0) {
+        choose(activity, tdlib);
+        return;
+      }
       current.showOptions(null, new int[] {R.id.btn_xgramStoryViewMine, R.id.btn_xgramStoryPostNew},
         new String[] {Lang.getString(R.string.XgramStoryViewMine), Lang.getString(R.string.XgramStoryPostItem)}, null,
         new int[] {R.drawable.baseline_visibility_24, R.drawable.baseline_camera_alt_24}, (itemView, id) -> {
@@ -86,9 +98,7 @@ public final class XgramStoryPost {
           }
           return true;
         });
-      return;
-    }
-    choose(activity, tdlib);
+    }));
   }
 
   private static void choose (@NonNull BaseActivity activity, @NonNull Tdlib tdlib) {
