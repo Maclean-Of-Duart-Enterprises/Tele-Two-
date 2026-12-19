@@ -28,10 +28,13 @@ import androidx.annotation.Nullable;
 import com.fahadali.xgram.appearance.XgramExpressive;
 
 import org.drinkless.tdlib.TdApi;
+import org.thunderdog.challegram.data.TD;
 import org.thunderdog.challegram.emoji.Emoji;
+import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.theme.ColorId;
 import org.thunderdog.challegram.theme.Theme;
 import org.thunderdog.challegram.tool.Screen;
+import org.thunderdog.challegram.widget.CustomEmojiTextView;
 
 import tgx.td.Td;
 
@@ -47,6 +50,7 @@ public final class XgramSavedTagsBar extends HorizontalScrollView {
   }
 
   private final LinearLayout row;
+  private final Tdlib tdlib;
   private TdApi.SavedMessagesTag[] tags = new TdApi.SavedMessagesTag[0];
   private @Nullable TdApi.ReactionType selected;
   private @Nullable Callback callback;
@@ -55,8 +59,9 @@ public final class XgramSavedTagsBar extends HorizontalScrollView {
     return Screen.dp(48f);
   }
 
-  public XgramSavedTagsBar (Context context) {
+  public XgramSavedTagsBar (Context context, Tdlib tdlib) {
     super(context);
+    this.tdlib = tdlib;
     setHorizontalScrollBarEnabled(false);
     setOverScrollMode(OVER_SCROLL_NEVER);
     setClipToPadding(false);
@@ -110,19 +115,33 @@ public final class XgramSavedTagsBar extends HorizontalScrollView {
     }
   }
 
+  /** The tag's emoji as Telegram shows it: a custom emoji tag draws its own (animated) emoji, not a stand-in. */
+  private static CharSequence tagText (TdApi.SavedMessagesTag tag) {
+    final String emoji = emojiOf(tag.tag);
+    StringBuilder b = new StringBuilder(emoji);
+    if (!TextUtils.isEmpty(tag.label)) {
+      b.append(' ').append(tag.label);
+    }
+    if (tag.count > 0) {
+      b.append("  ").append(tag.count);
+    }
+    TdApi.TextEntity[] entities = tag.tag.getConstructor() == TdApi.ReactionTypeCustomEmoji.CONSTRUCTOR ?
+      new TdApi.TextEntity[] {new TdApi.TextEntity(0, emoji.length(), new TdApi.TextEntityTypeCustomEmoji(((TdApi.ReactionTypeCustomEmoji) tag.tag).customEmojiId))} :
+      new TdApi.TextEntity[0];
+    return TD.toCharSequence(new TdApi.FormattedText(b.toString(), entities));
+  }
+
   private void rebuild () {
+    for (int i = 0; i < row.getChildCount(); i++) {
+      if (row.getChildAt(i) instanceof CustomEmojiTextView) {
+        ((CustomEmojiTextView) row.getChildAt(i)).performDestroy(); // lets go of its custom emoji
+      }
+    }
     row.removeAllViews();
     for (TdApi.SavedMessagesTag tag : tags) {
-      TextView chip = new TextView(getContext());
-      StringBuilder b = new StringBuilder(emojiOf(tag.tag));
-      if (!TextUtils.isEmpty(tag.label)) {
-        b.append(' ').append(tag.label);
-      }
-      if (tag.count > 0) {
-        b.append("  ").append(tag.count);
-      }
-      chip.setText(Emoji.instance().replaceEmoji(b.toString()));
+      TextView chip = new CustomEmojiTextView(getContext(), tdlib);
       chip.setTextSize(TypedValue.COMPLEX_UNIT_DIP, 14f);
+      chip.setText(tagText(tag));
       chip.setGravity(Gravity.CENTER_VERTICAL);
       chip.setSingleLine(true);
       chip.setPadding(Screen.dp(12f), 0, Screen.dp(12f), 0);
