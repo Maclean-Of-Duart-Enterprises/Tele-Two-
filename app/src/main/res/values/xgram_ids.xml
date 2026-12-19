@@ -391,6 +391,7 @@
   <item type="id" name="btn_xgramStoryReply" />
   <item type="id" name="btn_xgramStoryViewers" />
   <item type="id" name="btn_xgramStoryDelete" />
+  <item type="id" name="btn_xgramStoryOpenChat" />
   <item type="id" name="btn_xgramMyStickerPacks" />
   <item type="id" name="btn_xgramStickerPackCreate" />
   <item type="id" name="btn_xgramStickerPackOpen" />

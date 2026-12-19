@@ -224,9 +224,23 @@ public final class XgramStoriesRow extends HorizontalScrollView implements Destr
     return false;
   }
 
+  /** The chats with stories up, in the row's order: yours first (when one is up), then everyone else's. */
+  private long[] chatOrder () {
+    final boolean mineUp = mine != null && mine.stories != null && mine.stories.length > 0;
+    final long[] order = new long[others.size() + (mineUp ? 1 : 0)];
+    int i = 0;
+    if (mineUp) {
+      order[i++] = tdlib.selfChatId();
+    }
+    for (TdApi.ChatActiveStories item : others) {
+      order[i++] = item.chatId;
+    }
+    return order;
+  }
+
   private void onItemClick (long chatId, boolean hasStories) {
     if (hasStories) {
-      XgramStories.open(owner, chatId);
+      XgramStories.open(owner, chatId, chatOrder()); // a sideways swipe goes on through the row's chats
     } else {
       XgramStoryPost.start(owner.context(), tdlib); // your own, none up: post one
     }

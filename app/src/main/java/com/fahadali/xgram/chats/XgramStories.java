@@ -11,26 +11,23 @@
  */
 package com.fahadali.xgram.chats;
 
+import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 
 import org.drinkless.tdlib.TdApi;
 import org.thunderdog.challegram.R;
-import org.thunderdog.challegram.mediaview.MediaViewController;
-import org.thunderdog.challegram.mediaview.data.MediaItem;
-import org.thunderdog.challegram.mediaview.data.MediaStack;
 import org.thunderdog.challegram.navigation.ViewController;
 import org.thunderdog.challegram.core.Lang;
 import org.thunderdog.challegram.telegram.Tdlib;
 import org.thunderdog.challegram.tool.UI;
 
-import java.util.ArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * XGram: stories, like official Telegram where Telegram X has none: a ring around the photo of a chat with active
- * stories (coloured while there is one you haven't seen), and its stories in the media viewer, one per page with the
- * caption (photos and videos), each marked as seen (openStory/closeStory) once it's shown, unless ghost mode hides it.
- * The viewer's ⋮ has the story's actions: React ❤ and Reply (someone else's), Viewers and Delete (yours).
+ * stories (coloured while there is one you haven't seen), and its stories in the story viewer
+ * ({@link com.fahadali.xgram.stories.XgramStoryViewer}), which marks each as seen once it's shown, unless ghost mode
+ * hides it.
  */
 public final class XgramStories {
   private XgramStories () { }
@@ -56,21 +53,81 @@ public final class XgramStories {
     return false;
   }
 
-  /** Opens the chat's active stories in the media viewer, starting at the first one not seen yet. */
+  /** Opens the chat's active stories in the story viewer, starting at the first one not seen yet. */
   public static void open (ViewController<?> c, long chatId) {
-    final Tdlib tdlib = c.tdlib();
+    open(c, chatId, null);
+  }
+
+  /**
+   * Opens the chat's active stories in the story viewer, starting at the first one not seen yet; a sideways swipe goes
+   * through the other chats of {@code chatOrder} (the stories row's order), each loaded when it's reached.
+   */
+  public static void open (ViewController<?> c, long chatId, @Nullable long[] chatOrder) {
+    fetch(c.tdlib(), chatId, (active, stories) -> {
+      if (c.isDestroyed()) {
+        return;
+      }
+      if (stories.length == 0) {
+        UI.showToast(R.string.XgramStoriesNone, android.widget.Toast.LENGTH_SHORT);
+        return;
+      }
+      com.fahadali.xgram.stories.XgramStoryViewer.open(c, chatOrder, chatId, active, stories);
+    });
+  }
+
+  /** Stories of a chat, as loaded: called on the UI thread; {@code stories} is empty when there are none. */
+  public interface StoriesCallback {
+    void onStories (@Nullable TdApi.ChatActiveStories active, @NonNull TdApi.Story[] stories);
+  }
+
+  /** Loads the chat's active stories (each one's content, GetStory), in their order. */
+  public static void fetch (Tdlib tdlib, long chatId, StoriesCallback callback) {
     final TdApi.ChatActiveStories known = tdlib.chatActiveStories(chatId);
     if (known != null && known.stories != null && known.stories.length > 0) {
-      load(c, chatId, known);
+      fetchStories(tdlib, chatId, known, callback);
       return;
     }
     tdlib.send(new TdApi.GetChatActiveStories(chatId), (stories, error) -> {
       if (stories != null && stories.stories != null && stories.stories.length > 0) {
-        load(c, chatId, stories);
+        fetchStories(tdlib, chatId, stories, callback);
       } else {
-        UI.showToast(R.string.XgramStoriesNone, android.widget.Toast.LENGTH_SHORT);
+        UI.post(() -> callback.onStories(stories, new TdApi.Story[0]));
       }
     });
+  }
+
+  private static void fetchStories (Tdlib tdlib, long chatId, TdApi.ChatActiveStories active, StoriesCallback callback) {
+    final int count = active.stories.length;
+    final TdApi.Story[] stories = new TdApi.Story[count];
+    final AtomicInteger left = new AtomicInteger(count);
+    for (int i = 0; i < count; i++) {
+      final int index = i;
+      tdlib.send(new TdApi.GetStory(chatId, active.stories[i].storyId, false), (story, error) -> {
+        stories[index] = story;
+        if (left.decrementAndGet() == 0) {
+          final TdApi.Story[] shown = compact(stories);
+          UI.post(() -> callback.onStories(active, shown));
+        }
+      });
+    }
+  }
+
+  /** The stories there is something to show of. */
+  private static TdApi.Story[] compact (TdApi.Story[] stories) {
+    int count = 0;
+    for (TdApi.Story story : stories) {
+      if (story != null && story.content != null) {
+        count++;
+      }
+    }
+    final TdApi.Story[] result = new TdApi.Story[count];
+    int i = 0;
+    for (TdApi.Story story : stories) {
+      if (story != null && story.content != null) {
+        result[i++] = story;
+      }
+    }
+    return result;
   }
 
   // XGram: story stealth mode (Telegram Premium): the account's story views stay hidden, from a few minutes back until a
@@ -114,45 +171,11 @@ public final class XgramStories {
     }));
   }
 
-  private static void load (ViewController<?> c, long chatId, TdApi.ChatActiveStories active) {
-    final Tdlib tdlib = c.tdlib();
-    final int count = active.stories.length;
-    final TdApi.Story[] stories = new TdApi.Story[count];
-    final AtomicInteger left = new AtomicInteger(count);
-    for (int i = 0; i < count; i++) {
-      final int index = i;
-      tdlib.send(new TdApi.GetStory(chatId, active.stories[i].storyId, false), (story, error) -> {
-        stories[index] = story;
-        if (left.decrementAndGet() == 0) {
-          c.runOnUiThreadOptional(() -> show(c, chatId, active, stories));
-        }
-      });
-    }
-  }
-
-  private static @Nullable MediaItem toItem (ViewController<?> c, TdApi.Story story) {
-    if (story == null || story.content == null) {
-      return null;
-    }
-    final TdApi.FormattedText caption = story.caption != null ? story.caption : new TdApi.FormattedText("", new TdApi.TextEntity[0]);
-    switch (story.content.getConstructor()) {
-      case TdApi.StoryContentPhoto.CONSTRUCTOR:
-        return new MediaItem(c.context(), c.tdlib(), ((TdApi.StoryContentPhoto) story.content).photo, caption);
-      case TdApi.StoryContentVideo.CONSTRUCTOR: {
-        final TdApi.StoryVideo video = ((TdApi.StoryContentVideo) story.content).video;
-        if (video == null || video.video == null) {
-          return null;
-        }
-        final TdApi.Video asVideo = new TdApi.Video((int) Math.round(video.duration), video.width, video.height, "story.mp4", "video/mp4", video.hasStickers, true, video.minithumbnail, video.thumbnail, video.video);
-        return new MediaItem(c.context(), c.tdlib(), asVideo, new TdApi.AlternativeVideo[0], null, caption, false);
-      }
-      default:
-        return null;
-    }
-  }
-
-  /** Who viewed your story (and how they reacted), newest first. */
-  private static void showViewers (ViewController<?> c, TdApi.Story story) {
+  /**
+   * Who viewed your story (and how they reacted), newest first, in {@code c}. Picking one opens their chat from
+   * {@code openFrom} (or {@code c}), after {@code beforeOpen} (the story viewer closes there).
+   */
+  public static void showViewers (ViewController<?> c, TdApi.Story story, @Nullable ViewController<?> openFrom, @Nullable Runnable beforeOpen) {
     c.tdlib().send(new TdApi.GetStoryInteractions(story.id, "", false, false, true, "", 100), (result, error) -> UI.post(() -> {
       if (error != null) {
         UI.showError(error);
@@ -178,14 +201,18 @@ public final class XgramStories {
       }
       c.showOptions(Lang.getString(R.string.XgramStoryViewersTitle, result.totalCount), ids, names, null, null, (v, id) -> {
         if (id >= 1 && id <= count && senders[id - 1] != null) {
-          c.tdlib().ui().openChat(c, senders[id - 1], null);
+          final ViewController<?> from = openFrom != null && !openFrom.isDestroyed() ? openFrom : c;
+          if (beforeOpen != null) {
+            beforeOpen.run();
+          }
+          from.tdlib().ui().openChat(from, senders[id - 1], null);
         }
         return true;
       });
     }));
   }
 
-  /** A t.me/username/s/id link: that one story, in the media viewer. */
+  /** A t.me/username/s/id link: that one story, in the story viewer. */
   public static void openLink (ViewController<?> c, String username, int storyId) {
     final Tdlib tdlib = c.tdlib();
     tdlib.send(new TdApi.SearchPublicChat(username), (chat, error) -> {
@@ -198,147 +225,15 @@ public final class XgramStories {
           UI.showError(storyError);
           return;
         }
-        c.runOnUiThreadOptional(() -> show(c, chat.id, null, new TdApi.Story[] {story}));
+        c.runOnUiThreadOptional(() -> {
+          if (story == null || story.content == null) {
+            UI.showToast(R.string.XgramStoriesNone, android.widget.Toast.LENGTH_SHORT);
+            return;
+          }
+          // Ghost mode's "Ask before viewing stories" is asked in the viewer, once the story is on screen
+          com.fahadali.xgram.stories.XgramStoryViewer.open(c, null, chat.id, null, new TdApi.Story[] {story});
+        });
       });
     });
-  }
-
-  private static void show (ViewController<?> c, long chatId, @Nullable TdApi.ChatActiveStories active, TdApi.Story[] stories) {
-    // XGram: Ghost mode › Ask before viewing stories (AyuGram): when views are sent, offer to look without being seen
-    boolean anyUnseen = false;
-    for (TdApi.Story story : stories) {
-      if (story != null && (active == null || story.id > active.maxReadStoryId)) {
-        anyUnseen = true;
-        break;
-      }
-    }
-    if (anyUnseen && com.fahadali.xgram.XgramSettings.instance().ghostAskStories() && !com.fahadali.xgram.ghost.XgramGhost.dontReadStories(c.tdlib())
-      && !c.tdlib().isSelfChat(chatId) && stories.length > 0 && !stories[0].canBeDeleted) {
-      c.showOptions(Lang.getString(R.string.XgramStoryGhostAsk), new int[] {R.id.btn_xgramStoryGhost, R.id.btn_xgramStoryNormal},
-        new String[] {Lang.getString(R.string.XgramStoryGhostSecret), Lang.getString(R.string.XgramStoryGhostNormal)}, null,
-        new int[] {R.drawable.baseline_ghost_24, R.drawable.baseline_visibility_24}, (itemView, id) -> {
-          showNow(c, chatId, active, stories, id == R.id.btn_xgramStoryGhost);
-          return true;
-        });
-      return;
-    }
-    showNow(c, chatId, active, stories, false);
-  }
-
-  private static void showNow (ViewController<?> c, long chatId, @Nullable TdApi.ChatActiveStories active, TdApi.Story[] stories, boolean secret) {
-    final ArrayList<MediaItem> items = new ArrayList<>();
-    final java.util.IdentityHashMap<MediaItem, TdApi.Story> storyOf = new java.util.IdentityHashMap<>();
-    int startIndex = 0;
-    for (int i = 0; i < stories.length; i++) {
-      final MediaItem item = toItem(c, stories[i]);
-      if (item == null) {
-        continue;
-      }
-      storyOf.put(item, stories[i]);
-      if (active != null && startIndex == 0 && stories[i].id > active.maxReadStoryId && !items.isEmpty()) {
-        startIndex = items.size();
-      }
-      items.add(item);
-    }
-    if (items.isEmpty()) {
-      UI.showToast(R.string.XgramStoriesNone, android.widget.Toast.LENGTH_SHORT);
-      return;
-    }
-    final MediaStack stack = new MediaStack(c.context(), c.tdlib());
-    stack.set(startIndex, items);
-    // Seen, as official Telegram counts a view: each story once it's on screen, not the ones never swiped to. Ghost
-    // mode's "Don't mark stories as seen" sends nothing, so nobody sees the view (AyuGram, NagramX)
-    final java.util.Set<Integer> seen = new java.util.HashSet<>();
-    final me.vkryl.core.lambda.RunnableData<MediaItem> markSeen = item -> {
-      final TdApi.Story story = storyOf.get(item);
-      if (secret || story == null || !seen.add(story.id) || com.fahadali.xgram.ghost.XgramGhost.dontReadStories(c.tdlib())) {
-        return;
-      }
-      c.tdlib().send(new TdApi.OpenStory(chatId, story.id), (ok, error) -> { });
-      c.tdlib().send(new TdApi.CloseStory(chatId, story.id), (ok, error) -> { });
-    };
-    stack.xgramOnCurrent = markSeen;
-    stack.xgramMoreItems = new MediaStack.XgramMoreItems() {
-      @Override
-      public void add (MediaItem item, me.vkryl.core.collection.IntList ids, org.thunderdog.challegram.util.StringList strings) {
-        final TdApi.Story story = storyOf.get(item);
-        if (story == null) {
-          return;
-        }
-        final boolean own = c.tdlib().isSelfChat(chatId) || story.canBeDeleted;
-        if (!own) {
-          ids.append(R.id.btn_xgramStoryReact);
-          strings.append(story.chosenReactionType != null ? Lang.getString(R.string.XgramStoryUnreact) : Lang.getString(R.string.XgramStoryReact));
-          if (story.canBeReplied) {
-            ids.append(R.id.btn_xgramStoryReply);
-            strings.append(R.string.XgramStoryReply);
-          }
-        }
-        if (story.canGetInteractions) {
-          ids.append(R.id.btn_xgramStoryViewers);
-          int views = story.interactionInfo != null ? story.interactionInfo.viewCount : 0;
-          strings.append(Lang.getString(R.string.XgramStoryViewers, views));
-        }
-        if (story.canBeDeleted) {
-          ids.append(R.id.btn_xgramStoryDelete);
-          strings.append(R.string.XgramStoryDelete);
-        }
-      }
-
-      @Override
-      public boolean onPressed (MediaItem item, int id) {
-        final TdApi.Story story = storyOf.get(item);
-        if (story == null) {
-          return false;
-        }
-        final ViewController<?> viewer = c.context().navigation().getCurrentStackItem();
-        final ViewController<?> host = viewer != null ? viewer : c;
-        if (id == R.id.btn_xgramStoryReact) {
-          final boolean remove = story.chosenReactionType != null;
-          c.tdlib().send(new TdApi.SetStoryReaction(story.posterChatId, story.id, remove ? null : new TdApi.ReactionTypeEmoji("❤"), true), (ok, error) -> UI.post(() -> {
-            if (error != null) {
-              UI.showError(error);
-            } else {
-              story.chosenReactionType = remove ? null : new TdApi.ReactionTypeEmoji("❤");
-              UI.showToast(remove ? R.string.XgramStoryUnreacted : R.string.XgramStoryReacted, android.widget.Toast.LENGTH_SHORT);
-            }
-          }));
-          return true;
-        } else if (id == R.id.btn_xgramStoryReply) {
-          host.openInputAlert(Lang.getString(R.string.XgramStoryReply), Lang.getString(R.string.XgramStoryReplyHint), R.string.Send, R.string.Cancel, null, (inputView, result) -> {
-            String text = result.trim();
-            if (text.isEmpty()) {
-              return false;
-            }
-            c.tdlib().send(new TdApi.SendMessage(story.posterChatId, null, new TdApi.InputMessageReplyToStory(story.posterChatId, story.id), null, null,
-              new TdApi.InputMessageText(new TdApi.FormattedText(text, new TdApi.TextEntity[0]), null, false)), (message, error) -> UI.post(() -> {
-              if (error != null) {
-                UI.showError(error);
-              } else {
-                UI.showToast(R.string.XgramStoryReplySent, android.widget.Toast.LENGTH_SHORT);
-              }
-            }));
-            return true;
-          }, true);
-          return true;
-        } else if (id == R.id.btn_xgramStoryViewers) {
-          showViewers(host, story);
-          return true;
-        } else if (id == R.id.btn_xgramStoryDelete) {
-          host.showConfirm(Lang.getString(R.string.XgramStoryDeleteConfirm), Lang.getString(R.string.Delete), R.drawable.baseline_delete_24, ViewController.OptionColor.RED, () ->
-            c.tdlib().send(new TdApi.DeleteStory(story.posterChatId, story.id), (ok, error) -> UI.post(() -> {
-              if (error != null) {
-                UI.showError(error);
-              } else {
-                UI.showToast(R.string.XgramStoryDeleted, android.widget.Toast.LENGTH_SHORT);
-              }
-            })));
-          return true;
-        }
-        return false;
-      }
-    };
-    MediaViewController.openWithStack(c, stack, c.tdlib().chatTitle(chatId), null, false);
-    markSeen.runWithData(items.get(startIndex));
   }
 }

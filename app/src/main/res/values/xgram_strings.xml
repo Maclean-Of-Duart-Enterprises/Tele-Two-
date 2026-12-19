@@ -1082,6 +1082,11 @@
   <string name="XgramStoryDelete">Delete story</string>
   <string name="XgramStoryDeleteConfirm">Delete this story?</string>
   <string name="XgramStoryDeleted">Story deleted</string>
+  <string name="XgramStoryReplyPrivately">Reply privately…</string>
+  <string name="XgramStoryOpenChat">Open chat</string>
+  <string name="XgramStoryUnsupported">This kind of story can\'t be shown here yet</string>
+  <string name="XgramStoryClose">Close</string>
+  <string name="XgramStoryMore">More</string>
   <string name="XgramPaid">Paid</string>
   <string name="XgramStickerPacksMine">My sticker packs</string>
   <string name="XgramStickerPacksNone">You haven\'t made any sticker packs yet.</string>
