@@ -1,27 +1,34 @@
+Tele Two or otherwise referred to as Tele2
+
+And open source, Non tracking, Google free Dependencies, fork of the XGram app.
+
+This is the readme from XGram. the official Readme of the Tele2 app will be clearly labeled. 
+
+
 <p align="center">
-  <img src=".github/assets/banner.png" alt="XGram">
+  <img src=".<img width="1254" height="1254" alt="1000058662" src="https://github.com/user-attachments/assets/9f2d65c3-892b-4b89-bffb-523fe4e898c4" />
+" alt="Tele-Two or Tele2">
 </p>
 
-XGram is an unofficial Telegram client for Android. It starts from [Telegram X](https://github.com/TGX-Android/Telegram-X)
+Tele Two is an unofficial Telegram client for Android forked from XGram. It starts from [Telegram X](https://github.com/TGX-Android/Telegram-X)
 and its [TDLib](https://core.telegram.org/tdlib) core, keeps what makes it quick, and adds the things people usually
 move to AyuGram or NagramX for: proper forum topics and communities, ghost mode, a history of deleted and edited
 messages, and plenty of small tools and looks.
 
-XGram is not affiliated with Telegram or with the Telegram X team.
+Neither Tele2 nor XGram is not affiliated with Telegram or with the Telegram X team and Tele2 is not affiliated XGram except it is a fork of their work.
 
 <p align="center">
-  <img src=".github/assets/features.png" alt="XGram features: ghost mode, message history, communities, forum topics, icon sets, 16 app icons, in-app updates, QR login, two-pane layout, bookmarks, clean links and Material You">
+  <img src=".github/assets/features.png" alt="Tele2 features: ghost mode, message history, communities, forum topics, icon sets, 16 app icons, in-app updates, QR login, two-pane layout, bookmarks, clean links and Material You">
 </p>
 
 ## Download
 
-- **Stable:** the [Updates](https://t.me/XGramTD/3) topic of the [XGram group](https://t.me/XGramTD) on Telegram.
-- **CI builds:** the [XGram CI](https://t.me/XGramci) channel, built from the latest commits every other day.
+- **Stable:** the [Updates](  https://macleanofduartenterprises.com/software) topic of the [Maclean Of Duart Software group]( https://t.me/macleanofduartenterprises) on Telegram.
 
-XGram can update itself: pick Stable or CI builds in Settings → XGram → Updates. The group is also the place for
+The group is also the place for
 questions, bug reports and ideas.
 
-XGram needs Android 13 or newer: take the arm64-v8a APK for most phones, armeabi-v7a for 32-bit ARM phones. Every
+Tele2 needs Android 13 or newer: take the arm64-v8a APK for most phones. Every
 build post lists the SHA-256 of its APK, so you can check what you install.
 
 ## What's inside
@@ -52,8 +59,11 @@ build post lists the SHA-256 of its APK, so you can check what you install.
   the microphone to start recording instead of holding it.
 - Tracking parameters removed from links you open, and working previews for X, Instagram, TikTok, Reddit and Bluesky posts you send.
 
+**Stories**
+⁻ Multiple story formats, Text, Photo, and Video with active links, descriptions, etc. 
+
 **Looks**
-- Icon packs: XGram Duotone and XGram Line, drawn for XGram, plus Solar, Phosphor, MingCute and Pixel.
+- Icon packs: Tele2 Duotone and XGram Line, drawn for Tele2, plus Solar, Phosphor, MingCute and Pixel.
 - A theme pack, a matching theme for each of the 16 app icons, and Material You colors.
 - Chat look: sticker and emoji size, bubble corners and a bubble tail.
 - Chat list and chat side by side on unfolded foldables and tablets.
@@ -63,13 +73,14 @@ build post lists the SHA-256 of its APK, so you can check what you install.
 </p>
 
 **Tools**
-- Search across all XGram settings; back them up and restore them.
+- Search across all Tele2 settings; back them up and restore them.
 - Updates inside the app, Stable or CI builds, with the changelog and a SHA-256 check.
 - Sign in with a QR code you can open, save or share, so a second device isn't needed; email login codes.
 - Download boost: files you tap jump the queue and videos load further ahead.
 - Proxy rules (off on VPN, Wi-Fi or mobile data), chat export to HTML or text, unblock everyone at once.
 
 ## Building
+ (please use the original XGram as follows. I wish for them to retain as much of the main code.)
 
 1. Clone with submodules:
    ```sh
@@ -102,14 +113,18 @@ compiles TDLib, FFmpeg and WebRTC from source, so give it time. For push notific
   [Pixelarticons](https://pixelarticons.com) by Gerrit Halfmann (MIT). Details in
   [tools/xgram/icon_packs/CREDITS.md](tools/xgram/icon_packs/CREDITS.md).
 
-Made by [Fahad Ali Javed](https://github.com/fahadalijaved).
+Original XGram made by [Fahad Ali Javed](https://github.com/fahadalijaved).
+  [Offline Translation](https://github.com/DavidVentura/offline-translator) by David Ventura (AGPLV 3)
+
+Fork made by [Iain William McClain](https://t.me/macleanofduartenterprises)(https://macleanofduartenterprises.com/software)
+
 
 ## Support
 
-XGram is free and has no ads. If you'd like to support its development, you can
-[donate via PayPal](https://paypal.me/fahadalijaved23). Thank you! ❤️
+Tele2 is free and has no ads, tracking code, or google dependencies. If you'd like to support its development, you can
+[donate via CashApp](https://cash.app/$IvanWMcClain). Thank you! ❤️
 
 ## License
 
-XGram is licensed under the GNU General Public License v3.0, like Telegram X. See [LICENSE](LICENSE). Bundled
+Tele2 is licensed under the GNU General Public License v3.0, like Telegram X And XGram. See [LICENSE](LICENSE). Bundled
 components keep their own licenses; see [docs/THIRDPARTY.md](docs/THIRDPARTY.md).
