@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <item name="btn_xgramHideChat" type="id" />
-  <item name="btn_xgramUnhideChat" type="id" />
-  <item name="btn_xgramHiddenChats" type="id" />
-  <item name="btn_xgramHiddenChatsForgot" type="id" />
-</resources>

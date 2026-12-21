@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <!-- XGram: Swipe between emoji categories (Messages > Gestures, XgramSettings.emojiCategorySwipe) -->
-  <item type="id" name="btn_xgramEmojiCategorySwipe" />
-</resources>

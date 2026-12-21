@@ -1,5 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <!-- XGram: Archive pinned at the top or hidden (Chat list) -->
-  <item type="id" name="btn_xgramArchiveMode" />
-</resources>

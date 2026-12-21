@@ -1,7 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-  <string name="XgramTopicSearchFrom">Messages from %1$s</string>
-  <string name="XgramTopicSearchTopics">Topics</string>
-  <string name="XgramTopicSearchMessages">Messages</string>
-  <string name="XgramTopicSearchFilter">From: %1$s</string>
-</resources>
