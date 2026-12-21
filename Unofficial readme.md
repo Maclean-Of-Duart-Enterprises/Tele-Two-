@@ -4,10 +4,8 @@ And open source, Non tracking, Google free Dependencies, fork of the XGram app.
 
 This is the readme from XGram. the official Readme of the Tele2 app will be clearly labeled. 
 
-
-<p align="center">
-  <img src=".<img width="1254" height="1254" alt="1000058662" src="https://github.com/user-attachments/assets/9f2d65c3-892b-4b89-bffb-523fe4e898c4" />
-" alt="Tele-Two or Tele2">
+ <img width="1254" height="1254" alt="1000058662" src="https://github.com/user-attachments/assets/9f2d65c3-892b-4b89-bffb-523fe4e898c4" />
+<"alt="Tele-Two or Tele2">
 </p>
 
 Tele Two is an unofficial Telegram client for Android forked from XGram. It starts from [Telegram X](https://github.com/TGX-Android/Telegram-X)
